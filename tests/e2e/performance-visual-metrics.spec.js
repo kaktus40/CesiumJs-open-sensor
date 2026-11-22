@@ -9,8 +9,10 @@ import { dirname } from "node:path";
  *
  * Le calcul des trois critères est fait dans le navigateur à partir du canvas
  * WebGL, sans ajouter de dépendance : PSNR global, SSIM global simplifié et
- * proportion de pixels dont un canal diffère de plus de 10 sur 255. Aucune
- * assertion ne porte sur le timing ni sur le contenu de la première frame.
+ * proportion de pixels dont un canal diffère de plus de 10 sur 255. Chaque
+ * capture attend la fin du chargement des tuiles du globe pour ne mesurer que
+ * le flou de résolution. Aucune assertion ne porte sur le timing ni sur le
+ * contenu de la première frame.
  */
 test(
   "captures comparatives HIGH / réduction de résolution (ADR-0012)",
@@ -52,9 +54,21 @@ test(
         if (typeof viewer.resize === "function") {
           viewer.resize();
         }
+        // Le terrain continue de charger après le redimensionnement. Sans cette
+        // attente, les captures successives comparent des états de scène
+        // différents : le bruit de fond atteint 7 % à résolution constante.
+        const deadline = Date.now() + 10000;
+        while (
+          viewer.scene.globe &&
+          !viewer.scene.globe.tilesLoaded &&
+          Date.now() < deadline
+        ) {
+          viewer.render();
+          await new Promise((resolve) => window.requestAnimationFrame(resolve));
+        }
         viewer.render();
         const dataUrl = canvas.toDataURL("image/png");
-        const image = new Image();
+        const image = new window.Image();
         image.src = dataUrl;
         await image.decode();
         context.clearRect(0, 0, width, height);

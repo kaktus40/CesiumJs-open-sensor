@@ -210,6 +210,16 @@ test(
         const fragmentShader = options.fragmentShader;
         const hideVolumes = Boolean(options.hideVolumes);
         const resolutionScale = options.resolutionScale;
+        // Scénario de bout en bout : passer par le visualiseur exerce le vrai
+        // chemin `RENDER_QUALITY.PERFORMANCE` (réduction du canvas du Viewer).
+        const visualizerQuality = options.visualizerQuality;
+        const visualizer = window.openSensorPrototype.detailedVisualizer;
+        const previousQuality = visualizer
+          ? visualizer.renderQuality
+          : undefined;
+        if (visualizer && visualizerQuality) {
+          visualizer.renderQuality = visualizerQuality;
+        }
         const previousScale = viewer.resolutionScale;
         if (resolutionScale !== undefined) {
           viewer.resolutionScale = resolutionScale;
@@ -295,6 +305,9 @@ test(
             viewer.resize();
           }
         }
+        if (visualizer && visualizerQuality) {
+          visualizer.renderQuality = previousQuality;
+        }
         volumes.forEach((volume) => volume.destroy());
         while (viewer.scene.primitives.length > 0) {
           viewer.scene.primitives.remove(viewer.scene.primitives.get(0));
@@ -348,6 +361,14 @@ test(
       const quarterResLarge = await measure(500, iterations(3), false, {
         resolutionScale: 0.25,
       });
+      const performanceLarge = await measure(500, iterations(3), false, {
+        renderQuality: RENDER_QUALITY.PERFORMANCE,
+        visualizerQuality: RENDER_QUALITY.PERFORMANCE,
+      });
+      const performanceMaxLarge = await measure(500, iterations(3), false, {
+        renderQuality: RENDER_QUALITY.PERFORMANCE_MAX,
+        visualizerQuality: RENDER_QUALITY.PERFORMANCE_MAX,
+      });
 
       return {
         timer: Boolean(timer),
@@ -363,6 +384,8 @@ test(
         trivialLarge: trivialLarge,
         halfResLarge: halfResLarge,
         quarterResLarge: quarterResLarge,
+        performanceLarge: performanceLarge,
+        performanceMaxLarge: performanceMaxLarge,
       };
     });
 
@@ -422,6 +445,17 @@ test(
         results.quarterResLarge.median.toFixed(2) +
         " ms",
     );
+    console.log(
+      "Budgets dégradés 500 volumes — PERFORMANCE: " +
+        results.performanceLarge.median.toFixed(2) +
+        " ms (" +
+        results.performanceLarge.canvas +
+        "), PERFORMANCE_MAX: " +
+        results.performanceMaxLarge.median.toFixed(2) +
+        " ms (" +
+        results.performanceMaxLarge.canvas +
+        ")",
+    );
 
     const reportPath = process.env.OPEN_SENSOR_BENCHMARK_REPORT;
     if (reportPath) {
@@ -445,6 +479,8 @@ test(
               diagnosticTrivialShader500: results.trivialLarge,
               diagnosticHalfResolution500: results.halfResLarge,
               diagnosticQuarterResolution500: results.quarterResLarge,
+              budgetPerformance500: results.performanceLarge,
+              budgetPerformanceMax500: results.performanceMaxLarge,
             },
             qualification: software
               ? "Banc logiciel : tendance relative, pas une mesure GPU matérielle."
@@ -464,6 +500,8 @@ test(
     expect(Number.isFinite(results.trivialLarge.median)).toBe(true);
     expect(Number.isFinite(results.halfResLarge.median)).toBe(true);
     expect(Number.isFinite(results.quarterResLarge.median)).toBe(true);
+    expect(Number.isFinite(results.performanceLarge.median)).toBe(true);
+    expect(Number.isFinite(results.performanceMaxLarge.median)).toBe(true);
     expect(results.hiddenLarge.hidden).toBe(true);
     expect(results.trivialLarge.trivialFragment).toBe(true);
     expect(results.halfResLarge.resolutionScale).toBe(0.5);
@@ -472,6 +510,10 @@ test(
     expect(results.occludedLarge.tiles).toBe(500);
     expect(results.large.renderQuality).toBe("HIGH");
     expect(results.largeAuto.renderQuality).toBe("AUTO");
+    expect(results.performanceLarge.renderQuality).toBe("PERFORMANCE");
+    expect(results.performanceLarge.canvas).toBe("960x540");
+    expect(results.performanceMaxLarge.renderQuality).toBe("PERFORMANCE_MAX");
+    expect(results.performanceMaxLarge.canvas).toBe("480x270");
     expect(results.largeAuto.degradedCount).toBe(500);
     expect(results.occludedLargeAuto.degradedCount).toBe(500);
   },

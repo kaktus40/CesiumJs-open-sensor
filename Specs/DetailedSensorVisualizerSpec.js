@@ -36,6 +36,54 @@ function makeVisualizer(collection, options) {
 }
 
 describe("DetailedSensorVisualizer", function () {
+  it("pilote resolutionScale selon la qualité quand un viewer est fourni", function () {
+    const collection = makeCollection();
+    const viewer = {
+      resolutionScale: 1.0,
+      resizeCalls: 0,
+      resize: function () {
+        this.resizeCalls++;
+      },
+    };
+    const visualizer = makeVisualizer(collection, {
+      viewer: viewer,
+      renderQuality: "PERFORMANCE",
+    });
+    expect(viewer.resolutionScale).toBe(0.5);
+    expect(viewer.resizeCalls).toBe(1);
+
+    visualizer.renderQuality = "PERFORMANCE_MAX";
+    expect(viewer.resolutionScale).toBe(0.25);
+    expect(viewer.resizeCalls).toBe(2);
+
+    visualizer.renderQuality = "HIGH";
+    expect(viewer.resolutionScale).toBe(1.0);
+    expect(viewer.resizeCalls).toBe(3);
+
+    visualizer.renderQuality = "AUTO";
+    expect(viewer.resolutionScale).toBe(1.0);
+    expect(viewer.resizeCalls).toBe(3);
+    visualizer.destroy();
+  });
+
+  it("laisse resolutionScale intact sans viewer ou qualité explicite", function () {
+    const collection = makeCollection();
+    const viewer = {
+      resolutionScale: 0.75,
+      resizeCalls: 0,
+      resize: function () {
+        this.resizeCalls++;
+      },
+    };
+    const visualizer = makeVisualizer(collection, { viewer: viewer });
+    expect(viewer.resolutionScale).toBe(0.75);
+    expect(viewer.resizeCalls).toBe(0);
+    visualizer.renderQuality = "PERFORMANCE";
+    expect(viewer.resolutionScale).toBe(0.5);
+    expect(viewer.resizeCalls).toBe(1);
+    visualizer.destroy();
+  });
+
   it("registers entities as sensors in their manager", function () {
     const collection = makeCollection();
     const visualizer = makeVisualizer(collection, {

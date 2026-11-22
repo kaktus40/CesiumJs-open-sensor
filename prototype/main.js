@@ -624,6 +624,7 @@ if (!Cesium) {
     viewer.entities,
     {
       timeBudgetMs: 4.0,
+      viewer: viewer,
       getManagerOptions: function () {
         return {
           ellipsoid: true,

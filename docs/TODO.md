@@ -250,10 +250,14 @@ refusées par une `Error` sans modifier le registre.
       de pixels éloignés. Résultats : 562,93 / 146,72 / 39,20 ms ; le seuil
       validé (PSNR ≥ 30 dB, SSIM ≥ 0,95, ≤ 5 % de pixels éloignés, scène sans
       3D Tiles) est respecté par `0,5` et non par `0,25`, documenté comme
-      dégradation assumée. Voir l'[ADR-0012](decisions/ADR-0012-resolution-globale-performances.md).
-- [ ] Rendu : implémenter `RENDER_QUALITY.PERFORMANCE` (facteur `0,5`) et
+      dégradation assumée. Protocole stabilisé par l'attente de `tilesLoaded` :
+      31,85 dB / 0,9725 / 3,45 % pour `0,5`, reproductible sur trois exécutions.
+      Voir l'[ADR-0012](decisions/ADR-0012-resolution-globale-performances.md).
+- [x] Rendu : implémenter `RENDER_QUALITY.PERFORMANCE` (facteur `0,5`) et
       `RENDER_QUALITY.PERFORMANCE_MAX` (facteur `0,25`) côté visualiseur, avec
-      tests sans assertion de timing, mise à jour de l'API et budgets dédiés.
+      tests sans assertion de timing, mise à jour de l'API et budgets dédiés :
+      145,52 ms (960×540) et 39,00 ms (480×270), contre 560,82 ms en `HIGH`.
+      `initialize(viewer)` permet aussi de piloter la résolution via CZML.
       `HIGH` reste la référence pixel-identique et le défaut.
 - [x] Occlusion : limiter le nombre d’occulteurs testés
       (`SHADER_OCCLUDER_CAPACITY` = 8), ne réencoder le lot que sur changement

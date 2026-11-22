@@ -293,6 +293,25 @@ describe("DetailedSensorVolume renderQuality", function () {
     volume.destroy();
   });
 
+  it("accepte PERFORMANCE et PERFORMANCE_MAX sans dégrader le shader", function () {
+    const sensor = makeSensorWithOccluders(6);
+    const scene = makeSceneWithCamera(1e6);
+    for (const quality of ["PERFORMANCE", "PERFORMANCE_MAX"]) {
+      const volume = new DetailedSensorVolume({
+        sensor: sensor,
+        scene: scene,
+        renderQuality: quality,
+      });
+      volume.sync();
+      const uniforms = volume.primitive.appearance.uniforms;
+      expect(volume.renderQuality).toBe(quality);
+      expect(uniforms.u_showIntersection).toBe(true);
+      expect(uniforms.u_occluderCount).toBe(6);
+      expect(uniforms.u_volumeAlpha).toBe(1.0);
+      volume.destroy();
+    }
+  });
+
   it("réduit liseré et occulteurs en AUTO sur un volume secondaire", function () {
     const sensor = makeSensorWithOccluders(6);
     const scene = makeSceneWithCamera(1e6);

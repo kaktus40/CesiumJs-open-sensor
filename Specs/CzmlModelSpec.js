@@ -191,8 +191,9 @@ describe("czml manager schema", function () {
       return [];
     };
     initialize();
+    const scene = { primitives: [] };
     const visualizers = DataSourceDisplay.defaultVisualizersCallback(
-      { primitives: [] },
+      scene,
       undefined,
       {
         entities: { values: [], collectionChanged: new Event() },
@@ -204,5 +205,32 @@ describe("czml manager schema", function () {
     DataSourceDisplay.defaultVisualizersCallback = original;
     reset();
     expect(found).toBe(true);
+  });
+
+  it("transmet le viewer au visualizer CZML quand initialize le reçoit", function () {
+    reset();
+    const original = DataSourceDisplay.defaultVisualizersCallback;
+    let registered;
+    DataSourceDisplay.defaultVisualizersCallback = function () {
+      return [];
+    };
+    const scene = { primitives: [] };
+    const viewer = { scene: scene, resolutionScale: 1.0 };
+    initialize(viewer);
+    const visualizers = DataSourceDisplay.defaultVisualizersCallback(
+      scene,
+      undefined,
+      {
+        entities: { values: [], collectionChanged: new Event() },
+      },
+    );
+    registered = visualizers.find(function (visualizer) {
+      return visualizer instanceof DetailedSensorVisualizer;
+    });
+    registered.renderQuality = "PERFORMANCE";
+    DataSourceDisplay.defaultVisualizersCallback = original;
+    const scale = viewer.resolutionScale;
+    reset();
+    expect(scale).toBe(0.5);
   });
 });

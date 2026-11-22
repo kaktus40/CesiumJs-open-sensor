@@ -43,15 +43,15 @@ reste à configurer par la page hôte pour les ressources statiques.
 
 ## Modèle en bref
 
-| Élément                                                  | Rôle                                                                       |
-| -------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `DetailedSensor`                                         | Volume V calculé sur CPU, motif arbitraire, bornes `zMin`/`zMax`           |
-| `DetailedSensor.conic()`, `DetailedSensor.rectangular()` | Fabriques pour les motifs conique et rectangulaire                         |
-| `SensorManager`                                          | Registre des occulteurs, booléens globaux, invalidations, budget de calcul |
-| `DetailedSensorVolume`                                   | Primitive qui rend le maillage de V et le liseré                           |
-| `RENDER_QUALITY`                                         | Qualité de rendu (`HIGH` par défaut, `AUTO`)                               |
-| `DetailedSensorGraphics`, `DetailedSensorVisualizer`     | Pont déclaratif avec les `Entity` Cesium                                   |
-| `initialize()`                                           | Enregistrement de l’intégration CZML                                       |
+| Élément                                                  | Rôle                                                                           |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `DetailedSensor`                                         | Volume V calculé sur CPU, motif arbitraire, bornes `zMin`/`zMax`               |
+| `DetailedSensor.conic()`, `DetailedSensor.rectangular()` | Fabriques pour les motifs conique et rectangulaire                             |
+| `SensorManager`                                          | Registre des occulteurs, booléens globaux, invalidations, budget de calcul     |
+| `DetailedSensorVolume`                                   | Primitive qui rend le maillage de V et le liseré                               |
+| `RENDER_QUALITY`                                         | Qualité de rendu (`HIGH` par défaut, `AUTO`, `PERFORMANCE`, `PERFORMANCE_MAX`) |
+| `DetailedSensorGraphics`, `DetailedSensorVisualizer`     | Pont déclaratif avec les `Entity` Cesium                                       |
+| `initialize([viewer])`                                   | Enregistrement de l’intégration CZML, avec pilotage optionnel de la résolution |
 
 Un senseur appartient à un seul manager. La caméra ne sert qu’à prioriser les
 recalculs : elle n’exclut aucun senseur d’une requête.
@@ -244,10 +244,40 @@ désactivé (`u_showIntersection = false`) et le lot d’occulteurs GPU est plaf
 à 4, les plus proches de l’apex étant conservés. Sans caméra perspective ni
 canvas exploitables, aucun volume n’est dégradé.
 
-La visibilité du volume (`u_volumeAlpha`) n’est jamais modifiée par `AUTO`, et
-`viewOf()` continue d’utiliser le volume V CPU exact. Le changement de qualité
-ne touche ni `sensor.lod`, ni `sensorSignature`, ni `getMeshVersion()`, n’appelle
-pas `_invalidate()` et ne recrée pas le `Primitive`.
+`RENDER_QUALITY.PERFORMANCE` et `RENDER_QUALITY.PERFORMANCE_MAX` ajoutent une
+réduction globale de résolution (ADR-0012) : le visualiseur applique
+`viewer.resolutionScale = 0.5` ou `0.25` et appelle `viewer.resize()`. Le shader
+reste complet dans les deux cas ; seul le canvas WebGL est réduit. Le retour à
+`HIGH` ou `AUTO` restaure `1.0`. La résolution étant globale au viewer, les
+bâtiments 3D, le terrain et l’imagerie perdent aussi en définition ; les éléments
+DOM restent nets. Ces deux valeurs sont réservées aux scènes denses où le gain
+de remplissage prime sur la netteté.
+
+Le visualiseur ne pilote la résolution que si un `viewer` lui est fourni :
+
+```js
+const visualizer = new DetailedSensorVisualizer(viewer.scene, viewer.entities, {
+  viewer: viewer,
+  renderQuality: RENDER_QUALITY.PERFORMANCE,
+});
+```
+
+Avec CZML, `initialize(viewer)` enregistre le viewer : le visualizer ajouté à
+chaque `DataSourceDisplay` reçoit alors le viewer correspondant à sa scène.
+L’appel historique `initialize()` sans argument reste valide, mais ne permet pas
+de modifier la résolution.
+
+La visibilité du volume (`u_volumeAlpha`) n’est jamais modifiée par `AUTO`, ni
+par `PERFORMANCE` / `PERFORMANCE_MAX`, et `viewOf()` continue d’utiliser le volume
+V CPU exact. Le changement de qualité ne touche ni `sensor.lod`, ni
+`sensorSignature`, ni `getMeshVersion()`, n’appelle pas `_invalidate()` et ne
+recrée pas le `Primitive`.
+
+Le seuil visuel de `PERFORMANCE` porte sur la scène sans 3D Tiles : au moins
+30 dB de PSNR, 0,95 de SSIM et au plus 5 % de pixels dont un canal diffère de
+plus de 10 sur 255. Les captures et les trois métriques sont produites par
+`tests/e2e/performance-visual-metrics.spec.js`. `PERFORMANCE_MAX` ne respecte pas
+ce seuil et est une dégradation assumée.
 
 ## Intégration Entity
 
@@ -269,6 +299,7 @@ les entrées n’ont pas changé.
 ```js
 const visualizer = new DetailedSensorVisualizer(viewer.scene, viewer.entities, {
   timeBudgetMs: 2,
+  viewer: viewer,
   renderQuality: RENDER_QUALITY.AUTO,
 });
 visualizer.update(viewer.clock.currentTime); // une fois par frame
@@ -284,7 +315,8 @@ Le visualizer crée un `SensorManager` par `managerId`, résout
 suppressions d’entités. `changed` est émis à chaque création de senseur. Avec
 CZML, `initialize()` installe ce visualizer automatiquement. L’option
 `renderQuality` est transmise à chaque volume créé ; son setter propage la
-nouvelle valeur aux volumes existants sans recréer les senseurs.
+nouvelle valeur aux volumes existants sans recréer les senseurs. Quand `viewer`
+est fourni, le setter applique aussi le facteur de résolution correspondant.
 
 ## CZML
 

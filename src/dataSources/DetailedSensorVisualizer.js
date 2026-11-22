@@ -3,9 +3,19 @@ import { getCesium } from "../cesium.js";
 const Cesium = getCesium();
 const { defined = Cesium.defined, Event = Cesium.Event } = Cesium;
 
+// Facteurs internes du mode dégradé (ADR-0012). Les volumes ne modifient jamais
+// l'état global du Viewer : c'est le visualiseur qui applique `resolutionScale`.
+const RESOLUTION_SCALE_BY_QUALITY = Object.freeze({
+  [RENDER_QUALITY.HIGH]: 1.0,
+  [RENDER_QUALITY.AUTO]: 1.0,
+  [RENDER_QUALITY.PERFORMANCE]: 0.5,
+  [RENDER_QUALITY.PERFORMANCE_MAX]: 0.25,
+});
+
 import { SensorManager } from "../core/SensorManager.js";
 import {
   DetailedSensorVolume,
+  RENDER_QUALITY,
   normalizeRenderQuality,
 } from "../DetailedSensorVolume.js";
 import {
@@ -31,6 +41,9 @@ import {
  * @param {number} [options.timeBudgetMs=2] Budget par appel à `update`.
  * @param {string} [options.renderQuality=RENDER_QUALITY.HIGH] Qualité de rendu
  *   transmise aux volumes ; `AUTO` ne dégrade que les volumes secondaires.
+ *   `PERFORMANCE` et `PERFORMANCE_MAX` réduisent en plus la résolution du viewer.
+ * @param {Viewer} [options.viewer] Viewer dont la résolution est pilotée par la
+ *   qualité. Sans viewer, la qualité est seulement transmise aux volumes.
  * @param {function} [options.getManagerOptions] Fournit la configuration des
  *   managers pour la collection.
  */
@@ -49,7 +62,13 @@ export function DetailedSensorVisualizer(
   this._timeBudgetMs = defined(options.timeBudgetMs)
     ? options.timeBudgetMs
     : 2.0;
+  this._viewer = options.viewer;
   this._renderQuality = normalizeRenderQuality(options.renderQuality);
+  // Une valeur explicitement fournie pilote le viewer. La valeur par défaut ne
+  // touche pas à une résolution déjà choisie par un autre visualiseur.
+  if (defined(options.renderQuality)) {
+    applyViewerResolutionScale(this._viewer, this._renderQuality);
+  }
 
   const visualizer = this;
   if (entityCollection && entityCollection.collectionChanged) {
@@ -70,6 +89,30 @@ Object.defineProperty(DetailedSensorVisualizer.prototype, "changed", {
   },
 });
 
+/**
+ * Applique le facteur de résolution associé à la qualité sur le viewer.
+ *
+ * `resize()` n'est appelé que si la valeur change, afin d'éviter un redimensionnement
+ * à chaque changement de qualité. Sans viewer, la fonction est sans effet.
+ *
+ * @param {Viewer} viewer Viewer Cesium, ou `undefined`.
+ * @param {string} quality Qualité normalisée.
+ * @private
+ */
+function applyViewerResolutionScale(viewer, quality) {
+  if (!viewer) {
+    return;
+  }
+  const scale = RESOLUTION_SCALE_BY_QUALITY[quality];
+  if (viewer.resolutionScale === scale) {
+    return;
+  }
+  viewer.resolutionScale = scale;
+  if (typeof viewer.resize === "function") {
+    viewer.resize();
+  }
+}
+
 Object.defineProperty(DetailedSensorVisualizer.prototype, "renderQuality", {
   get: function () {
     return this._renderQuality;
@@ -80,6 +123,7 @@ Object.defineProperty(DetailedSensorVisualizer.prototype, "renderQuality", {
       return;
     }
     this._renderQuality = quality;
+    applyViewerResolutionScale(this._viewer, quality);
     this._sensors.forEach(function (entry) {
       if (entry.volume) {
         entry.volume.renderQuality = quality;

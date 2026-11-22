@@ -140,15 +140,19 @@ function releaseHorizonTexture(context, key) {
  *
  * `HIGH` conserve strictement le découpage et le liseré P11.11d. `AUTO` réduit
  * le liseré et le nombre d'occulteurs testés sur les volumes de faible priorité
- * écran. Le maillage V, le LOD et la signature du senseur ne sont jamais
- * modifiés.
+ * écran. `PERFORMANCE` et `PERFORMANCE_MAX` conservent le shader complet et
+ * réduisent uniquement la résolution globale du Viewer (ADR-0012) : ils sont
+ * appliqués par `DetailedSensorVisualizer`, jamais par un volume isolé.
+ * Le maillage V, le LOD et la signature du senseur ne sont jamais modifiés.
  *
- * @type {{HIGH: string, AUTO: string}}
+ * @type {{HIGH: string, AUTO: string, PERFORMANCE: string, PERFORMANCE_MAX: string}}
  * @constant
  */
 export const RENDER_QUALITY = Object.freeze({
   HIGH: "HIGH",
   AUTO: "AUTO",
+  PERFORMANCE: "PERFORMANCE",
+  PERFORMANCE_MAX: "PERFORMANCE_MAX",
 });
 
 // Rayon projeté en dessous duquel un volume est traité comme secondaire.
@@ -158,9 +162,14 @@ const AUTO_MAX_OCCLUDERS = 4;
 
 export function normalizeRenderQuality(value) {
   const quality = value === undefined ? RENDER_QUALITY.HIGH : value;
-  if (quality !== RENDER_QUALITY.HIGH && quality !== RENDER_QUALITY.AUTO) {
+  if (
+    quality !== RENDER_QUALITY.HIGH &&
+    quality !== RENDER_QUALITY.AUTO &&
+    quality !== RENDER_QUALITY.PERFORMANCE &&
+    quality !== RENDER_QUALITY.PERFORMANCE_MAX
+  ) {
     throw new Error(
-      "renderQuality must be RENDER_QUALITY.HIGH or RENDER_QUALITY.AUTO.",
+      "renderQuality must be RENDER_QUALITY.HIGH, AUTO, PERFORMANCE or PERFORMANCE_MAX.",
     );
   }
   return quality;

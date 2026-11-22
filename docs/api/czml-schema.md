@@ -148,9 +148,14 @@ identifiant.
 import { initialize } from "open-sensor";
 import { CzmlDataSource } from "cesium";
 
-initialize(); // une fois, avant le premier chargement
+initialize(viewer); // une fois, avant le premier chargement
 await viewer.dataSources.add(await CzmlDataSource.load("scene.czml"));
 ```
+
+`initialize()` accepte désormais le viewer en argument optionnel. Quand il est
+fourni, le visualizer CZML peut piloter `resolutionScale` pour les qualités
+`RENDER_QUALITY.PERFORMANCE` et `RENDER_QUALITY.PERFORMANCE_MAX` ; sans viewer,
+l'appel historique reste valide mais la résolution n'est pas modifiée.
 
 `getManagerOptions(collection)` restitue la configuration lue dans
 `openSensor_manager`. Les champs inconnus sont ignorés. Une définition de

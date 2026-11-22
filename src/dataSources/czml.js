@@ -151,6 +151,11 @@ function processSensorManager(entity, packet, entityCollection) {
 
 let initialized = false;
 
+// Viewer associé à chaque scène via `initialize(viewer)`. Une table faible évite
+// de retenir un viewer détruit et permet au callback des visualizers de retrouver
+// le viewer correspondant à la scène qu'il reçoit.
+let viewerByScene = new WeakMap();
+
 /**
  * Réinitialise l'état du module pour les tests : `initialize()` pourra
  * enregistrer à nouveau les updaters et le callback de visualizers.
@@ -160,6 +165,7 @@ let initialized = false;
 export function reset() {
   initialized = false;
   managerOptionsByCollection.clear();
+  viewerByScene = new WeakMap();
 }
 
 /**
@@ -171,10 +177,16 @@ export function reset() {
  * `DetailedSensorVisualizer` à chaque `DataSourceDisplay`, avec accès aux
  * options de manager déclarées dans le document.
  *
+ * @param {Viewer} [viewer] Viewer Cesium. Quand il est fourni, le visualizer
+ *   CZML peut piloter `resolutionScale` pour les qualités `PERFORMANCE` et
+ *   `PERFORMANCE_MAX`. L'appel sans argument reste valide.
  * @function
  * @returns {void}
  */
-function initialize() {
+function initialize(viewer) {
+  if (viewer && viewer.scene && !viewerByScene.has(viewer.scene)) {
+    viewerByScene.set(viewer.scene, viewer);
+  }
   if (initialized) {
     return;
   }
@@ -197,6 +209,7 @@ function initialize() {
     );
     return array.concat([
       new DetailedSensorVisualizer(scene, entities, {
+        viewer: viewerByScene.get(scene),
         getManagerOptions: function () {
           return getManagerOptions(entities);
         },

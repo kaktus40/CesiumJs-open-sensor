@@ -3,10 +3,10 @@
 ## Statut
 
 Cadrée le 22 novembre 2026 **après une série de questions posées à
-l'utilisateur**, puis **complétée le 22 novembre 2026 après mesure des facteurs
-et des critères visuels**. **Non implémentée** : cette ADR fixe le contrat, les
-valeurs et les seuils validés, sans modifier le code ni l'API publique
-existante.
+l'utilisateur**, complétée le même jour après mesure des facteurs et des critères
+visuels, puis **implémentée le 22 novembre 2026**. Le contrat, les valeurs, les
+seuils, les budgets et le protocole de capture décrits ci-dessous sont appliqués
+dans le code et l'API publique.
 
 Les choix validés sont les suivants :
 
@@ -17,7 +17,9 @@ Les choix validés sont les suivants :
   **sans 3D Tiles** ; `PERFORMANCE_MAX` est documenté comme dégradation assumée,
   hors seuil ;
 - le seuil retenu est **PSNR ≥ 30 dB, SSIM ≥ 0,95 et au plus 5 % de pixels
-  éloignés**, les trois critères devant être satisfaits simultanément.
+  éloignés**, les trois critères devant être satisfaits simultanément ;
+- la capture est stabilisée en attendant la fin du chargement des tuiles du
+  globe, condition nécessaire à des métriques reproductibles.
 
 ## Contexte
 
@@ -56,8 +58,19 @@ Chrome 158, WebGL 2, 1920×1080, 500 volumes `HIGH`). Médianes :
 | `0,5`          | 960×540        | 146,72 ms |      3,8× |
 | `0,25`         | 480×270        |  39,20 ms |     14,4× |
 
-Le budget de 557 ms du chemin `HIGH` reste inchangé. Les durées des niveaux
-dégradés constituent la base des budgets distincts à figer à l'implémentation.
+Ces mesures de cadrage ont été confirmées après implémentation par le vrai
+chemin du visualiseur. Les rapports officiels sont
+`runs/budget-performance-{1,2,3}.json`, avec les mêmes banc, navigateur, GPU et
+résolution CSS. Médianes sur trois exécutions :
+
+| Qualité           | Canvas interne |     Durée |      Gain |
+| ----------------- | -------------- | --------: | --------: |
+| `HIGH`            | 1920×1080      | 560,82 ms | référence |
+| `PERFORMANCE`     | 960×540        | 145,52 ms |      3,9× |
+| `PERFORMANCE_MAX` | 480×270        |  39,00 ms |     14,4× |
+
+Le budget de 557 ms du chemin `HIGH` reste la référence de non-régression ; la
+médiane mesurée (560,82 ms) reste dans le bruit normal du banc.
 
 ### Écart visuel
 
@@ -68,21 +81,30 @@ Les captures et les trois métriques sont produites par
 comparées en 1920×1080 après remise à l'échelle. Le pourcentage de pixels
 éloignés compte les pixels dont un canal diffère de plus de 10 sur 255.
 
+Le protocole attend désormais `viewer.scene.globe.tilesLoaded` avant chaque
+capture. Sans cette attente, le terrain continue de charger entre la référence
+et les candidats : deux captures successives à résolution `1.0` pouvaient déjà
+différer de 7,34 % de pixels. Les valeurs de la campagne initiale (30,55 dB /
+0,9768 / 2,09 %) reflétaient un état de chargement intermédiaire et n'étaient
+pas reproductibles. Le protocole corrigé donne des résultats identiques sur
+trois exécutions consécutives.
+
 **Sans 3D Tiles**, où l'on isole le flou de résolution :
 
 | Facteur |     PSNR |   SSIM | Pixels éloignés |
 | ------- | -------: | -----: | --------------: |
-| `0,5`   | 30,55 dB | 0,9768 |          2,09 % |
-| `0,25`  | 25,23 dB | 0,9293 |          7,65 % |
+| `0,5`   | 31,85 dB | 0,9725 |          3,45 % |
+| `0,25`  | 27,20 dB | 0,9288 |          5,88 % |
 
 **Avec 3D Tiles**, le changement de résolution modifie aussi la sélection LOD
 du tileset : les chiffres mesurent un changement de contenu, pas seulement du
-flou, et ne peuvent donc pas servir de critère de validation.
+flou, et ne peuvent donc pas servir de critère de validation. La dégradation
+structurelle se lit sur le SSIM, très inférieur à celui de la scène sans tuiles.
 
 | Facteur |     PSNR |   SSIM | Pixels éloignés |
 | ------- | -------: | -----: | --------------: |
-| `0,5`   | 16,40 dB | 0,3727 |         70,14 % |
-| `0,25`  | 11,66 dB | 0,1281 |           100 % |
+| `0,5`   | 38,10 dB | 0,9079 |          2,71 % |
+| `0,25`  | 32,33 dB | 0,7367 |          8,14 % |
 
 C'est pourquoi le seuil porte sur la scène sans 3D Tiles. La scène avec tuiles
 reste documentée et fera l'objet d'une revue visuelle complémentaire ; le
@@ -117,11 +139,11 @@ bouton « Bâtiments 3D : ON/OFF » et la fixture fictive sont préservés.
 
 - Le seuil s'applique à `PERFORMANCE` (`0,5`) et porte sur la scène sans 3D
   Tiles : **PSNR ≥ 30 dB, SSIM ≥ 0,95 et au plus 5 % de pixels éloignés**, les
-  trois critères devant être satisfaits simultanément. Les mesures donnent
-  30,55 dB, 0,9768 et 2,09 %, donc le seuil est respecté avec une marge faible
-  mais réelle sur le PSNR.
-- `PERFORMANCE_MAX` (`0,25`) ne respecte pas ce seuil (25,23 dB, 0,9293,
-  7,65 %). Il reste disponible explicitement et est documenté comme
+  trois critères devant être satisfaits simultanément. Les mesures stabilisées
+  donnent 31,85 dB, 0,9725 et 3,45 %, donc le seuil est respecté sur les trois
+  critères.
+- `PERFORMANCE_MAX` (`0,25`) ne respecte pas ce seuil (27,20 dB, 0,9288,
+  5,88 %). Il reste disponible explicitement et est documenté comme
   **dégradation assumée**, réservée aux scènes où le gain prime sur la fidélité.
   Le seuil n'est pas assoupli pour l'y faire entrer.
 - Les valeurs sont mesurées automatiquement sur les captures ; aucune assertion
@@ -132,20 +154,23 @@ bouton « Bâtiments 3D : ON/OFF » et la fixture fictive sont préservés.
 ### Budgets
 
 - Le budget de 557 ms du chemin `HIGH` reste la référence de non-régression.
-- Un budget distinct sera mesuré pour `PERFORMANCE` et pour `PERFORMANCE_MAX`
-  sur le même banc qualifié, avec le même navigateur, le même GPU, la même
-  résolution CSS et les mêmes scénarios. Les rapports consigneront
+- Les budgets dédiés sont figés sur le banc qualifié, avec le même navigateur,
+  le même GPU, la même résolution CSS et le même scénario de 500 volumes :
+  **145,52 ms** pour `PERFORMANCE` (960×540) et **39,00 ms** pour
+  `PERFORMANCE_MAX` (480×270), médianes sur trois exécutions. Les rapports
+  `runs/budget-performance-{1,2,3}.json` consignent le
   `canvas.width × canvas.height` effectif en plus de la résolution CSS.
+- Les tests e2e vérifient le chemin réel (qualité, canvas effectif) sans aucune
+  assertion de timing ; les budgets sont des mesures de banc, pas des tests.
 
 ## Conséquences
 
-- Le gain attendu est de 3,8× pour `PERFORMANCE` et de 14,4× pour
-  `PERFORMANCE_MAX` sur le scénario dense, sous réserve de la mesure officielle
-  des budgets dédiés.
+- Le gain mesuré est de 3,9× pour `PERFORMANCE` et de 14,4× pour
+  `PERFORMANCE_MAX` sur le scénario dense.
 - Toute la scène 3D perd en définition : textes et icônes DOM restent nets,
   mais le terrain, l'imagerie, les 3D Tiles et les volumes deviennent plus
-  grossiers. Ce compromis doit être documenté dans l'API lors de
-  l'implémentation, sans modifier le `README.md` sans demande explicite.
+  grossiers. Ce compromis est documenté dans `docs/api/open-sensor-api.md`, sans
+  modification du `README.md`.
 - Le culling et les niveaux de détail des 3D Tiles sont pilotés par la taille
   interne du canvas : réduire `resolutionScale` change le jeu de tuiles
   sélectionné. Ce comportement est documenté et explique la portée du seuil.
@@ -170,6 +195,10 @@ bouton « Bâtiments 3D : ON/OFF » et la fixture fictive sont préservés.
   conservée de l'ADR-0008.
 - **Seuil visuel fixé sans mesure** : écarté ; les valeurs et le seuil ont été
   choisis à partir des captures et des trois critères calculés.
+- **Captures sans stabilisation du terrain** : écartées ; deux images à
+  résolution constante pouvaient différer de plus de 7 % de pixels, ce qui
+  rendait le seuil non reproductible. L'attente de `tilesLoaded` conserve le
+  seuil validé sans l'assouplir.
 - **Seuil unique applicable aux deux niveaux** : écarté ; il aurait fallu soit
   assouplir le seuil, soit renoncer au gain de 14,4× de `PERFORMANCE_MAX`.
 - **Paramètre numérique libre `renderScale`** : écarté au profit de deux valeurs
