@@ -16,6 +16,12 @@ denses dans le frustum), sur RTX 5060 / Chrome 158 / WebGL 2 / 1920×1080.
 L'hypothèse initiale de 16 ms est écartée. Les chiffres du contexte ci-dessous
 restent des tendances relatives mesurées sous SwiftShader.
 
+**Rouverte le 22 novembre 2026** après un diagnostic draw vs remplissage : le
+coût dominant est le remplissage translucide, ce qui remet en cause le contrat
+« `HIGH` pixel-identique à tout prix ». La décision initiale et le budget de
+557 ms restent la référence historique ; l'assouplissement est cadré dans la
+section [Réouverture](#réouverture-22-novembre-2026).
+
 ## Contexte
 
 Le lot P11 est livré : le volume V est calculé sur CPU de manière paresseuse,
@@ -96,6 +102,54 @@ L'analyse du chemin de rendu montre que :
    senseur via sa signature), et l'ajout d'un sampler 3D Tiles GPU (le contrat
    ADR-0007 reste CPU).
 
+## Réouverture (22 novembre 2026)
+
+### Diagnostic draw vs remplissage
+
+Trois exécutions sur le banc qualifié (RTX 5060, Chrome 158, WebGL 2,
+1920×1080, 500 volumes `HIGH`) sont consolidées dans
+[`runs/`](../performance/runs/diagnostic-draw-fill-1.json). Le banc ajoute des
+scénarios diagnostiques sans toucher au moteur : primitives masquées, shader de
+fragment minimal et quart de résolution linéaire. Les médianes sont :
+
+| Scénario, 500 volumes |   Médiane |
+| --------------------- | --------: |
+| Scène de base         |   0,28 ms |
+| Primitives masquées   |   0,29 ms |
+| Rendu `HIGH` complet  | 562,39 ms |
+| Shader minimal        | 560,18 ms |
+| 480×270               |  40,82 ms |
+| Avec samplers CPU     | 505,63 ms |
+
+L'écart entre shader complet et shader minimal est de 2,20 ms, soit 0,4 % du
+budget. Le passage de 1920×1080 à 480×270, soit 16× moins de pixels, divise le
+coût par 13,8. Le scénario est donc **fill-bound**, pas draw-bound ni
+shader-bound : le poste dominant est le remplissage translucide superposé, avec
+`depthMask: false`. Le mode `AUTO` reste sans gain mesurable (562–563 ms), ce
+qui confirme que ni le liseré ni la limite à 4 occulteurs ne sont en cause.
+
+### Décision de réouverture
+
+7. **Assouplir le contrat pixel-identique pour le scénario dense.** Une
+   exception explicitement activable est autorisée pour réduire la surface
+   rasterisée, par réduction de résolution des volumes ou par un mécanisme
+   équivalent. Le chemin `HIGH` historique reste la référence par défaut ; aucun
+   écart ne doit être appliqué silencieusement. Le levier concret et son
+   empreinte visuelle feront l'objet d'une mesure dédiée avant implémentation.
+   Les conditions sont les suivantes :
+
+   - `viewOf()`, le maillage V, `sensorSignature`, `getMeshVersion()` et le LOD
+     restent inchangés ;
+   - `sensor.lod` n'est pas modifié : la dégradation ne repasse pas par le budget
+     CPU de 2 ms et ne recrée pas le senseur dans le visualiseur CZML ;
+   - l'écart visuel est borné par un protocole de captures comparatives ; aucune
+     assertion e2e ne dépend du timing ni du contenu de la première frame ;
+   - le budget de 557 ms du chemin complet reste la référence de non-régression ;
+     un budget distinct sera mesuré pour le chemin dégradé, sur le même banc ;
+   - le batching/l'instancing n'est pas retenu pour ce scénario : 500 primitives
+     masquées coûtent 0,29 ms contre 0,28 ms sans primitive, donc réduire les
+     draws ne toucherait pas le poste dominant.
+
 ## Conséquences
 
 - Le shader garde une seule autorité sur le découpage : la carte d'horizon fournie
@@ -105,7 +159,11 @@ L'analyse du chemin de rendu montre que :
   verts) reste la référence de non-régression. En mode `AUTO`, une réduction du
   liseré sur les volumes lointains est une dégradation assumée et documentée,
   pas une différence de visibilité : `viewOf()` continue de
-  utiliser le V CPU exact.
+  utiliser le V CPU exact. Depuis la réouverture du 22 novembre, le contrat
+  pixel-identique peut être assorti d'une exception explicitement activée
+  (section Réouverture) : le test P11.11d reste la référence du chemin non
+  dégradé, et toute exception doit être accompagnée de son propre protocole de
+  comparaison visuelle.
 - Le benchmark e2e distingue `HIGH` et `AUTO` et enregistre le mode ainsi que le
   nombre de volumes réellement dégradés, avec des mesures séparées par poste ;
   aucune assertion ne dépend du timing ni du contenu de la première frame. Pour
@@ -133,3 +191,10 @@ L'analyse du chemin de rendu montre que :
   1 m et la base locale du senseur rendent le partage incorrect.
 - **Ajouter un sampler 3D Tiles au GPU** : le proxy resterait conservateur et
   coûterait un fetch par fragment sans améliorer la source de vérité CPU.
+- **Batching / instancing des volumes (réévalué le 22 novembre)** : le diagnostic
+  donne 0,29 ms pour 500 primitives masquées contre 0,28 ms sans primitive. Le
+  coût n'est pas dans les draws, donc ce levier n'est pas retenu pour le scénario
+  dense.
+- **Micro-optimisation du shader d'occlusion (22 novembre)** : un fragment
+  minimal ne fait gagner que 2,20 ms sur 562,39 ms, soit 0,4 %. Le liseré et les
+  occulteurs analytiques ne sont pas la cible du prochain lot.

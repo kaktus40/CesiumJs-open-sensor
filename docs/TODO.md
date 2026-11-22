@@ -237,10 +237,15 @@ refusées par une `Error` sans modifier le registre.
       dans le même rapport ; la réutilisation des vecteurs de travail et le
       cache des descripteurs restent des pistes à évaluer, pas des changements
       déjà appliqués.
-- [ ] Rendu : étudier le batching / instancing, explicitement hors périmètre de
-      P12, et le partage de `Primitive` entre senseurs de même signature et de
-      même qualité de rendu, sans toucher à `getMeshVersion()` ni à
-      `sensorSignature`.
+- [x] Rendu : le batching / instancing et le partage de `Primitive` ont été
+      évalués puis écartés pour le scénario dense. Le diagnostic du 22 novembre
+      donne 0,29 ms pour 500 primitives masquées contre 0,28 ms sans primitive :
+      le coût n'est pas dans les draws
+      ([rapport](performance/runs/diagnostic-draw-fill-1.json)).
+- [ ] Rendu : cadrer puis mesurer l'exception explicitement activable au contrat
+      pixel-identique de `HIGH`, autorisée par la réouverture de l'ADR-0008.
+      Définir le levier (résolution des volumes ou équivalent), le protocole de
+      comparaison visuelle et un budget distinct avant toute implémentation.
 - [x] Occlusion : limiter le nombre d’occulteurs testés
       (`SHADER_OCCLUDER_CAPACITY` = 8), ne réencoder le lot que sur changement
       de version et ne partager la texture d’horizon que pour des maps

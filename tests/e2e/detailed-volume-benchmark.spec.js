@@ -11,6 +11,11 @@ import { dirname } from "node:path";
  * et un proxy 3D Tiles par senseur sont injectés avant `update`, donc le maillage
  * publishé est déjà tronqué. Les chiffres de ce scénario couvrent la chaîne
  * complète (samplers CPU + shader horizon), pas seulement le liseré nu.
+ *
+ * Une passe diagnostique compare, à 500 volumes, le rendu complet, les
+ * primitives masquées, un fragment minimal et un quart de résolution : elle
+ * sépare le coût de la soumission, du shader et du remplissage, sans modifier
+ * le moteur ni l'API publique.
  */
 test(
   "coût GPU du liseré sur le maillage CPU (P11.6b / P11.11d)",
@@ -31,6 +36,17 @@ test(
         await import("/src/core/TerrainOcclusion.js");
       const { createTiles3DFirstHitSampler, createTiles3DProxyIndex } =
         await import("/src/core/Tiles3DOcclusion.js");
+
+      // Fragment minimal pour le diagnostic draw vs remplissage : même sommet,
+      // même blending, mais aucune occlusion, texture ni dérivée. Un écart avec
+      // le shader complet mesure le coût du fragment shader lui-même.
+      const trivialFragmentShader = `
+        in vec3 v_positionEC;
+        in vec4 v_color;
+        void main() {
+          out_FragColor = vec4(v_color.rgb, v_color.a);
+        }
+      `;
 
       const viewer = window.openSensorPrototype.viewer;
       viewer.useDefaultRenderLoop = false;
@@ -191,6 +207,16 @@ test(
       async function measure(count, iterations, occluded, options = {}) {
         const renderQuality = options.renderQuality || RENDER_QUALITY.HIGH;
         const scene = options.scene || viewer.scene;
+        const fragmentShader = options.fragmentShader;
+        const hideVolumes = Boolean(options.hideVolumes);
+        const resolutionScale = options.resolutionScale;
+        const previousScale = viewer.resolutionScale;
+        if (resolutionScale !== undefined) {
+          viewer.resolutionScale = resolutionScale;
+          if (typeof viewer.resize === "function") {
+            viewer.resize();
+          }
+        }
         const sensors = [];
         const volumes = [];
         const tilesIndex = occluded ? createTiles3DProxyIndex() : undefined;
@@ -204,7 +230,16 @@ test(
             scene: scene,
             renderQuality: renderQuality,
           });
+          // Diagnostic uniquement : le banc remplace la source du fragment
+          // avant la construction du Primitive. Le moteur et son API restent
+          // inchangés ; le shader complet reste le scénario de référence.
+          if (fragmentShader) {
+            volume._sources.fragmentShaderSource = fragmentShader;
+          }
           volume.sync();
+          if (hideVolumes && volume.primitive) {
+            volume.primitive.show = false;
+          }
           sensors.push(sensor);
           volumes.push(volume);
         }
@@ -253,6 +288,13 @@ test(
               : undefined;
           return uniforms && uniforms.u_showIntersection === false;
         }).length;
+        const measuredCanvas = canvas.width + "x" + canvas.height;
+        if (resolutionScale !== undefined) {
+          viewer.resolutionScale = previousScale;
+          if (typeof viewer.resize === "function") {
+            viewer.resize();
+          }
+        }
         volumes.forEach((volume) => volume.destroy());
         while (viewer.scene.primitives.length > 0) {
           viewer.scene.primitives.remove(viewer.scene.primitives.get(0));
@@ -267,6 +309,11 @@ test(
           mode: timer ? "gpu" : "cpu-submit",
           renderQuality: renderQuality,
           degradedCount: degraded,
+          hidden: hideVolumes,
+          trivialFragment: Boolean(fragmentShader),
+          resolutionScale:
+            resolutionScale === undefined ? previousScale : resolutionScale,
+          canvas: measuredCanvas,
           median: samples[Math.floor(samples.length / 2)],
           max: samples[samples.length - 1],
         };
@@ -286,6 +333,19 @@ test(
         renderQuality: RENDER_QUALITY.AUTO,
         scene: autoScene,
       });
+
+      // Diagnostic draw vs remplissage : mêmes 500 volumes, une seule variable
+      // par scénario. Aucune assertion de timing n'est introduite.
+      const hiddenLarge = await measure(500, iterations(3), false, {
+        hideVolumes: true,
+      });
+      const trivialLarge = await measure(500, iterations(3), false, {
+        fragmentShader: trivialFragmentShader,
+      });
+      const quarterResLarge = await measure(500, iterations(3), false, {
+        resolutionScale: 0.25,
+      });
+
       return {
         timer: Boolean(timer),
         environment: environment,
@@ -296,6 +356,9 @@ test(
         occludedLarge: occludedLarge,
         largeAuto: largeAuto,
         occludedLargeAuto: occludedLargeAuto,
+        hiddenLarge: hiddenLarge,
+        trivialLarge: trivialLarge,
+        quarterResLarge: quarterResLarge,
       };
     });
 
@@ -340,6 +403,17 @@ test(
         results.occludedLargeAuto.median.toFixed(2) +
         " ms",
     );
+    console.log(
+      "Diagnostic 500 volumes — cachés: " +
+        results.hiddenLarge.median.toFixed(2) +
+        " ms, shader minimal: " +
+        results.trivialLarge.median.toFixed(2) +
+        " ms, quart de résolution (" +
+        results.quarterResLarge.canvas +
+        "): " +
+        results.quarterResLarge.median.toFixed(2) +
+        " ms",
+    );
 
     const reportPath = process.env.OPEN_SENSOR_BENCHMARK_REPORT;
     if (reportPath) {
@@ -359,6 +433,9 @@ test(
               volumesWithSamplers500: results.occludedLarge,
               volumes500Auto: results.largeAuto,
               volumesWithSamplers500Auto: results.occludedLargeAuto,
+              diagnosticHidden500: results.hiddenLarge,
+              diagnosticTrivialShader500: results.trivialLarge,
+              diagnosticQuarterResolution500: results.quarterResLarge,
             },
             qualification: software
               ? "Banc logiciel : tendance relative, pas une mesure GPU matérielle."
@@ -374,6 +451,12 @@ test(
     expect(Number.isFinite(results.large.median)).toBe(true);
     expect(Number.isFinite(results.occludedSmall.median)).toBe(true);
     expect(Number.isFinite(results.occludedLarge.median)).toBe(true);
+    expect(Number.isFinite(results.hiddenLarge.median)).toBe(true);
+    expect(Number.isFinite(results.trivialLarge.median)).toBe(true);
+    expect(Number.isFinite(results.quarterResLarge.median)).toBe(true);
+    expect(results.hiddenLarge.hidden).toBe(true);
+    expect(results.trivialLarge.trivialFragment).toBe(true);
+    expect(results.quarterResLarge.resolutionScale).toBe(0.25);
     expect(results.small.median).toBeGreaterThanOrEqual(0.0);
     expect(results.occludedLarge.tiles).toBe(500);
     expect(results.large.renderQuality).toBe("HIGH");

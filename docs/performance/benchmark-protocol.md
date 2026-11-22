@@ -80,10 +80,17 @@ intégré ou SwiftShader est utilisé.
 
 ### État actuel
 
-Aucune mesure matérielle n'a été effectuée ici : la suite automatique tourne
-sous Chromium headless + SwiftShader. Ses chiffres décrivent une tendance
-relative et ne doivent pas être présentés comme une mesure de référence
-matérielle.
+Le banc matériel est qualifié depuis le 21 novembre 2026 : trois rapports
+recevables sont consolidés dans `runs/p12.0-consolidation.json` et le budget de
+557 ms/image est figé dans l'ADR-0008. La suite automatique tourne toujours sous
+Chromium headless + SwiftShader ; ses chiffres décrivent une tendance relative
+et ne doivent être ni présentés comme une mesure matérielle, ni mélangés avec
+les rapports qualifiés.
+
+Une passe diagnostique du 22 novembre a ajouté trois rapports
+(`runs/diagnostic-draw-fill-*.json`) pour séparer draws, shader et remplissage.
+Ils suivent le même protocole matériel et ne modifient pas le budget de
+référence.
 
 ## Objectifs
 
