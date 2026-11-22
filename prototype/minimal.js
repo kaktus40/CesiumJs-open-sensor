@@ -1,0 +1,75 @@
+const Cesium = window.Cesium;
+const { Cartesian3, Color, OpenStreetMapImageryProvider, Viewer } = Cesium;
+
+const viewer = new Viewer("cesiumContainer", {
+  animation: false,
+  baseLayerPicker: false,
+  geocoder: false,
+  homeButton: false,
+  infoBox: false,
+  sceneModePicker: false,
+  selectionIndicator: false,
+  timeline: false,
+  navigationHelpButton: false,
+  baseLayer: false,
+  requestRenderMode: false,
+  skyBox: false,
+  skyAtmosphere: false,
+  fog: false,
+});
+
+const statusEl = document.getElementById("status");
+
+window.addEventListener("error", (event) => {
+  statusEl.textContent = `Erreur JS: ${String(event.message)}`;
+  console.error("Prototype error:", event.message);
+});
+window.addEventListener("unhandledrejection", (event) => {
+  statusEl.textContent = `Erreur: ${String(event.reason)}`;
+  console.error("Prototype unhandled rejection:", event.reason);
+});
+
+async function init() {
+  try {
+    // --- Imagerie : OpenStreetMap ---
+    const osm = new OpenStreetMapImageryProvider({
+      url: "https://tile.openstreetmap.org/",
+      maximumLevel: 19,
+      credit: "OpenStreetMap contributors",
+    });
+    viewer.imageryLayers.addImageryProvider(osm);
+
+    // --- Terrain ---
+    // Tileset quantized-mesh du carré de 100 km des Alpes (Écrins).
+    const terrainProvider =
+      await Cesium.CesiumTerrainProvider.fromUrl("/terrain");
+    viewer.terrainProvider = terrainProvider;
+
+    viewer.scene.globe.show = true;
+    viewer.scene.backgroundColor = Color.fromCssColorString("#101923");
+
+    // Caméra au-dessus de la vallée de Grenoble, regard vers les Écrins.
+    const origin = Cartesian3.fromDegrees(6.2, 44.84, 45000);
+    viewer.camera.setView({
+      destination: origin,
+      orientation: {
+        heading: 0.0,
+        pitch: -0.8, // ~ -45 degrés en radians
+        roll: 0.0,
+      },
+    });
+
+    statusEl.textContent = "Imagerie OpenStreetMap + terrain activés";
+
+    window.openSensorMinimal = {
+      viewer,
+      terrainProvider,
+      imageryLayersCount: viewer.imageryLayers.length,
+    };
+  } catch (err) {
+    statusEl.textContent = `Erreur: ${String(err)}`;
+    console.error("Prototype init error:", err);
+  }
+}
+
+init();

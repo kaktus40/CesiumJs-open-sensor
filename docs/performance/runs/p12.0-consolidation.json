@@ -1,0 +1,77 @@
+{
+  "executions": 3,
+  "environment": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "devicePixelRatio": 1,
+    "canvas": "1920x1080",
+    "webglVersion": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)",
+    "vendor": "Google Inc. (NVIDIA Corporation)",
+    "cesiumVersion": "1.147.0"
+  },
+  "accepted": true,
+  "details": {
+    "baseline": {
+      "count": 0,
+      "occluded": false,
+      "renderQuality": "HIGH",
+      "degradedCount": 0
+    },
+    "volumes100": {
+      "count": 100,
+      "occluded": false,
+      "renderQuality": "HIGH",
+      "degradedCount": 0
+    },
+    "volumes500": {
+      "count": 500,
+      "occluded": false,
+      "renderQuality": "HIGH",
+      "degradedCount": 0
+    },
+    "volumesWithSamplers100": {
+      "count": 100,
+      "occluded": true,
+      "renderQuality": "HIGH",
+      "degradedCount": 0
+    },
+    "volumesWithSamplers500": {
+      "count": 500,
+      "occluded": true,
+      "renderQuality": "HIGH",
+      "degradedCount": 0
+    },
+    "volumes500Auto": {
+      "count": 500,
+      "occluded": false,
+      "renderQuality": "AUTO",
+      "degradedCount": 500
+    },
+    "volumesWithSamplers500Auto": {
+      "count": 500,
+      "occluded": true,
+      "renderQuality": "AUTO",
+      "degradedCount": 500
+    }
+  },
+  "medianByScenario": {
+    "baseline": 0.428736,
+    "volumes100": 133.298944,
+    "volumes500": 556.998848,
+    "volumesWithSamplers100": 144.397504,
+    "volumesWithSamplers500": 487.274336,
+    "volumes500Auto": 556.24624,
+    "volumesWithSamplers500Auto": 484.356192
+  },
+  "worstByScenario": {
+    "baseline": 0.47456,
+    "volumes100": 133.600864,
+    "volumes500": 557.18064,
+    "volumesWithSamplers100": 145.731328,
+    "volumesWithSamplers500": 489.77104,
+    "volumes500Auto": 557.951296,
+    "volumesWithSamplers500Auto": 485.948832
+  },
+  "budgetGpuMs": null,
+  "comment": "Rapports recevables : figer le budget dans l'ADR-0008 et la matrice de compatibilité."
+}

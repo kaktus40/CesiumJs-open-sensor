@@ -1,0 +1,322 @@
+# Todo — open-sensor
+
+État arrêté le **22 novembre 2026**, après la suppression définitive de la
+surface legacy et l'exposition des fabriques `DetailedSensor.conic()` /
+`DetailedSensor.rectangular()`. Les lots historiques sont résumés en fin de
+document : ils ne décrivent plus l'état courant et ne doivent pas être repris
+tels quels.
+
+## État courant
+
+- Branche locale `open-sensor/bootstrap` : tous les travaux depuis la reprise
+  sont consolidés en un seul commit au-dessus de `dc0af13`, la base conservée
+  sur `master` et `legacy/cesium-sensors-legacy`. Le détail des lots reste dans
+  `docs/work-log/`. La branche locale et `origin/open-sensor/bootstrap` pointent
+  le même commit et l'amont local est configuré. L'ancienne version est conservée
+  sur `legacy/cesium-sensors-legacy` et sur le tag `legacy`. **Le push a été
+  effectué le 22 novembre 2026 par remplacement forcé de la pointe distante.**
+- API publique : `DetailedSensor` et ses fabriques `conic()` / `rectangular()`,
+  `SensorManager`, `DetailedSensorVolume`, `DetailedSensorGraphics` /
+  `DetailedSensorVisualizer`, `initialize()`, les samplers terrain et 3D Tiles,
+  `OccluderRegistry`. Les types spécialisés conique et rectangulaire sont
+  internes à la bibliothèque.
+- Requête de visibilité unique : `sensor.viewOf(target, options)` ; plus de
+  `getSensorsSeeing` ni de `computeSensorView`.
+- CZML : `openSensor_sensor` (alias `openSensor_model`) et `openSensor_manager`.
+  Aucune clé, aucun export ni aucun module legacy ne subsiste dans l'API.
+- Prototype préservé : fixture 3D Tiles fictive, bouton « Bâtiments 3D : ON/OFF »,
+  options 1 (terrain) et 2 (occlusion 3D Tiles), aucune assertion e2e dépendante
+  du timing ou de la première frame.
+- Validation au 22 novembre : `npm run build` ✅, `npm test` **227/227** ✅,
+  `npm run lint` ✅, `npm run test:e2e` **37/37** ✅, `git diff --check` ✅,
+  `npm run preflight` ✅ (Node + formatage), `npm run docs` ✅ (JSDoc direct).
+- Outillage nettoyé le 21 novembre : suppression de la configuration Karma et
+  des bundles de test jamais utilisés (le runner Node fait foi), retrait du
+  script `build:release` et de la déclaration `types` sans fichier généré,
+  benchmarks migrés vers `DetailedSensor.conic()` et renommés en
+  `scripts/benchmark-visibility.mjs`.
+- Feuille blanche effective sur cette branche : les artefacts AMD/RequireJS et
+  Jasmine 1.3 de l’ancienne version (`Source/`, `Build/`, `ThirdParty/`,
+  `Examples/`, `build.js`, runners de specs, `.jshintrc`, `.project`,
+  `.settings/`) ont été supprimés. L’ancienne version reste disponible sur la
+  branche `legacy/cesium-sensors-legacy` et les tags `v1.x`.
+- `README.md` a été entièrement réécrit pour documenter l’API actuelle
+  (`DetailedSensor`, `SensorManager`, `viewOf()`, Entity, CZML, occlusion) avec
+  des snippets vérifiés ; l’ancien contenu décrivait l’API supprimée.
+- L’ancien stash `stash@{0}: On master: README.md` a été supprimé le 21 novembre :
+  il ne contenait que des changements de permissions sur 21 fichiers d’un état
+  ancien, sans aucune modification de contenu.
+
+## Priorités réévaluées
+
+| Ordre | Travail                                                                        | État               | Raison du rang                                                                                                         |
+| ----- | ------------------------------------------------------------------------------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| 1     | Dette documentaire (spec §§ 10–12, ADR-0008, protocole de benchmark)           | Fait               | Cohérence P12 rétablie, matrice incluse ; la dette `window.Cesium` est réglée (ADR-0010)                               |
+| 2     | P12.0 — qualifier le banc de mesure GPU                                        | Fait               | Banc qualifié sur RTX 5060 / Chrome 158 ; 557 ms figés dans l'ADR-0008                                                 |
+| 3     | P12.1 à P12.3 — qualité de rendu, travaux inutiles, benchmark et fuite mémoire | Fait               | Les trois lots sont livrés ; P12.2 reste sans gain mesurable dans le scénario dense                                    |
+| 4     | Validations visuelles et mesures sur GPU matériel                              | Partiellement fait | Mesures GPU qualifiées ; 20 captures Chromium/Firefox prêtes, revue humaine restant à consigner                        |
+| 5     | 3D Tiles réels et raffinement des modèles concaves                             | À réévaluer        | La fixture locale valide le câblage ; le comportement avec des tuiles réelles reste à confirmer                        |
+| 6     | Push de la branche locale                                                      | Fait               | Force-push avec lease après accord explicite ; branche alignée sur `origin`, amont configuré                           |
+| 7     | Gestion des collections d’entités (occulteurs et cycle de vie)                 | Fait               | Suivi optionnel, managers distincts par source CZML et collisions d’identifiants rejetées ; ADR-0009 et tests en place |
+| 8     | Pistes d’optimisation du code et des algorithmes employés                      | Partiellement fait | Profilage P12.0 fait ; P12.2 montre que le surdraw domine et que ses leviers n'apportent rien au scénario de référence |
+| 9     | Senseur dédié aux lobes d’antennes téléphoniques                               | Cadré              | ADR-0011 ; l’implémentation et la migration du prototype restent à faire                                               |
+
+## 1. Dette documentaire
+
+- [x] Nettoyer l'outillage obsolète : `npm run docs` appelle désormais JSDoc en
+      direct, `build:release` et la déclaration de types associée sont retirés,
+      Karma/Jasmine, les bundles générés et les artefacts AMD de l’ancienne
+      version sont supprimés.
+- [x] Réécrire entièrement `README.md` : l’ancien document enseignait l’API
+      legacy (`ConicSensor`, `SensorSystem`, `getSensorsSeeing`, clés `agi_*`) et
+      des compteurs de tests périmés. Le nouveau guide couvre la création des
+      senseurs, `viewOf()`, le fonctionnement interne, l’intégration Entity, le
+      CZML, l’occlusion, les limites et les commandes de validation.
+- [x] Compléter `docs/technical/spec-modele-senseur.md` : ajout des sections 10
+      (performance GPU), 11 (calibrage, dont le § 11.3 attendu par l'ADR-0007) et
+      12 (budget rendu et qualité, attendu par l'ADR-0008).
+- [x] Mettre à jour `docs/decisions/ADR-0008-budget-rendu-500-senseurs.md` :
+      les références au cône legacy et à `getSensorsSeeing` sont remplacées par
+      le shader des volumes détaillés et `viewOf()`.
+- [x] Corriger `docs/performance/benchmark-protocol.md` : Brave n'est plus le
+      navigateur principal ; le banc automatique Chromium/SwiftShader est
+      distinct du banc de référence à qualifier en P12.0.
+- [x] Transformer en documents historiques
+      `docs/technical/p8-occlusion-shader.md` et
+      `docs/technical/correctifs-integration-cesium.md` : un bandeau précise
+      quelles cases sont réglées ou abandonnées et où sont suivies les tâches
+      encore pertinentes.
+- [x] Dette technique issue de ces documents : remplacer l'accès implicite à
+      `window.Cesium` dans `src/**/*.js` par le module d'injection centralisé
+      `src/cesium.js` (`configureCesium()` / `getCesium()`), avec repli sur
+      `window.Cesium` pour les pages script-tag. L'ancienne case F1 est couverte
+      par `scripts/check-cesium-injection.mjs` : import sans global navigateur
+      (injection explicite) et import avec repli, en processus isolés.
+- [x] Mettre à jour `docs/compatibility-matrix.md` après P12.0 avec le
+      renderer, le navigateur et la résolution réellement utilisés.
+- [x] Arbitrer le formatage global : `.prettierignore` exclut les artefacts
+      générés (fixtures `terrain/`, `dist/`, sorties de tests) et `LICENSE.md` ;
+      les 48 fichiers maintenus sont formatés et `format:check` est intégré à
+      `npm run preflight`. Le chiffre de 78 fichiers annoncé ici était périmé :
+      le contrôle en signalait 52.
+
+## 2. P12 — budget rendu et qualité à 500 senseurs
+
+Cadré par [ADR-0008](decisions/ADR-0008-budget-rendu-500-senseurs.md). Le budget
+CPU de 2 ms est respecté. Le banc matériel P12.0 est qualifié (RTX 5060, trois
+rapports recevables) et le budget GPU est figé à 557 ms pour 500 volumes `HIGH`
+dans le scénario de référence. Les anciennes mesures SwiftShader ne doivent pas
+être présentées comme des mesures matérielles.
+
+- [x] **P12.0 — outillage** — configuration Playwright matérielle, collecte du
+      renderer/navigateur/résolution et rapport JSON optionnel dans le
+      benchmark e2e, gabarit de consolidation et procédure dans le protocole.
+      Les scripts Node utilisent désormais `configureCesium()`.
+- [x] **P12.0 — qualification matérielle** — trois exécutions recevables sur
+      RTX 5060 / Chrome 158, WebGL 2 et timer GPU, canvas 1920×1080, médianes et
+      pires valeurs consolidées. Référence mesurée : 0,43 ms pour la scène de
+      base, 557,00 ms pour 500 volumes `HIGH` et 487,27 ms avec samplers.
+      → `docs/performance/runs/`, `docs/performance/p12.0-handoff.md`.
+- [x] **P12.1** — Option `renderQuality: "AUTO" | "HIGH"` agissant uniquement
+      sur les uniforms et l'activation du `Primitive`. `HIGH` conserve le
+      liseré exact ; `AUTO` le réduit sur les volumes de faible priorité écran
+      (rayon projeté < 8 px : liseré coupé et au plus 4 occulteurs GPU).
+      Aucune variation de `getMeshVersion()`, `sensor.lod`, `_invalidate()` ou
+      `sensorSignature`, aucun `Primitive` recréé. Exposée par
+      `RENDER_QUALITY`, `DetailedSensorVolume#renderQuality` et
+      `DetailedSensorVisualizer#renderQuality`. → `src/DetailedSensorVolume.js`,
+      `src/dataSources/DetailedSensorVisualizer.js`, `src/index.js`.
+- [x] **P12.2 — optimisation** — Supprimer les travaux inutiles : aucun draw si
+      `showVolume` et `showIntersection` sont faux, réencodage du lot d'occulteurs
+      seulement sur changement de version, partage de la texture d'horizon limité
+      aux maps bit-à-bit identiques. Mesuré avant/après sur le banc qualifié :
+      **aucun gain GPU mesurable**, la médiane à 500 volumes `HIGH` restant à
+      564,22 ms contre 564,14 ms pour un témoin exécuté avec l'ancien code dans
+      la même session. L'écart avec les 557 ms figés est une dérive du banc, pas
+      une régression. Le scénario de référence n'exerce aucun des trois leviers.
+      → `src/DetailedSensorVolume.js`,
+      `docs/performance/p12.2-handoff.md`.
+- [x] **P12.3 — benchmark et fuite mémoire** — scénarios `HIGH` / `AUTO` à 500
+      volumes (nus et avec samplers), avec une caméra de référence éloignée
+      réservée à l'heuristique de priorité ; rapport enrichi du mode et du nombre
+      de volumes réellement dégradés ; test de destruction/recréation sans fuite
+      de texture ni de primitive. → `tests/e2e/detailed-volume-benchmark.spec.js`,
+      `Specs/DetailedSensorVolumeSpec.js`,
+      `docs/technical/spec-modele-senseur.md`.
+- [x] **P12.3 — cadrage figé** — budget GPU figé à 557 ms/image pour 500 volumes
+      `HIGH` dans l'ADR-0008 au vu des trois exécutions matérielles ; hypothèse
+      de 16 ms écartée, matrice de compatibilité mise à jour avec le banc RTX
+      5060 / Chrome 158.
+
+Critères d'acceptation rappelés : aucun volume ni liseré derrière un mur opaque,
+liseré coupé net au bord, préparation inférieure à 5 ms par frame pour 100
+volumes et 8 occluders, et suite complète verte.
+
+## 3. Validations et mesures à reprendre
+
+Ces tâches proviennent des lots P8 et P9 ; elles décrivaient le masque CPU et le
+ray-marching terrain par fragment, désormais retirés. Elles doivent être
+reformulées autour de la carte d'horizon et des samplers actuels avant d'être
+reprises.
+
+- [x] Préparer les captures visuelles Chrome et Firefox : protocole, 10 vues par
+      navigateur et contrôles automatiques de non-vide et de bascule dans
+      [validation visuelle](validation-visuelle.md).
+- [ ] Validation visuelle humaine en Chrome et Firefox graphiques : vues
+      disque, cible et occlusion ; mur et faisceaux ON/OFF ; rectangle ; découpage
+      du volume et du liseré par le relief et les occluders (ancien P9.12).
+      Les captures sont prêtes ; le jugement humain reste à consigner.
+- [ ] Mesurer le coût de l'horizon GPU et la précision angulaire de la carte
+      d'horizon sur le banc qualifié (anciens P8.4b et P9.13). Ajuster les
+      constantes de `TERRAIN_OCCLUSION_DEFAULTS` si nécessaire.
+- [ ] Valider le découpage avec un vrai jeu de 3D Tiles, au-delà de la fixture
+      fictive locale (ancien P8.6).
+- [ ] Raffiner un modèle concave après un hit de sa boîte englobante, en
+      re-testant les triangles de son glTF pour la requête seulement (un rayon
+      par cible et par hit).
+- [ ] Qualifier les environnements encore non couverts : Safari, vues 2D /
+      Columbus / morph, et confirmation en environnement Firefox graphique. Le
+      GPU matériel est couvert depuis P12.0 (RTX 5060 / Chrome 158 / WebGL 2).
+
+## 4. Gestion de branche
+
+- [x] Décider du push de `open-sensor/bootstrap` : force-push avec lease effectué
+      le 22 novembre ; branche locale et distante alignées, amont configuré.
+- [x] Arbitrer l’ancien stash `stash@{0}: On master: README.md` : il ne contenait
+      que des changements de permissions et a été supprimé.
+- [x] Conserver l'exigence d'accord explicite avant tout commit et tout push :
+      règle respectée pour le squash et pour le force-push de publication.
+
+## 5. Évolutions à cadrer
+
+### 5.1 Gestion des collections d’entités
+
+Cadrée puis implémentée le 21 novembre 2026 :
+[ADR-0009](decisions/ADR-0009-collections-entites.md). Le suivi reste **opt-in**
+et n’altère pas l’ADR-0006, dont l’alternative « suivi automatique » est
+explicitement remplacée. Deux entités distinctes partageant le même `id` sont
+refusées par une `Error` sans modifier le registre.
+
+- [x] Clarifier les responsabilités : `OccluderRegistry` possède déjà
+      `addCollection()` / `removeCollection()`, le filtre `isOccluderEntity()`,
+      l’observation `definitionChanged` et l’invalidation par version ;
+      `SensorManager` ne les expose pas et force `filter: () => true`.
+      `DetailedSensorVisualizer` ne gère que ses propres entités porteuses.
+- [x] Trancher l’API : `attachEntityCollection(entities)` /
+      `detachEntityCollection(entities)` sur `SensorManager`, avec option
+      `occluderFilter` au constructeur ; pas de filtre par collection, pas de
+      nouvelle clé CZML, pas de manager partagé entre sources.
+- [x] Documenter les limites : propriété des abonnements par le manager,
+      exclusions `excludedEntityIds` propres à la collection du visualizer,
+      collisions d’identifiants refusées bruyamment.
+- [x] Implémenter les deux méthodes de délégation et l’option de filtre dans
+      `src/core/SensorManager.js`, sans changer `DetailedSensorVisualizer` ni
+      `src/dataSources/czml.js`.
+- [x] Renforcer `OccluderRegistry` : validation atomique des collisions,
+      provenance par collection plus drapeau explicite, détachement sans perte
+      des autres sources.
+- [x] Ajouter les tests unitaires du plan de l’ADR-0009 : filtre, ajout/retrait/
+      changement d’entité, deux collections, deux managers, destruction sans
+      listener résiduel, collisions d’identifiants.
+- [x] Ajouter les tests e2e multi-`DataSource` sans assertion dépendante du
+      timing, puis vérifier les repères du prototype (fixture 3D Tiles, bouton
+      « Bâtiments 3D : ON/OFF »).
+- [x] Mettre à jour `docs/api/open-sensor-api.md`, puis le `README.md` uniquement
+      si cela est demandé explicitement.
+
+### 5.2 Pistes d’optimisation du code et des algorithmes employés
+
+- [x] Profiler `DetailedSensor.update()` et `SensorManager.update()` sur 100 et
+      500 senseurs avant toute modification ; enregistrer renderer, navigateur,
+      résolution et trois exécutions conformément au
+      [protocole de benchmark](performance/benchmark-protocol.md). Rapport :
+      [profilage CPU](performance/cpu-profiling.md).
+- [x] CPU : mesurer le coût des deux passes `createSpatialHashGrid` puis
+      `createAabbTree` (`src/core/SpatialIndex.js`), l’influence de `cellSize`,
+      le nombre de candidats par faisceau et les allocations. Les mesures sont
+      dans le même rapport ; la réutilisation des vecteurs de travail et le
+      cache des descripteurs restent des pistes à évaluer, pas des changements
+      déjà appliqués.
+- [ ] Rendu : étudier le batching / instancing, explicitement hors périmètre de
+      P12, et le partage de `Primitive` entre senseurs de même signature et de
+      même qualité de rendu, sans toucher à `getMeshVersion()` ni à
+      `sensorSignature`.
+- [x] Occlusion : limiter le nombre d’occulteurs testés
+      (`SHADER_OCCLUDER_CAPACITY` = 8), ne réencoder le lot que sur changement
+      de version et ne partager la texture d’horizon que pour des maps
+      bit-à-bit identiques — livré en P12.2, sans gain mesurable dans le
+      scénario dense.
+- [ ] Algorithmes : évaluer une carte d’horizon à résolution adaptative, une
+      taille de feuille réglable pour le BVH 3D Tiles et l’élimination des
+      faisceaux déjà couverts par un hit plus proche. Chaque piste sera mesurée
+      avec `npm run benchmark` et `npm run benchmark:shader`, sans assertion
+      dépendante du timing.
+
+### 5.3 Senseur dédié aux lobes d’antennes téléphoniques
+
+- [x] Cadrer un type de senseur pour les antennes de réseau mobile (secteurs
+      120° / 65°, lobe principal, lobes secondaires et rapport avant/arrière)
+      plutôt que d’empiler des cônes calibrés à la main dans le prototype :
+      [ADR-0011](decisions/ADR-0011-senseur-antenne.md).
+- [x] Surface envisagée : `DetailedSensor.antenna(options)` (type spécialisé
+      interne), `type: "antenna"` dans `DetailedSensorGraphics` et extension
+      CZML cohérente. Les paramètres sont définis dans l’ADR-0011 ; le pipeline
+      V, `viewOf()` et le rendu restent inchangés.
+- [ ] `prototype/simulation.js` génère aujourd’hui un cône par pylône
+      (`azimuthDeg`, `tiltDeg`, tolérance d’azimut ±10°). Migrer un jeu de
+      secteurs de test pour comparer l’approximation actuelle au nouveau lobe,
+      puis valider visuellement et par tests de requête.
+- [ ] Ne pas exposer de spécialisation publique supplémentaire : conserver le
+      modèle retenu pour `conic()` / `rectangular()` (fabrique statique, types
+      spécialisés internes).
+
+## Lots terminés — repères historiques
+
+| Lot             | Résultat                                                                             | Remarque                                                                  |
+| --------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| P0, P0b, P1     | Prototype visible, requête `getSensorsSeeing`, outillage ESLint                      | API de requête remplacée depuis par `viewOf()`                            |
+| P2, P3          | Recherche API occlusion, hygiène et audit                                            | Documentation conservée à titre historique                                |
+| P4 à P6         | Correction de projection du shader, simulation des pylônes, liseré                   | Une partie du shader legacy a été supprimée avec le legacy                |
+| P7              | Occlusion par entités, formes analytiques, `EntityAdapter`                           | Repris dans `OccluderRegistry`, `RayShapes`, `EntityOccluder`             |
+| P7.5b/c         | Atlas de profondeur partagé                                                          | Abandonné : aucune lecture de profondeur par l'API publique               |
+| P8              | Occluders shader et masque par cône                                                  | Masque CPU et variante `height` du shader retirés avec le legacy          |
+| P9              | Découpage par relief et occluders                                                    | Ray-marching terrain remplacé par la carte d'horizon (P11.11c)            |
+| P10             | Câblage CZML des options d'occlusion                                                 | Clé `openSensor_occlusion` remplacée par `openSensor_manager`             |
+| P11.5 à P11.11d | Modèle V / BDV, manager, CZML, requêtes, benchmark 500, samplers terrain et 3D Tiles | Livré ; P11.7 est depuis passé en API interne via les fabriques statiques |
+| F.1 à F.3       | Fixture 3D Tiles BDTOPO locale, chargement optionnel, test e2e                       | Livrée hors P12                                                           |
+| 21 nov.         | Suppression de la surface legacy, fabriques statiques                                | Deux commits intermédiaires, depuis fusionnés dans la reprise             |
+| 21 nov.         | Nettoyage Git et réécriture du README                                                | 57 commits fusionnés en un, tag `legacy` créé sur `dc0af13`               |
+
+## Commandes de reprise
+
+```bash
+nvm use
+npm run start:prototype
+```
+
+Suite complète, avant toute modification et après chaque lot :
+
+```bash
+npm run build
+npm test
+npm run lint
+npm run test:e2e
+npm run docs
+npm run preflight
+git diff --check
+```
+
+Mesures CPU :
+
+```bash
+npm run benchmark          # requêtes viewOf()
+npm run benchmark:shader   # lot d'occluders analytique et viewOf()
+```
+
+Points d'entrée : [spécification technique](technical/spec-modele-senseur.md),
+[API publique](api/open-sensor-api.md),
+[ADR-0006](decisions/ADR-0006-modele-senseur.md),
+[ADR-0007](decisions/ADR-0007-occlusion-terrain-tuiles.md),
+[ADR-0008](decisions/ADR-0008-budget-rendu-500-senseurs.md) et
+[journal du 21 novembre](work-log/2026-11-21.md).
+Ne pas committer sans accord explicite.

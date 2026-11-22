@@ -1,0 +1,143 @@
+import { Cartesian3, ConstantProperty, Event, JulianDate } from "cesium";
+import { DetailedSensorVisualizer } from "../src/dataSources/DetailedSensorVisualizer.js";
+import { DetailedSensorGraphics } from "../src/dataSources/DetailedSensorGraphics.js";
+import { DetailedSensor } from "../src/core/DetailedSensor.js";
+import { SensorManager } from "../src/core/SensorManager.js";
+
+const time = JulianDate.now();
+
+function makeCollection() {
+  const collection = {
+    values: [],
+    collectionChanged: new Event(),
+    getById: function (id) {
+      return collection.values.find(function (entity) {
+        return entity.id === id;
+      });
+    },
+  };
+  return collection;
+}
+
+function makeEntity(id, options) {
+  const entity = {
+    id: id,
+    show: true,
+    position: new ConstantProperty(Cartesian3.ZERO),
+    detailedSensor: new DetailedSensorGraphics(
+      Object.assign({ zMin: 0.0, zMax: 1000.0 }, options),
+    ),
+  };
+  return entity;
+}
+
+function makeVisualizer(collection, options) {
+  return new DetailedSensorVisualizer(undefined, collection, options);
+}
+
+describe("DetailedSensorVisualizer", function () {
+  it("registers entities as sensors in their manager", function () {
+    const collection = makeCollection();
+    const visualizer = makeVisualizer(collection, {
+      getManagerOptions: function () {
+        return { terrain: true };
+      },
+    });
+    const entity = makeEntity("s1", { outerHalfAngle: 0.3 });
+    collection.values.push(entity);
+    visualizer.update(time);
+
+    const sensors = visualizer.getSensors();
+    expect(sensors.length).toBe(1);
+    expect(visualizer.getVolumes().length).toBe(1);
+    expect(sensors[0] instanceof DetailedSensor).toBe(true);
+    const manager = visualizer.getManager();
+    expect(manager instanceof SensorManager).toBe(true);
+    expect(manager.getOcclusionOptions().terrain).toBe(true);
+    expect(manager.getOcclusionOptions().ellipsoid).toBe(true);
+    expect(sensors[0].getMesh().indices.length > 0).toBe(true);
+    visualizer.destroy();
+  });
+
+  it("keeps a sensor while its signature is unchanged", function () {
+    const collection = makeCollection();
+    const visualizer = makeVisualizer(collection);
+    const entity = makeEntity("s1", { outerHalfAngle: 0.3 });
+    collection.values.push(entity);
+    visualizer.update(time);
+    const sensor = visualizer.getSensors()[0];
+    const version = sensor.getMeshVersion();
+    visualizer.update(time);
+    expect(visualizer.getSensors()[0]).toBe(sensor);
+    expect(visualizer.getSensors()[0].getMeshVersion()).toBe(version);
+    visualizer.destroy();
+  });
+
+  it("replaces a sensor when its graphics change", function () {
+    const collection = makeCollection();
+    const visualizer = makeVisualizer(collection);
+    const entity = makeEntity("s1", { outerHalfAngle: 0.3 });
+    collection.values.push(entity);
+    visualizer.update(time);
+    const sensor = visualizer.getSensors()[0];
+    entity.detailedSensor.zMax = 2000.0;
+    visualizer.update(time);
+    expect(visualizer.getSensors()[0]).not.toBe(sensor);
+    expect(visualizer.getSensors()[0].zMax).toBe(2000.0);
+    visualizer.destroy();
+  });
+
+  it("uses managerId and excludedEntityIds by reference", function () {
+    const collection = makeCollection();
+    const visualizer = makeVisualizer(collection);
+    const excluded = makeEntity("wall", { outerHalfAngle: 0.2 });
+    const entity = makeEntity("s1", {
+      outerHalfAngle: 0.3,
+      managerId: "alpha",
+      excludedEntityIds: ["wall"],
+    });
+    collection.values.push(excluded, entity);
+    visualizer.update(time);
+    const manager = visualizer.getManager("alpha");
+    expect(manager instanceof SensorManager).toBe(true);
+    expect(manager.getSensors().length).toBe(1);
+    visualizer.destroy();
+  });
+
+  it("ignores hidden or graphics-less entities", function () {
+    const collection = makeCollection();
+    const visualizer = makeVisualizer(collection);
+    const hidden = makeEntity("hidden", { outerHalfAngle: 0.3 });
+    hidden.show = false;
+    const plain = { id: "plain", show: true, position: hidden.position };
+    collection.values.push(hidden, plain);
+    visualizer.update(time);
+    expect(visualizer.getSensors().length).toBe(0);
+    visualizer.destroy();
+  });
+
+  it("removes sensors for entities removed from the collection", function () {
+    const collection = makeCollection();
+    const visualizer = makeVisualizer(collection);
+    const entity = makeEntity("s1", { outerHalfAngle: 0.3 });
+    collection.values.push(entity);
+    visualizer.update(time);
+    expect(visualizer.getSensors().length).toBe(1);
+    collection.values.length = 0;
+    collection.collectionChanged.raiseEvent(collection, [], [entity], []);
+    expect(visualizer.getSensors().length).toBe(0);
+    visualizer.destroy();
+  });
+
+  it("ignores updates after destroy", function () {
+    const collection = makeCollection();
+    const visualizer = makeVisualizer(collection);
+    const entity = makeEntity("s1", { outerHalfAngle: 0.3 });
+    collection.values.push(entity);
+    visualizer.update(time);
+    visualizer.destroy();
+    expect(visualizer.isDestroyed()).toBe(true);
+    visualizer.update(time);
+    expect(visualizer.getSensors().length).toBe(0);
+  });
+});

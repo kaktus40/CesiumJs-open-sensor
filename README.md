@@ -1,277 +1,437 @@
-<p align="center">
-<a href="http://cesium.agi.com/">
-<img src="https://github.com/AnalyticalGraphicsInc/cesium/wiki/logos/Cesium_Logo_Color.jpg" width="50%" />
-</a>
-</p>
+# open-sensor
 
-# Cesium Sensor Volumes
-> A Cesium plugin for visualizing sensor volumes in both 3D and 2D projections.
+Volumes de senseurs pour CesiumJS : cônes, rectangles et motifs arbitraires,
+rendus sous forme de maillages translucides, avec occlusion par l’ellipsoïde, le
+terrain, les 3D Tiles et les entités de la scène. Chaque senseur expose aussi une
+requête de visibilité `viewOf()`, calculée à partir du **même volume** que celui
+qui est affiché.
 
-**License**: Apache 2.0.  Free for commercial and non-commercial use.  See [LICENSE.md](LICENSE.md).
+La version `1.0.0` rompt avec l’ancien plugin `cesium-sensors`. L’ancienne
+implémentation reste consultable sur la branche `legacy/cesium-sensors-legacy` et
+sur le tag `legacy`.
 
-**Usage**
+## Installation
 
-Prebuilt minified and unminified versions of the plugin are in the [Build](Build/) directory.  Include the `CesiumSensors.js` file using a `script` tag after the `Cesium.js` `script` tag.
+Le projet cible CesiumJS `1.147.0` et Node.js `26.13.0` (voir `.nvmrc`).
 
-The plugin automatically adds support for the CZML properties `agi_conicSensor`, `agi_customPatternSensor`, and `agi_rectangularSensor`.  The corresponding `Entity` properties are `conicSensor`, `customPatternSensor`, and `rectangularSensor`.
+```bash
+nvm use
+npm install
+npm run preflight
+```
 
-In order to load data directly into `Entity` objects that you create directly, you must call `entity.addProperty` to create each of the sensor properties you wish to use.  The CZML processing does this automatically.
+En consommation, le paquet expose un module ESM et déclare CesiumJS comme
+dépendance pair :
+
+```bash
+npm install cesium@1.147.0 open-sensor
+```
+
+### Prérequis : `window.Cesium`
+
+Les modules de la bibliothèque lisent le global `window.Cesium` au moment de
+leur évaluation. Avec une balise `<script>`, chargez Cesium avant le module :
 
 ```html
-<script src="path/to/Cesium.js"></script>
-<script src="path/to/CesiumSensors.js"></script>
-<script>
-// To create an entity directly
-var entityCollection = new Cesium.EntityCollection();
-
-var entity = entityCollection.getOrCreateEntity('test');
-entity.addProperty('conicSensor');
-
-// configure other entity properties, e.g. position and orientation...
-
-entity.conicSensor = new CesiumSensors.ConicSensorGraphics();
-entity.conicSensor.intersectionColor = new Cesium.ConstantProperty(new Cesium.Color(0.1, 0.2, 0.3, 0.4));
+<script src="/node_modules/cesium/Build/Cesium/Cesium.js"></script>
+<script type="module">
+  import { DetailedSensor } from "/dist/open-sensor.js";
 </script>
 ```
-# Examples
 
-Simple examples are included in the [Examples](Examples/) folder.  To run locally, run `npm install`, then run `node server.js` and navigate to [http://localhost:8080](http://localhost:8080) and select the example application to run.
+Avec un bundler qui importe Cesium en ESM, affectez le global **puis** importez
+la bibliothèque dynamiquement :
 
-#### Conic Sensor
-```javascript
-export function create_conic_sensor(entity, inner_half_angle, outer_half_angle, color){
-  entity.addProperty('conicSensor');
-  const sensor = entity.conicSensor = new CesiumSensors.ConicSensorGraphics();
-  sensor.innerHalfAngle = Cesium.Math.toRadians(inner_half_angle);
-  sensor.outerHalfAngle = Cesium.Math.toRadians(outer_half_angle);
-  sensor.lateralSurfaceMaterial = new Cesium.ColorMaterialProperty(color.withAlpha(.5));
-  sensor.radius = 5500000;
-  sensor.show = true;
-  sensor.intersectionWidth = 10;
-  entity.ellipsoid = new Cesium.EllipsoidGraphics({
-    radii: new Cesium.Cartesian3(5500000, 5500000, 5500000),
-    maximumCone: Cesium.Math.toRadians(outer_half_angle),
-    material: color.withAlpha(.5),
-    outline: new Cesium.ConstantProperty(true),
-    show: false
-  });
+```js
+import * as Cesium from "cesium";
 
-}
+window.Cesium = Cesium;
+const { DetailedSensor, SensorManager } = await import("open-sensor");
 ```
-<img src="Examples/conic-3d.png" width="500">
 
+Cet accès implicite au global est une dette technique connue : voir
+[le TODO](docs/TODO.md).
 
+## Premier senseur
 
-#### Custom Sensor
-```javascript
-export function create_squint_sensor(entity, min_clock, max_clock, min_angle, max_angle, color){
-  entity.addProperty('customPatternSensor');
-  const sensor = entity.customPatternSensor = new CesiumSensors.CustomPatternSensorGraphics();
+L’exemple complet ci-dessous crée un cône, le rend dans la scène et interroge une
+cible. Il suppose un élément `#cesiumContainer` dans la page.
 
-  const NUM_POINTS = 16;
-  const LINE_POINTS = 8;
-  function mix(min, max, t){
-    return min * (1 - t) + max * t;
-  }
+```js
+import * as Cesium from "cesium";
 
-  const angle_delta = max_clock - min_clock;
+window.Cesium = Cesium;
+const { Cartesian3, Color, Ellipsoid, HeadingPitchRange, Transforms, Viewer } =
+  Cesium;
+const { DetailedSensor, DetailedSensorVolume, SensorManager } =
+  await import("open-sensor");
 
-  const directions = [];
-  for (var i = 0; i <= 1; i += 1 / (NUM_POINTS-1)) {
-		const clock = Cesium.Math.toRadians(mix(min_clock, max_clock, i));
-		const cone = Cesium.Math.toRadians(min_angle);
-    directions.push(new Cesium.Spherical(clock, cone));
-	}
+const viewer = new Viewer("cesiumContainer", {
+  animation: false,
+  baseLayerPicker: false,
+  geocoder: false,
+  timeline: false,
+  baseLayer: false,
+});
 
-  for(var i = 0; i <= 1; i += 1 / (LINE_POINTS-1)){
-    const clock = Cesium.Math.toRadians(max_clock);
-		const cone = Cesium.Math.toRadians(mix(min_angle, max_angle, i));
-    directions.push(new Cesium.Spherical(clock, cone));
-  }
+// Le +Z local est l’axe du senseur : un repère ENU le fait pointer vers le haut.
+const origin = Cartesian3.fromDegrees(2.3522, 48.8566, 300.0);
+const modelMatrix = Transforms.eastNorthUpToFixedFrame(origin);
 
-  for(var i = 0; i <= 1; i += 1 / (NUM_POINTS-1)){
-    const clock = Cesium.Math.toRadians(mix(max_clock, min_clock, i));
-		const cone = Cesium.Math.toRadians(max_angle);
-    directions.push(new Cesium.Spherical(clock, cone));
-  }
+const sensor = DetailedSensor.conic({
+  id: "radar-paris",
+  modelMatrix,
+  outerHalfAngle: 0.32, // radians depuis +Z
+  innerHalfAngle: 0.05,
+  zMin: 0.0,
+  zMax: 9000.0, // portée projetée sur +Z, en mètres
+  lod: 2,
+  color: Color.CYAN.withAlpha(0.45),
+  showIntersection: true,
+  intersectionColor: Color.WHITE,
+});
 
-  for(var i = 0; i <= 1; i += 1 / (LINE_POINTS-1)){
-    const clock = Cesium.Math.toRadians(min_clock);
-		const cone = Cesium.Math.toRadians(mix(max_angle, min_angle, i));
-    directions.push(new Cesium.Spherical(clock, cone));
-  }
+// Un senseur appartient à un seul manager.
+const manager = new SensorManager();
+manager.addSensor(sensor);
+manager.setCamera(viewer.camera); // priorité des recalculs uniquement
 
-  //Essentially makes a cut in the shape of the sensor volume
-  directions.push(null);    //This only works with modified fork of cesium-volume-sensors
+// Le volume ajoute et retire sa Primitive dans scene.primitives.
+const volume = new DetailedSensorVolume({ sensor, scene: viewer.scene });
 
-  for (var i = 0; i <= 1; i += 1 / (NUM_POINTS-1)) {
-		const clock = Cesium.Math.toRadians(mix(min_clock, max_clock, i));
-		const cone = Cesium.Math.toRadians(min_angle);
-    directions.push(new Cesium.Spherical(clock + Math.PI, cone));
-	}
+const removeListener = viewer.scene.preUpdate.addEventListener(() => {
+  manager.update(2, viewer.clock.currentTime); // budget CPU par frame
+  volume.sync(); // reconstruit la Primitive seulement si le maillage change
+});
 
-  for(var i = 0; i <= 1; i += 1 / (LINE_POINTS-1)){
-    const clock = Cesium.Math.toRadians(max_clock);
-		const cone = Cesium.Math.toRadians(mix(min_angle, max_angle, i));
-    directions.push(new Cesium.Spherical(clock + Math.PI, cone));
-  }
+const target = Cartesian3.fromDegrees(2.3522, 48.8566, 1300.0);
+const view = sensor.viewOf(target, {
+  time: viewer.clock.currentTime,
+  inverseRadii: Ellipsoid.WGS84.oneOverRadii,
+  targetId: "cible",
+});
 
-  for(var i = 0; i <= 1; i += 1 / (NUM_POINTS-1)){
-    const clock = Cesium.Math.toRadians(mix(max_clock, min_clock, i));
-		const cone = Cesium.Math.toRadians(max_angle);
-    directions.push(new Cesium.Spherical(clock + Math.PI, cone));
-  }
+console.log(view && { distance: view.distance, occluded: view.occluded });
 
-  for(var i = 0; i <= 1; i += 1 / (LINE_POINTS-1)){
-    const clock = Cesium.Math.toRadians(min_clock);
-		const cone = Cesium.Math.toRadians(mix(max_angle, min_angle, i));
-    directions.push(new Cesium.Spherical(clock + Math.PI, cone));
-  }
+viewer.camera.lookAt(origin, new HeadingPitchRange(0.0, -0.6, 15000.0));
 
-  sensor.directions = directions;
-  sensor.radius = 5500000;
-  sensor.lateralSurfaceMaterial = new Cesium.ColorMaterialProperty(color.withAlpha(.5));
-  sensor.intersectionWidth = 10;
-
-}
+// Nettoyage :
+// removeListener();
+// volume.destroy();
+// manager.removeSensor(sensor);
+// sensor.destroy();
 ```
-<img src="Examples/custom-3d.png" width="500">
 
+`viewOf()` est synchrone. Elle retourne `null` si la cible est hors du volume,
+si sa position est indisponible, ou si la ligne de visée est occultée. Passez
+`includeOccludedVolume: true` pour obtenir quand même la vue et savoir ce qui
+bloque :
 
-# 2D Projection Capabilities
-This fork modified the sensor volume webgl shader to correctly project in 2D scene view.
-
-<img src="Examples/2d.png" width="500">
-
->Note only supports Equirectangular 2D map projection
-
-### Vertex Shader
-Only the [vertex shader](https://github.com/MathDotSqrt/cesium-sensor-volumes/blob/master/Source/CustomSensorVolumeVS.glsl) has been updated to support 2D projections.
-
-```glsl
-...
-void main(){
-  vec4 world_pos = czm_model * position;
-
-  //if position intersects the earth, project position onto surface
-  //of the ellipsoid.
-  //Slight performance boost because fragment shader will have to cull
-  //fewer pixels.
-  //This also aids with the accuracy of the 2d projection
-  vec3 projected_world_pos = projectPointOnEllipsoid(world_pos.xyz);
-
-  //computes position with respect to cesium's scene mode 3d, 2d,
-  //columbus, and morph
-  vec3 scene_wc = computeScenePosition(projected_world_pos);
-
-  //final screen space position
-  gl_Position = czm_viewProjection * vec4(scene_wc, 1.);
-
-  ...
-}
-```
-[Ellipsoid point projection](http://www.ambrsoft.com/TrigoCalc/Sphere/SpherLineIntersection_.htm) is an optimization for the 3D view and reduces distortion for the equirectangular projection.
-
-```glsl
-const float EARTH_RADIUS_MAX = 6378137.;			//max radius of the earth
-const float EARTH_RADIUS_MIN = 6356752.314; 	//min radius of the earth
-...
-vec3 projectPointOnEllipsoid(vec3 world_pos){
-	vec3 sensor_origin_wc = czm_model[3].xyz / czm_model[3].w;
-
-	//http://www.ambrsoft.com/TrigoCalc/Sphere/SpherLineIntersection_.htm
-	vec3 slope = world_pos - sensor_origin_wc;
-	float a = dot(slope, slope);
-	float b = -2. * dot(slope, -sensor_origin_wc);
-	float c = dot(sensor_origin_wc, sensor_origin_wc) - EARTH_RADIUS_MIN * EARTH_RADIUS_MIN;
-
-	float discriminant = b * b - 4. * a * c;
-	float sqrt_discriminant = sqrt(discriminant);
-	float t1 = (-b + sqrt_discriminant) / (2. * a);
-	float t2 = (-b - sqrt_discriminant) / (2. * a);
-	float t = min(t1, t2);
-
-	vec3 projected_point = sensor_origin_wc + slope * t;
-
-	//bool is_not_sensor_origin = a > .001;
-	bool is_intersecting = discriminant > 0.;
-	return is_intersecting && (t > 0.) ? projected_point : world_pos;
+```ts
+interface SensorView {
+  sensor: DetailedSensor;
+  distance: number; // mètres jusqu’à la surface du volume V
+  inVolume: true;
+  occluded: boolean;
+  occludedBy: {
+    kind: "ellipsoid" | "entity" | "terrain" | "tiles3D";
+    id: string | null;
+    distance: number | null;
+  } | null; // null si la ligne de visée est dégagée
 }
 ```
 
-If scene mode is 3D no-op. If scene mode is 2D perform equirectangular projection.
-```glsl
-vec3 computeScenePosition(vec3 world_pos){
-	if(czm_sceneMode == czm_sceneMode3D){
-		return world_pos;
-	}
+## API publique en bref
 
-	//sceneMode: 2D, Columbus position
-	vec3 projected_pos = computeEquirectangular(world_pos);
-  ...
+| Symbole                                              | Rôle                                                       |
+| ---------------------------------------------------- | ---------------------------------------------------------- |
+| `DetailedSensor.conic(options)`                      | Fabrique d’un senseur conique                              |
+| `DetailedSensor.rectangular(options)`                | Fabrique d’un senseur rectangulaire                        |
+| `new DetailedSensor(options)`                        | Motif arbitraire `(clock, élévation)`                      |
+| `SensorManager`                                      | Registre des occulteurs, invalidations et budget de calcul |
+| `DetailedSensorVolume`                               | Rendu du maillage et du liseré                             |
+| `DetailedSensorGraphics`, `DetailedSensorVisualizer` | Pont déclaratif avec les `Entity` Cesium                   |
+| `initialize()`                                       | Installation des updaters et visualizers CZML              |
+| `OccluderRegistry`, samplers terrain/3D Tiles        | Briques d’occlusion avancées                               |
+
+Les types spécialisés conique et rectangulaire sont internes : utilisez les
+fabriques statiques. La référence complète se trouve dans
+[l’API publique](docs/api/open-sensor-api.md).
+
+### Créer les trois formes
+
+```js
+import { createSensorPattern, DetailedSensor } from "open-sensor";
+
+const conique = DetailedSensor.conic({
+  modelMatrix,
+  outerHalfAngle: 0.35,
+  innerHalfAngle: 0.05,
+  zMax: 300000.0,
+});
+
+const rectangulaire = DetailedSensor.rectangular({
+  modelMatrix,
+  xHalfAngle: 0.2,
+  yHalfAngle: 0.1,
+  zMax: 120000.0,
+});
+
+const arbitraire = new DetailedSensor({
+  modelMatrix,
+  pattern: createSensorPattern([
+    [
+      { clock: 0.0, elevation: 0.35 },
+      { clock: 1.57, elevation: 0.5 },
+      { clock: 3.14, elevation: 0.35 },
+    ],
+  ]),
+  zMin: 0.0,
+  zMax: 90000.0,
+});
+```
+
+`clock` est mesuré dans le plan X-Y depuis +X vers +Y ; l’élévation est mesurée
+depuis ce plan vers +Z. Pour les fabriques, les demi-angles sont fournis depuis
++Z et convertis en élévation. `zMax` ou `maximumRadius` est obligatoire. Les LOD
+`0`, `1` et `2` correspondent à des grilles de `128×32`, `64×16` et `32×8`.
+
+## Fonctionnement interne
+
+```
+Entity.detailedSensor ──▶ DetailedSensorVisualizer ──▶ SensorManager
+                                   │                        │
+                                   ▼                        ▼
+                          DetailedSensor (volume V + BDV)
+                                   │                        │
+                                   ▼                        ▼
+                       DetailedSensorVolume          viewOf(target)
+                       (maillage + liseré)            (même volume V)
+```
+
+1. **Motif et BDV.** Le motif `(clock, élévation)` est converti en borne de
+   visibilité (BDV), puis en grille spatiale. Les faisceaux sont lancés depuis
+   l’origine du senseur vers chaque cellule.
+2. **Calcul incrémental.** `sensor.update(budgetMs)` avance le balayage par
+   tranches de 2 ms par défaut. Aucun maillage partiel n’est publié : le volume
+   rendu et les requêtes voient toujours un `V` complet. `getMeshVersion()`
+   permet de détecter un nouveau maillage.
+3. **Invalidations.** Le `SensorManager` surveille les occulteurs et trois
+   booléens globaux (`ellipsoid`, `terrain`, `tiles3D`). Un changement incrémente
+   une version et rend les senseurs concernés sales. La caméra sert uniquement à
+   prioriser les recalculs : elle n’exclut aucune requête.
+4. **Samplers.** Terrain et 3D Tiles sont exposés sous le contrat
+   `(apexWC, directionWC, maximumRadius) => distance | null`. Le même sampler
+   alimente le maillage CPU et `viewOf()` ; il n’y a qu’une source de vérité.
+5. **Rendu.** `DetailedSensorVolume.sync()` ne reconstruit la `Primitive` que
+   quand `getMeshVersion()` change. Couleurs, `showVolume` et
+   `showIntersection` ne modifient que des uniforms. La carte d’horizon du
+   terrain est encodée en texture, sans ray-marching par fragment ; le shader
+   teste jusqu’à 8 occulteurs analytiques.
+
+Changer le LOD, les occulteurs ou un sampler invalide le volume et déclenche un
+nouveau calcul.
+
+## Intégration Entity
+
+Les entités portent la pose et les propriétés du senseur ; le visualizer crée
+les senseurs, les volumes et les managers, puis remplace les primitives quand le
+maillage change. N’ajoutez pas vous-même ces primitives à la scène.
+
+```js
+const { DetailedSensorGraphics, DetailedSensorVisualizer } =
+  await import("open-sensor");
+
+const position = Cartesian3.fromDegrees(-75.0, 40.0, 1200000.0);
+const entity = viewer.entities.add({
+  id: "satellite-001",
+  position,
+  orientation: Transforms.headingPitchRollQuaternion(
+    position,
+    new HeadingPitchRoll(0.0, -0.1, 0.0),
+  ),
+});
+
+entity.addProperty("detailedSensor");
+entity.detailedSensor = new DetailedSensorGraphics({
+  id: "radar-avant",
+  type: "conic",
+  outerHalfAngle: 0.32,
+  zMax: 900000.0,
+  lod: 2,
+  color: Color.CYAN.withAlpha(0.45),
+  showVolume: true,
+  showIntersection: true,
+  managerId: "principal",
+});
+
+const visualizer = new DetailedSensorVisualizer(viewer.scene, viewer.entities, {
+  timeBudgetMs: 2,
+});
+const removeListener = viewer.scene.preUpdate.addEventListener(() => {
+  visualizer.update(viewer.clock.currentTime);
+});
+
+const manager = visualizer.getManager("principal");
+manager.setCamera(viewer.camera);
+const sensors = visualizer.getSensors();
+```
+
+Les propriétés temporelles Cesium sont acceptées. Modifier `entity.position`,
+`entity.orientation` ou `entity.detailedSensor` suffit : le prochain `update()`
+reconstruit le senseur si sa signature change. Retirer l’entité détruit son
+senseur et son volume. En fin de vie :
+
+```js
+removeListener();
+visualizer.destroy();
+```
+
+## CZML
+
+Appelez `initialize()` avant tout chargement : il enregistre les updaters
+`openSensor_sensor` / `openSensor_manager` et installe un visualizer sur chaque
+`DataSourceDisplay`. Ne créez pas de second visualizer pour ces mêmes entités.
+
+```js
+const { CzmlDataSource } = Cesium;
+const { initialize } = await import("open-sensor");
+
+initialize();
+
+const dataSource = await CzmlDataSource.load("sensors.czml");
+await viewer.dataSources.add(dataSource);
+```
+
+Paquet minimal :
+
+```json
+{
+  "id": "satellite-001",
+  "position": { "cartesian": [1266405.0, -4726289.0, 4078243.0] },
+  "orientation": { "unitQuaternion": [0.0, 0.0, 0.0, 1.0] },
+  "openSensor_sensor": {
+    "id": "radar-front",
+    "type": "conic",
+    "outerHalfAngle": 0.35,
+    "zMax": 300000.0,
+    "showVolume": true,
+    "showIntersection": true,
+    "color": { "rgba": [255, 255, 255, 128] },
+    "managerId": "principal"
+  }
 }
 ```
 
-Equirectangular Projection
-```glsl
-const float EARTH_RADIUS_MAX = 6378137.;			//max radius of the earth
-...
-vec3 computeEquirectangular(vec3 world_pos){
-	//converts earth centered earth fixed coordinates to
-	//geodetic altitude, longitude, latitude
-	vec3 all = ecef2all(world_pos);
-	float alt = all.x;
-	float lon = all.y;
-	float lat = all.z;
+Un paquet `openSensor_manager` configure les trois booléens globaux :
+`{ "id": "manager-config", "openSensor_manager": { "ellipsoid": true, "terrain": false, "tiles3D": false } }`.
+`openSensor_model` est un alias de `openSensor_sensor`. Voir
+[le schéma CZML](docs/api/czml-schema.md).
 
-	//longitude normally has range of -pi, +pi
-	//but if sensor is at the edge of the 2d scene mapProjection
-	//parts of the sensor will tear
-	lon = wrapLon(lon);
+## Occlusion
 
-	//actual equirectangular projection
-	//TODO perform mercator projection as an option
-	vec3 projection = vec3(alt, lon * EARTH_RADIUS_MAX, lat * EARTH_RADIUS_MAX);
+### Entités
 
-	return projection;
-}
-```
-[`ecef2all`](https://www.mathworks.com/matlabcentral/fileexchange/7941-convert-cartesian-ecef-coordinates-to-lat-lon-alt) converts cartesian coordinates to altitude, longitude and latitude
+Le manager tient un registre explicite d’entités occultantes ; il n’ajoute rien
+automatiquement. `OccluderRegistry` et `isOccluderEntity()` fournissent le filtre
+des entités volumiques opaques si vous souhaitez le prolonger. Un mur translucide
+ou une entité hors collection est déclaré à la main :
 
-``` glsl
-vec3 ecef2all(vec3 ecef){
-	const float a = EARTH_RADIUS_MAX;
-	const float a2 = a * a;
-
-	const float e = 8.1819190842622E-2;
-	const float e2 = e * e;
-
-	const float b = sqrt(a2*(1.-e2));
-	const float b2 = b * b;
-	const float ep = sqrt((a2 - b2) / b2);
-	const float ep2 = ep * ep;
-
-	float p = sqrt(ecef.x * ecef.x + ecef.y * ecef.y);
-	float th = atan(a * ecef.z, b * p);
-
-	float sin_th = sin(th);
-	float sin_th3 = sin_th * sin_th * sin_th;
-	float cos_th = cos(th);
-	float cos_th3 = cos_th * cos_th * cos_th;
-
-	float lon = atan(ecef.y, ecef.x);
-	float lat = atan(ecef.z + ep2 * b * sin_th3, p - e2 * a * cos_th3);
-
-	float sin_lat = sin(lat);
-	float sin_lat2 = sin_lat * sin_lat;
-	float N = a / sqrt(1. - e2 * sin_lat2);
-
-	float alt = p / cos(lat) - N;
-
-	return vec3(alt, lon, lat);
-}
+```js
+manager.addOccluder(wall);
+manager.removeOccluder(wall);
 ```
 
+`excludedEntities` (ou `excludedEntityIds` côté Entity/CZML) exclut une entité
+des occulteurs d’un senseur. La cible ne s’occulte jamais elle-même.
 
-### Build
-To build, run `npm install`, then run `node build.js`.
+### Terrain
+
+```js
+const { createTerrainSampler } = await import("open-sensor");
+
+const sampler = createTerrainSampler(field, sensor.origin, {
+  modelMatrix: sensor.modelMatrix,
+  maximumRadius: Math.hypot(sensor.bounds.radius, sensor.bounds.zMax),
+});
+sensor.setTerrainSampler(sampler);
+manager.setTerrainOcclusion(true);
+```
+
+`createTerrainSampler()` enchaîne la max-pyramid, la carte d’horizon (64
+azimuts par défaut) et le sampler de premier hit. La même carte est encodée dans
+la texture du volume. `manager.attachGlobe(viewer.scene.globe)` abonne le
+manager aux événements de chargement du relief.
+
+### 3D Tiles
+
+`SensorManager` indexe les sphères englobantes des tuiles vivantes dans un BVH
+de proxies conservatifs. Aucun `pickFromRay` n’est lancé par faisceau.
+
+```js
+manager.setTiles3DOcclusion(true);
+const detach = manager.attachTileset(tileset);
+// … plus tard :
+detach();
+```
+
+Les proxies suivent `tileLoad` / `tileUnload` et l’état de visibilité des tuiles.
+Le prototype fournit une fixture 3D Tiles locale et un bouton « Bâtiments 3D :
+ON/OFF » pour explorer ce comportement.
+
+## Limites actuelles
+
+- `window.Cesium` doit être défini avant l’import de la bibliothèque.
+- WebGPU n’est pas pris en charge.
+- Le shader teste au plus 8 occulteurs analytiques par senseur.
+- Les proxies 3D Tiles sont conservatifs ; le comportement avec un vrai jeu de
+  tuiles reste à valider au-delà de la fixture locale.
+- Les modèles concaves sont approchés par leur boîte englobante pour la requête.
+- Les vues 2D / Columbus / morph et les navigateurs autres que Chromium ne sont
+  pas encore qualifiés.
+- Les benchmarks automatiques tournent sous Chromium headless + SwiftShader :
+  ils décrivent une tendance relative, pas une mesure de GPU matériel.
+
+## Développement
+
+```bash
+npm run build        # bundle esbuild -> dist/open-sensor.js
+npm test             # runner Node : 208 tests unitaires
+npm run test:e2e     # Playwright : 35 tests, environ 3 minutes
+npm run lint         # ESLint
+npm run docs         # JSDoc -> dist/docs
+npm run preflight    # contrôle de l’environnement
+```
+
+```bash
+npm run start:prototype
+# http://127.0.0.1:5173/prototype/index.html
+```
+
+Le prototype simule un réseau de pylônes sur 100 km, avec terrain, occlusion
+3D Tiles et requête `viewOf()`. Mesures CPU :
+
+```bash
+npm run benchmark         # visibilité : 1, 100, 400 et 500 senseurs
+npm run benchmark:shader  # lot d’occulteurs analytiques
+```
+
+La suite complète avant modification est documentée dans
+[le TODO](docs/TODO.md) : build, tests unitaires, lint, e2e, docs, pré-vol et
+`git diff --check`. Le formatage global reste une dette connue
+(`npm run format:check` échoue sur des fichiers non touchés par la reprise).
+
+## Aller plus loin
+
+- [Spécification du modèle de senseur](docs/technical/spec-modele-senseur.md)
+- [Référence de l’API publique](docs/api/open-sensor-api.md)
+- [Schéma CZML](docs/api/czml-schema.md)
+- [Requête de visibilité](docs/queries/visibility-query.md)
+- [Protocole de benchmark](docs/performance/benchmark-protocol.md)
+- [Décisions architecturales](docs/decisions/)
+- [TODO et état courant](docs/TODO.md)
+- [Journal de travail](docs/work-log/)
+
+## Licence
+
+Apache 2.0. Voir [LICENSE.md](LICENSE.md).

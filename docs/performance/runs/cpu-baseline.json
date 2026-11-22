@@ -1,0 +1,244 @@
+{
+  "generatedAt": "2026-11-22T13:16:43.879Z",
+  "node": "27.0.0-alpha.0.0.0",
+  "gcAvailable": true,
+  "environment": {
+    "renderer": "Node.js sans WebGL",
+    "browser": "aucun (banc Node)",
+    "resolution": "non applicable"
+  },
+  "methodology": {
+    "repetitions": 3,
+    "sensorCounts": [100, 500],
+    "occludersPerSensor": 20,
+    "fullBudgetMs": 10000000,
+    "description": "Chaque exécution invalide les senseurs puis mesure update() ou manager.update() avec un budget illimité. Les deltas de tas sont indicatifs et fiables seulement avec --expose-gc."
+  },
+  "detailedSensorUpdate": {
+    "100": {
+      "timing": {
+        "runs": [103.014764, 111.83375, 110.143963],
+        "avgMs": 108.33082566666667,
+        "medianMs": 110.143963,
+        "minMs": 103.014764,
+        "maxMs": 111.83375
+      },
+      "heapDeltaBytes": {
+        "runs": [12238656, 10866600, 16935760],
+        "avgBytes": 13347005.333333334,
+        "medianBytes": 12238656,
+        "minBytes": 10866600,
+        "maxBytes": 16935760
+      },
+      "stats": {
+        "rays": 29700,
+        "candidates": 1800,
+        "vertices": 59400,
+        "triangles": 118400
+      },
+      "candidatesPerRay": 0.06060606060606061
+    },
+    "500": {
+      "timing": {
+        "runs": [573.634467, 512.750477, 543.907819],
+        "avgMs": 543.430921,
+        "medianMs": 543.907819,
+        "minMs": 512.750477,
+        "maxMs": 573.634467
+      },
+      "heapDeltaBytes": {
+        "runs": [40187016, 40088232, 27420504],
+        "avgBytes": 35898584,
+        "medianBytes": 40088232,
+        "minBytes": 27420504,
+        "maxBytes": 40187016
+      },
+      "stats": {
+        "rays": 148500,
+        "candidates": 9000,
+        "vertices": 297000,
+        "triangles": 592000
+      },
+      "candidatesPerRay": 0.06060606060606061
+    }
+  },
+  "sensorManagerUpdate": {
+    "100": {
+      "timing": {
+        "runs": [122.03283, 111.261861, 110.732855],
+        "avgMs": 114.67584866666668,
+        "medianMs": 111.261861,
+        "minMs": 110.732855,
+        "maxMs": 122.03283
+      },
+      "heapDeltaBytes": {
+        "runs": [8523072, 8172808, 14698544],
+        "avgBytes": 10464808,
+        "medianBytes": 8523072,
+        "minBytes": 8172808,
+        "maxBytes": 14698544
+      },
+      "stats": {
+        "rays": 29700,
+        "candidates": 1800,
+        "vertices": 59400,
+        "triangles": 118400
+      },
+      "candidatesPerRay": 0.06060606060606061
+    },
+    "500": {
+      "timing": {
+        "runs": [544.846936, 545.663232, 515.477124],
+        "avgMs": 535.3290973333334,
+        "medianMs": 544.846936,
+        "minMs": 515.477124,
+        "maxMs": 545.663232
+      },
+      "heapDeltaBytes": {
+        "runs": [39818040, 39582904, 46915800],
+        "avgBytes": 42105581.333333336,
+        "medianBytes": 39818040,
+        "minBytes": 39582904,
+        "maxBytes": 46915800
+      },
+      "stats": {
+        "rays": 148500,
+        "candidates": 9000,
+        "vertices": 297000,
+        "triangles": 592000
+      },
+      "candidatesPerRay": 0.06060606060606061
+    }
+  },
+  "rayStatistics": {
+    "treeVisits": 858,
+    "rays": 297,
+    "visitsPerRay": 2.888888888888889,
+    "broadPhaseCandidates": 18
+  },
+  "spatialIndex": {
+    "cellSizes": {
+      "1": {
+        "build": {
+          "runs": [43.595691, 35.591007, 33.082544],
+          "avgMs": 37.42308066666667,
+          "medianMs": 35.591007,
+          "minMs": 33.082544,
+          "maxMs": 43.595691
+        },
+        "query": {
+          "runs": [61.368624, 48.495834, 39.895662],
+          "avgMs": 49.92004,
+          "medianMs": 48.495834,
+          "minMs": 39.895662,
+          "maxMs": 61.368624
+        },
+        "candidatesPerQuery": 1
+      },
+      "10": {
+        "build": {
+          "runs": [6.590051, 0.190664, 0.151999],
+          "avgMs": 2.3109046666666666,
+          "medianMs": 0.190664,
+          "minMs": 0.151999,
+          "maxMs": 6.590051
+        },
+        "query": {
+          "runs": [0.368864, 0.172528, 0.135099],
+          "avgMs": 0.22549699999999998,
+          "medianMs": 0.172528,
+          "minMs": 0.135099,
+          "maxMs": 0.368864
+        },
+        "candidatesPerQuery": 1
+      },
+      "100": {
+        "build": {
+          "runs": [0.09845, 0.101094, 0.089979],
+          "avgMs": 0.09650766666666666,
+          "medianMs": 0.09845,
+          "minMs": 0.089979,
+          "maxMs": 0.101094
+        },
+        "query": {
+          "runs": [0.32317, 0.314634, 0.300127],
+          "avgMs": 0.3126436666666667,
+          "medianMs": 0.314634,
+          "minMs": 0.300127,
+          "maxMs": 0.32317
+        },
+        "candidatesPerQuery": 1
+      },
+      "1000": {
+        "build": {
+          "runs": [0.084306, 0.082536, 0.08913],
+          "avgMs": 0.085324,
+          "medianMs": 0.084306,
+          "minMs": 0.082536,
+          "maxMs": 0.08913
+        },
+        "query": {
+          "runs": [1.650051, 1.653445, 1.713933],
+          "avgMs": 1.6724763333333332,
+          "medianMs": 1.653445,
+          "minMs": 1.650051,
+          "maxMs": 1.713933
+        },
+        "candidatesPerQuery": 1
+      }
+    },
+    "treeLeafSizes": {
+      "1": {
+        "build": {
+          "runs": [0.487858, 0.468773, 0.451889],
+          "avgMs": 0.4695066666666667,
+          "medianMs": 0.468773,
+          "minMs": 0.451889,
+          "maxMs": 0.487858
+        },
+        "query": {
+          "runs": [0.408321, 0.22756, 0.251079],
+          "avgMs": 0.2956533333333333,
+          "medianMs": 0.251079,
+          "minMs": 0.22756,
+          "maxMs": 0.408321
+        },
+        "candidatesPerQuery": 1
+      },
+      "4": {
+        "build": {
+          "runs": [0.204817, 0.215001, 0.208442],
+          "avgMs": 0.20942000000000002,
+          "medianMs": 0.208442,
+          "minMs": 0.204817,
+          "maxMs": 0.215001
+        },
+        "query": {
+          "runs": [0.225594, 0.238444, 0.199713],
+          "avgMs": 0.22125033333333333,
+          "medianMs": 0.225594,
+          "minMs": 0.199713,
+          "maxMs": 0.238444
+        },
+        "candidatesPerQuery": 1
+      },
+      "16": {
+        "build": {
+          "runs": [0.136407, 0.136571, 0.13737],
+          "avgMs": 0.13678266666666666,
+          "medianMs": 0.136571,
+          "minMs": 0.136407,
+          "maxMs": 0.13737
+        },
+        "query": {
+          "runs": [0.169003, 0.16469, 0.165026],
+          "avgMs": 0.16623966666666667,
+          "medianMs": 0.165026,
+          "minMs": 0.16469,
+          "maxMs": 0.169003
+        },
+        "candidatesPerQuery": 1
+      }
+    }
+  }
+}

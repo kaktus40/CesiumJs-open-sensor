@@ -1,0 +1,208 @@
+import { CzmlDataSource, DataSourceDisplay, Event, TimeInterval } from "cesium";
+import {
+  processDetailedSensor,
+  processSensorManager,
+  getManagerOptions,
+  initialize,
+  reset,
+} from "../src/dataSources/czml.js";
+import { DetailedSensorGraphics } from "../src/dataSources/DetailedSensorGraphics.js";
+import { DetailedSensorVisualizer } from "../src/dataSources/DetailedSensorVisualizer.js";
+
+function makeEntity(id) {
+  return {
+    id: id,
+    addProperty: function (name) {
+      this[name] = undefined;
+    },
+  };
+}
+
+describe("czml processDetailedSensor", function () {
+  const originalProcessPacketData = CzmlDataSource.processPacketData;
+
+  function capture() {
+    const calls = [];
+    CzmlDataSource.processPacketData = function (
+      type,
+      target,
+      propertyName,
+      value,
+      interval,
+      sourceUri,
+      entityCollection,
+    ) {
+      calls.push({
+        type,
+        target,
+        propertyName,
+        value,
+        interval,
+        sourceUri,
+        entityCollection,
+      });
+    };
+    return calls;
+  }
+
+  afterEach(function () {
+    CzmlDataSource.processPacketData = originalProcessPacketData;
+  });
+
+  it("does nothing without openSensor_sensor", function () {
+    const calls = capture();
+    processDetailedSensor(makeEntity("e"), { id: "e" }, [], "test.czml");
+    expect(calls.length).toBe(0);
+  });
+
+  it("creates DetailedSensorGraphics and processes declared keys", function () {
+    const calls = capture();
+    const entity = makeEntity("e");
+    processDetailedSensor(
+      entity,
+      {
+        openSensor_sensor: {
+          type: "conic",
+          outerHalfAngle: 0.3,
+          zMax: 500.0,
+          showVolume: true,
+          lod: 1,
+          unknown: 7,
+        },
+      },
+      [],
+      "test.czml",
+    );
+    expect(entity.detailedSensor instanceof DetailedSensorGraphics).toBe(true);
+    const names = calls.map(function (call) {
+      return call.propertyName;
+    });
+    expect(names.indexOf("outerHalfAngle") >= 0).toBe(true);
+    expect(names.indexOf("zMax") >= 0).toBe(true);
+    expect(names.indexOf("unknown")).toBe(-1);
+    const angle = calls.find(function (call) {
+      return call.propertyName === "outerHalfAngle";
+    });
+    expect(angle.type).toBe(Number);
+    const visible = calls.find(function (call) {
+      return call.propertyName === "showVolume";
+    });
+    expect(visible.type).toBe(Boolean);
+  });
+
+  it("assigns contour and exclusion arrays directly", function () {
+    const calls = capture();
+    const contours = [
+      [
+        { clock: 0.0, elevation: 0.4 },
+        { clock: 1.0, elevation: 0.4 },
+        { clock: 1.0, elevation: 0.8 },
+      ],
+    ];
+    const entity = makeEntity("e");
+    processDetailedSensor(
+      entity,
+      {
+        openSensor_model: {
+          contours: contours,
+          excludedEntityIds: ["wall"],
+        },
+      },
+      [],
+      "test.czml",
+    );
+    expect(entity.detailedSensor.contours.getValue()).toBe(contours);
+    expect(entity.detailedSensor.excludedEntityIds.getValue()[0]).toBe("wall");
+    expect(calls.length).toBe(0);
+  });
+
+  it("carries the interval to scalar properties", function () {
+    const calls = capture();
+    processDetailedSensor(
+      makeEntity("e"),
+      {
+        openSensor_sensor: {
+          outerHalfAngle: 0.3,
+          interval: "2020-01-01/2020-01-02",
+        },
+      },
+      [],
+      "test.czml",
+    );
+    expect(calls[0].interval instanceof TimeInterval).toBe(true);
+    expect(calls[0].sourceUri).toBe("test.czml");
+  });
+});
+
+describe("czml manager schema", function () {
+  beforeEach(function () {
+    reset();
+  });
+
+  afterEach(function () {
+    reset();
+  });
+
+  it("ignores packets without openSensor_manager", function () {
+    const collection = { values: [] };
+    processSensorManager({}, { id: "m" }, collection);
+    expect(getManagerOptions(collection)).toBe(undefined);
+  });
+
+  it("keeps only the three global booleans, per collection", function () {
+    const first = { values: [] };
+    const second = { values: [] };
+    processSensorManager(
+      {},
+      {
+        openSensor_manager: {
+          ellipsoid: false,
+          terrain: true,
+          tiles3D: true,
+          unrelated: 1,
+        },
+      },
+      first,
+    );
+    const options = getManagerOptions(first);
+    expect(options.ellipsoid).toBe(false);
+    expect(options.terrain).toBe(true);
+    expect(options.tiles3D).toBe(true);
+    expect(options.unrelated).toBe(undefined);
+    expect(getManagerOptions(second)).toBe(undefined);
+  });
+
+  it("registers both new updaters", function () {
+    reset();
+    initialize();
+    expect(CzmlDataSource.updaters.indexOf(processDetailedSensor) >= 0).toBe(
+      true,
+    );
+    expect(CzmlDataSource.updaters.indexOf(processSensorManager) >= 0).toBe(
+      true,
+    );
+    reset();
+  });
+
+  it("adds a DetailedSensorVisualizer to the display", function () {
+    reset();
+    const original = DataSourceDisplay.defaultVisualizersCallback;
+    DataSourceDisplay.defaultVisualizersCallback = function () {
+      return [];
+    };
+    initialize();
+    const visualizers = DataSourceDisplay.defaultVisualizersCallback(
+      { primitives: [] },
+      undefined,
+      {
+        entities: { values: [], collectionChanged: new Event() },
+      },
+    );
+    const found = visualizers.some(function (visualizer) {
+      return visualizer instanceof DetailedSensorVisualizer;
+    });
+    DataSourceDisplay.defaultVisualizersCallback = original;
+    reset();
+    expect(found).toBe(true);
+  });
+});

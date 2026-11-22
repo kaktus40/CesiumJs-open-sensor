@@ -1,0 +1,223 @@
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #0b1118;
+}
+
+#cesiumContainer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: #0b1118;
+}
+
+#cesiumContainer canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
+#toolbar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 380px;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  padding-right: 4px;
+  font: 14px sans-serif;
+  color: white;
+}
+
+#title {
+  font-size: 17px;
+  font-weight: 600;
+  color: #d8ecff;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
+}
+
+#legend {
+  padding: 7px 10px;
+  color: #c3d3e2;
+  background: rgb(0 0 0 / 62%);
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#toolbar button {
+  padding: 8px 12px;
+  font: 13px sans-serif;
+  color: white;
+  background: #1f5f8b;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+#toolbar button:hover {
+  background: #2b76a8;
+}
+
+#toolbar button.active {
+  background: #b23b3b;
+}
+
+#toolbar button.active:hover {
+  background: #ca4a4a;
+}
+
+#toolbar label {
+  align-self: center;
+  font-size: 13px;
+  color: #c3d3e2;
+}
+
+.radio-group {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.radio-group label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #c3d3e2;
+  background: rgb(0 0 0 / 55%);
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 4px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.radio-group label:hover {
+  background: rgb(0 0 0 / 70%);
+}
+
+.radio-group input[type="radio"] {
+  margin: 0;
+  cursor: pointer;
+}
+
+#pylon-count {
+  width: 76px;
+  padding: 7px 8px;
+  font: 13px sans-serif;
+  color: white;
+  background: rgb(0 0 0 / 55%);
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 4px;
+}
+
+#btn-query {
+  background: #0078d4;
+  font-weight: 600;
+}
+
+#btn-query:hover {
+  background: #1689e2;
+}
+
+#btn-draw {
+  background: #287a45;
+}
+
+#btn-draw:hover {
+  background: #329a56;
+}
+
+#btn-draw.active {
+  background: #b23b3b;
+}
+
+#btn-building,
+#btn-beams {
+  flex: 1;
+}
+
+#status {
+  padding: 8px 12px;
+  color: #d8ecff;
+  background: rgb(0 0 0 / 70%);
+  border-radius: 4px;
+  font: 13px sans-serif;
+  line-height: 1.4;
+}
+
+#coord-display {
+  position: fixed;
+  display: none;
+  padding: 6px 12px;
+  color: #4dff88;
+  background: rgb(0 0 0 / 70%);
+  border-radius: 4px;
+  font: 13px monospace;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 10000;
+}
+
+#query-results {
+  padding: 8px 12px;
+  color: white;
+  background: rgb(0 0 0 / 72%);
+  border-radius: 4px;
+  font: 13px sans-serif;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+#query-results:empty {
+  display: none;
+}
+
+#query-results .result-title {
+  margin-bottom: 4px;
+  color: #ffd166;
+  font-weight: 600;
+}
+
+#query-results .muted {
+  color: #9fb3c8;
+}
+
+#query-results table {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+#query-results th,
+#query-results td {
+  padding: 3px 5px;
+  text-align: left;
+  border: 1px solid rgb(255 255 255 / 18%);
+}
+
+#query-results th {
+  background: rgb(255 255 255 / 10%);
+}
+
+#query-results tbody tr:nth-child(even) {
+  background: rgb(255 255 255 / 4%);
+}

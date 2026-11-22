@@ -1,0 +1,93 @@
+{
+  "recordedAt": null,
+  "environment": {
+    "userAgent": null,
+    "devicePixelRatio": null,
+    "canvas": "1920x1080",
+    "webglVersion": "WebGL 2.0",
+    "renderer": null,
+    "vendor": null,
+    "cesiumVersion": "1.147.0"
+  },
+  "mode": "gpu",
+  "results": {
+    "baseline": {
+      "count": 0,
+      "occluded": false,
+      "tiles": 0,
+      "mode": "gpu",
+      "renderQuality": "HIGH",
+      "degradedCount": 0,
+      "median": null,
+      "max": null
+    },
+    "volumes100": {
+      "count": 100,
+      "occluded": false,
+      "tiles": 0,
+      "mode": "gpu",
+      "renderQuality": "HIGH",
+      "degradedCount": 0,
+      "median": null,
+      "max": null
+    },
+    "volumes500": {
+      "count": 500,
+      "occluded": false,
+      "tiles": 0,
+      "mode": "gpu",
+      "renderQuality": "HIGH",
+      "degradedCount": 0,
+      "median": null,
+      "max": null
+    },
+    "volumesWithSamplers100": {
+      "count": 100,
+      "occluded": true,
+      "tiles": 100,
+      "mode": "gpu",
+      "renderQuality": "HIGH",
+      "degradedCount": 0,
+      "median": null,
+      "max": null
+    },
+    "volumesWithSamplers500": {
+      "count": 500,
+      "occluded": true,
+      "tiles": 500,
+      "mode": "gpu",
+      "renderQuality": "HIGH",
+      "degradedCount": 0,
+      "median": null,
+      "max": null
+    },
+    "volumes500Auto": {
+      "count": 500,
+      "occluded": false,
+      "tiles": 0,
+      "mode": "gpu",
+      "renderQuality": "AUTO",
+      "degradedCount": 500,
+      "median": null,
+      "max": null
+    },
+    "volumesWithSamplers500Auto": {
+      "count": 500,
+      "occluded": true,
+      "tiles": 500,
+      "mode": "gpu",
+      "renderQuality": "AUTO",
+      "degradedCount": 500,
+      "median": null,
+      "max": null
+    }
+  },
+  "qualification": "Banc matériel : à enregistrer selon le protocole P12.0.",
+  "consolidation": {
+    "executions": 0,
+    "medianByScenario": null,
+    "worstByScenario": null,
+    "budgetGpuMs": null,
+    "comment": "Trois exécutions minimum. Le budget reste null tant que la qualification matérielle n'a pas eu lieu. Les scénarios AUTO utilisent une caméra de référence éloignée pour forcer l'heuristique de priorité ; le rendu réel reste identique à HIGH."
+  }
+}

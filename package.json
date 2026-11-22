@@ -1,18 +1,63 @@
 {
-  "name": "cesium-sensors",
-  "version": "0.0.2",
-  "description": "A Cesium plugin for visualizing sensor volumes.",
-  "homepage": "http://cesiumjs.org",
+  "name": "open-sensor",
+  "version": "1.0.0",
+  "description": "Open-source sensor volumes for CesiumJS.",
+  "type": "module",
   "license": "Apache-2.0",
+  "homepage": "https://github.com/kaktus40/open-sensor",
   "repository": {
     "type": "git",
-    "url": "https://github.com/AnalyticalGraphicsInc/cesium-sensors.git"
+    "url": "https://github.com/kaktus40/open-sensor.git"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "exports": {
+    ".": {
+      "import": "./dist/open-sensor.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE.md",
+    "CHANGELOG.md"
+  ],
+  "peerDependencies": {
+    "cesium": ">=1.147.0 <1.148.0"
   },
   "devDependencies": {
-    "compression": "1.0.8",
-    "express": "4.4.4",
-    "request": "2.36.0",
-    "requirejs": "2.1.14",
-    "yargs": "1.2.6"
+    "@playwright/test": "^1.62.1",
+    "@types/express": "^5.0.6",
+    "cesium": "1.147.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.10.0",
+    "gulp": "^5.0.0",
+    "jsdoc": "^4.0.5",
+    "prettier": "^3.9.9",
+    "typescript": "^6.0.2",
+    "vite": "^7.3.8"
+  },
+  "scripts": {
+    "build": "gulp build",
+    "build:prototype": "vite build --config vite.config.js",
+    "docs": "jsdoc --recurse --destination dist/docs src",
+    "generate:benchmark-fixture": "node scripts/generate-benchmark-fixture.mjs",
+    "lint": "eslint \"src/**/*.js\" \"tests/**/*.js\" \"Specs/**/*.js\"",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "preview:prototype": "vite preview --config vite.config.js",
+    "start:prototype": "node server.js",
+    "test": "node run-tests.mjs && node scripts/check-cesium-injection.mjs",
+    "test:e2e": "playwright test -c tests/e2e/playwright.config.js",
+    "test:visual": "playwright test -c tests/e2e/playwright.visual.config.js",
+    "benchmark": "node scripts/benchmark-visibility.mjs",
+    "benchmark:cpu": "node --expose-gc scripts/benchmark-cpu.mjs",
+    "benchmark:shader": "node scripts/benchmark-shader-occlusion.mjs",
+    "benchmark:browser": "playwright test -c tests/e2e/playwright.config.js tests/e2e/detailed-volume-benchmark.spec.js",
+    "benchmark:hardware": "playwright test -c tests/e2e/playwright.hardware.config.js tests/e2e/detailed-volume-benchmark.spec.js",
+    "benchmark:consolidate": "node scripts/consolidate-benchmark-reports.mjs",
+    "preflight": "node scripts/preflight.mjs && npm run format:check"
   }
 }

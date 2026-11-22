@@ -1,0 +1,88 @@
+{
+  "version": 2,
+  "generator": "scripts/build-tiles3d-fictif.py",
+  "kind": "fictif",
+  "center": {
+    "longitude": 6.0303,
+    "latitude": 45.0553
+  },
+  "wall": {
+    "distanceFromTarget": 1200.0,
+    "bearingDeg": 0.0,
+    "height": 2000.0,
+    "clearance": 5000.0
+  },
+  "selection": {
+    "count": 10,
+    "ids": [
+      "BATIMENT_FICTIF_01",
+      "BATIMENT_FICTIF_02",
+      "BATIMENT_FICTIF_03",
+      "BATIMENT_FICTIF_04",
+      "BATIMENT_FICTIF_05",
+      "BATIMENT_FICTIF_06",
+      "BATIMENT_FICTIF_07",
+      "BATIMENT_FICTIF_08",
+      "BATIMENT_FICTIF_09",
+      "BATIMENT_FICTIF_10"
+    ],
+    "side": "au-delà du mur, opposé à la cible",
+    "alignment": "rangée parallèle au mur"
+  },
+  "geometry": {
+    "width": 1000.0,
+    "depth": 1000.0,
+    "height": 4000.0,
+    "heightRatioToWall": 2.0,
+    "baseHeight": 0.0,
+    "spacing": 1200.0,
+    "centers": [
+      [
+        -5400.0,
+        6200.0
+      ],
+      [
+        -4200.0,
+        6200.0
+      ],
+      [
+        -3000.0,
+        6200.0
+      ],
+      [
+        -1800.0,
+        6200.0
+      ],
+      [
+        -600.0,
+        6200.0
+      ],
+      [
+        600.0,
+        6200.0
+      ],
+      [
+        1800.0,
+        6200.0
+      ],
+      [
+        3000.0,
+        6200.0
+      ],
+      [
+        4200.0,
+        6200.0
+      ],
+      [
+        5400.0,
+        6200.0
+      ]
+    ],
+    "triangles": 120
+  },
+  "verticalReference": "Hauteurs ellipsoïdiques, base à 0 m.",
+  "tiles": [
+    "tileset.json",
+    "buildings.b3dm"
+  ]
+}

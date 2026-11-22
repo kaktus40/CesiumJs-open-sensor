@@ -1,0 +1,86 @@
+{
+  "recordedAt": "2026-11-22T12:13:57.750Z",
+  "environment": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "devicePixelRatio": 1,
+    "canvas": "1920x1080",
+    "webglVersion": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)",
+    "vendor": "Google Inc. (NVIDIA Corporation)",
+    "cesiumVersion": "1.147.0"
+  },
+  "mode": "gpu",
+  "results": {
+    "baseline": {
+      "count": 0,
+      "occluded": false,
+      "tiles": 0,
+      "mode": "gpu",
+      "renderQuality": "HIGH",
+      "degradedCount": 0,
+      "median": 0.280096,
+      "max": 2.468544
+    },
+    "volumes100": {
+      "count": 100,
+      "occluded": false,
+      "tiles": 0,
+      "mode": "gpu",
+      "renderQuality": "HIGH",
+      "degradedCount": 0,
+      "median": 135.76672,
+      "max": 147.687552
+    },
+    "volumes500": {
+      "count": 500,
+      "occluded": false,
+      "tiles": 0,
+      "mode": "gpu",
+      "renderQuality": "HIGH",
+      "degradedCount": 0,
+      "median": 563.210496,
+      "max": 591.530976
+    },
+    "volumesWithSamplers100": {
+      "count": 100,
+      "occluded": true,
+      "tiles": 100,
+      "mode": "gpu",
+      "renderQuality": "HIGH",
+      "degradedCount": 0,
+      "median": 145.521856,
+      "max": 156.162688
+    },
+    "volumesWithSamplers500": {
+      "count": 500,
+      "occluded": true,
+      "tiles": 500,
+      "mode": "gpu",
+      "renderQuality": "HIGH",
+      "degradedCount": 0,
+      "median": 506.084448,
+      "max": 524.867136
+    },
+    "volumes500Auto": {
+      "count": 500,
+      "occluded": false,
+      "tiles": 0,
+      "mode": "gpu",
+      "renderQuality": "AUTO",
+      "degradedCount": 500,
+      "median": 564.418048,
+      "max": 591.327808
+    },
+    "volumesWithSamplers500Auto": {
+      "count": 500,
+      "occluded": true,
+      "tiles": 500,
+      "mode": "gpu",
+      "renderQuality": "AUTO",
+      "degradedCount": 500,
+      "median": 487.303456,
+      "max": 496.887456
+    }
+  },
+  "qualification": "Banc matériel : à enregistrer selon le protocole P12.0."
+}
