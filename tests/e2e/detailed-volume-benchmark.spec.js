@@ -13,9 +13,9 @@ import { dirname } from "node:path";
  * complète (samplers CPU + shader horizon), pas seulement le liseré nu.
  *
  * Une passe diagnostique compare, à 500 volumes, le rendu complet, les
- * primitives masquées, un fragment minimal et un quart de résolution : elle
- * sépare le coût de la soumission, du shader et du remplissage, sans modifier
- * le moteur ni l'API publique.
+ * primitives masquées, un fragment minimal, une demi-résolution et un quart de
+ * résolution : elle sépare le coût de la soumission, du shader et du
+ * remplissage, sans modifier le moteur ni l'API publique.
  */
 test(
   "coût GPU du liseré sur le maillage CPU (P11.6b / P11.11d)",
@@ -342,6 +342,9 @@ test(
       const trivialLarge = await measure(500, iterations(3), false, {
         fragmentShader: trivialFragmentShader,
       });
+      const halfResLarge = await measure(500, iterations(3), false, {
+        resolutionScale: 0.5,
+      });
       const quarterResLarge = await measure(500, iterations(3), false, {
         resolutionScale: 0.25,
       });
@@ -358,6 +361,7 @@ test(
         occludedLargeAuto: occludedLargeAuto,
         hiddenLarge: hiddenLarge,
         trivialLarge: trivialLarge,
+        halfResLarge: halfResLarge,
         quarterResLarge: quarterResLarge,
       };
     });
@@ -408,6 +412,10 @@ test(
         results.hiddenLarge.median.toFixed(2) +
         " ms, shader minimal: " +
         results.trivialLarge.median.toFixed(2) +
+        " ms, demi-résolution (" +
+        results.halfResLarge.canvas +
+        "): " +
+        results.halfResLarge.median.toFixed(2) +
         " ms, quart de résolution (" +
         results.quarterResLarge.canvas +
         "): " +
@@ -435,6 +443,7 @@ test(
               volumesWithSamplers500Auto: results.occludedLargeAuto,
               diagnosticHidden500: results.hiddenLarge,
               diagnosticTrivialShader500: results.trivialLarge,
+              diagnosticHalfResolution500: results.halfResLarge,
               diagnosticQuarterResolution500: results.quarterResLarge,
             },
             qualification: software
@@ -453,9 +462,11 @@ test(
     expect(Number.isFinite(results.occludedLarge.median)).toBe(true);
     expect(Number.isFinite(results.hiddenLarge.median)).toBe(true);
     expect(Number.isFinite(results.trivialLarge.median)).toBe(true);
+    expect(Number.isFinite(results.halfResLarge.median)).toBe(true);
     expect(Number.isFinite(results.quarterResLarge.median)).toBe(true);
     expect(results.hiddenLarge.hidden).toBe(true);
     expect(results.trivialLarge.trivialFragment).toBe(true);
+    expect(results.halfResLarge.resolutionScale).toBe(0.5);
     expect(results.quarterResLarge.resolutionScale).toBe(0.25);
     expect(results.small.median).toBeGreaterThanOrEqual(0.0);
     expect(results.occludedLarge.tiles).toBe(500);

@@ -245,11 +245,16 @@ refusées par une `Error` sans modifier le registre.
 - [x] Rendu : cadrer le levier de l'exception explicitement activable au contrat
       pixel-identique de `HIGH`. Le choix est la réduction globale de résolution,
       documentée dans l'[ADR-0012](decisions/ADR-0012-resolution-globale-performances.md).
-- [ ] Rendu : mesurer les facteurs `1.0`, `0.5` et `0.25` sur le banc qualifié,
+- [x] Rendu : mesurer les facteurs `1.0`, `0.5` et `0.25` sur le banc qualifié,
       produire les captures comparatives et calculer PSNR, SSIM et pourcentage
-      de pixels éloignés ; choisir ensuite le seuil avec l'utilisateur, puis
-      fixer la constante du mode `PERFORMANCE` et son budget distinct avant
-      toute implémentation.
+      de pixels éloignés. Résultats : 562,93 / 146,72 / 39,20 ms ; le seuil
+      validé (PSNR ≥ 30 dB, SSIM ≥ 0,95, ≤ 5 % de pixels éloignés, scène sans
+      3D Tiles) est respecté par `0,5` et non par `0,25`, documenté comme
+      dégradation assumée. Voir l'[ADR-0012](decisions/ADR-0012-resolution-globale-performances.md).
+- [ ] Rendu : implémenter `RENDER_QUALITY.PERFORMANCE` (facteur `0,5`) et
+      `RENDER_QUALITY.PERFORMANCE_MAX` (facteur `0,25`) côté visualiseur, avec
+      tests sans assertion de timing, mise à jour de l'API et budgets dédiés.
+      `HIGH` reste la référence pixel-identique et le défaut.
 - [x] Occlusion : limiter le nombre d’occulteurs testés
       (`SHADER_OCCLUDER_CAPACITY` = 8), ne réencoder le lot que sur changement
       de version et ne partager la texture d’horizon que pour des maps

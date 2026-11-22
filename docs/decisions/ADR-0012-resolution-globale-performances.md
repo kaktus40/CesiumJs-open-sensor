@@ -3,12 +3,21 @@
 ## Statut
 
 Cadrée le 22 novembre 2026 **après une série de questions posées à
-l'utilisateur**. **Non implémentée** : cette ADR fixe le contrat, le protocole
-et les choix validés, sans modifier le code ni l'API publique existante.
+l'utilisateur**, puis **complétée le 22 novembre 2026 après mesure des facteurs
+et des critères visuels**. **Non implémentée** : cette ADR fixe le contrat, les
+valeurs et les seuils validés, sans modifier le code ni l'API publique
+existante.
 
-Les choix validés sont les suivants : mode `PERFORMANCE` explicitement activable,
-mesure des facteurs `1.0`, `0.5` et `0.25`, et calcul de plusieurs critères
-visuels avant de choisir un seuil avec l'utilisateur.
+Les choix validés sont les suivants :
+
+- deux niveaux dégradés exposés : `RENDER_QUALITY.PERFORMANCE` (facteur `0,5`) et
+  `RENDER_QUALITY.PERFORMANCE_MAX` (facteur `0,25`), `HIGH` restant la valeur par
+  défaut ;
+- le seuil visuel s'applique à `PERFORMANCE` uniquement et porte sur la scène
+  **sans 3D Tiles** ; `PERFORMANCE_MAX` est documenté comme dégradation assumée,
+  hors seuil ;
+- le seuil retenu est **PSNR ≥ 30 dB, SSIM ≥ 0,95 et au plus 5 % de pixels
+  éloignés**, les trois critères devant être satisfaits simultanément.
 
 ## Contexte
 
@@ -18,8 +27,7 @@ Le diagnostic draw vs remplissage de l'ADR-0008 établit que le budget de
 - 500 primitives masquées coûtent 0,29 ms contre 0,28 ms sans primitive ;
 - un fragment de shader minimal ne fait gagner que 2,20 ms sur 562,39 ms,
   soit 0,4 % ;
-- le passage de 1920×1080 à 480×270, soit 16× moins de pixels, divise le coût
-  par 13,8 (40,82 ms).
+- le passage de 1920×1080 à 480×270 divise le coût par plus de 13.
 
 Réduire les draws ou simplifier le shader ne peut donc pas améliorer ce
 scénario. La seule famille de leviers qui agit sur le poste dominant est la
@@ -34,74 +42,116 @@ La mise en page DOM, les overlays et le picking restent gérés par Cesium, mais
 **tous les calques 3D sont affectés** : globe, imagerie, terrain, 3D Tiles et
 volumes de senseurs.
 
+## Mesures de cadrage
+
+### Performance
+
+Trois exécutions sont enregistrées dans
+`runs/diagnostic-factors-{1,2,3}.json` sur le banc qualifié (RTX 5060 Laptop,
+Chrome 158, WebGL 2, 1920×1080, 500 volumes `HIGH`). Médianes :
+
+| Qualité        | Canvas interne |     Durée |      Gain |
+| -------------- | -------------- | --------: | --------: |
+| `HIGH` (`1.0`) | 1920×1080      | 562,93 ms | référence |
+| `0,5`          | 960×540        | 146,72 ms |      3,8× |
+| `0,25`         | 480×270        |  39,20 ms |     14,4× |
+
+Le budget de 557 ms du chemin `HIGH` reste inchangé. Les durées des niveaux
+dégradés constituent la base des budgets distincts à figer à l'implémentation.
+
+### Écart visuel
+
+Les captures et les trois métriques sont produites par
+`tests/e2e/performance-visual-metrics.spec.js`. Les rapports sont
+`runs/visual-metrics.json` (fixture 3D Tiles actif) et
+`runs/visual-metrics-no-tiles.json` (3D Tiles désactivé). Les images sont
+comparées en 1920×1080 après remise à l'échelle. Le pourcentage de pixels
+éloignés compte les pixels dont un canal diffère de plus de 10 sur 255.
+
+**Sans 3D Tiles**, où l'on isole le flou de résolution :
+
+| Facteur |     PSNR |   SSIM | Pixels éloignés |
+| ------- | -------: | -----: | --------------: |
+| `0,5`   | 30,55 dB | 0,9768 |          2,09 % |
+| `0,25`  | 25,23 dB | 0,9293 |          7,65 % |
+
+**Avec 3D Tiles**, le changement de résolution modifie aussi la sélection LOD
+du tileset : les chiffres mesurent un changement de contenu, pas seulement du
+flou, et ne peuvent donc pas servir de critère de validation.
+
+| Facteur |     PSNR |   SSIM | Pixels éloignés |
+| ------- | -------: | -----: | --------------: |
+| `0,5`   | 16,40 dB | 0,3727 |         70,14 % |
+| `0,25`  | 11,66 dB | 0,1281 |           100 % |
+
+C'est pourquoi le seuil porte sur la scène sans 3D Tiles. La scène avec tuiles
+reste documentée et fera l'objet d'une revue visuelle complémentaire ; le
+bouton « Bâtiments 3D : ON/OFF » et la fixture fictive sont préservés.
+
 ## Décision
 
 ### Surface publique
 
-- Une nouvelle valeur `RENDER_QUALITY.PERFORMANCE` est ajoutée à l'énumération
-  existante, à côté de `HIGH` et `AUTO`.
+- Deux valeurs sont ajoutées à l'énumération `RENDER_QUALITY` existante :
+  `PERFORMANCE` (facteur `0,5`) et `PERFORMANCE_MAX` (facteur `0,25`).
 - `HIGH` reste la valeur par défaut et conserve strictement le rendu P11.11d.
   `AUTO` reste inchangé : il n'a montré aucun gain dans le scénario dense.
-- Le passage à `PERFORMANCE` est le seul moyen d'activer la réduction de
-  résolution. Le retour à `HIGH` ou `AUTO` restaure `resolutionScale = 1`.
-- Aucun nouveau paramètre numérique n'est exposé dans un premier temps : le
-  facteur est interne au mode `PERFORMANCE`. Un réglage fin pourra être ajouté
-  plus tard si les mesures le justifient.
+- Les deux niveaux dégradés sont explicitement activables. Le retour à `HIGH` ou
+  `AUTO` restaure `resolutionScale = 1`.
+- Aucun paramètre numérique libre n'est exposé : les facteurs sont internes aux
+  deux valeurs de l'énumération. Un réglage fin pourra être ajouté plus tard si
+  les mesures le justifient.
 
 ### Mécanisme
 
-- Le visualiseur applique `viewer.resolutionScale = 0.25` puis appelle
-  `viewer.resize()` uniquement lorsque la qualité devient `PERFORMANCE`.
-- La valeur `0,25` est le **plafond de gain** mesuré, pas une valeur définitive.
-  La phase de cadrage mesurera `1.0`, `0.5` et `0.25` avant de fixer la
-  constante. Le facteur retenu sera le plus élevé qui satisfasse le critère
-  visuel validé.
+- Le visualiseur applique `viewer.resolutionScale = 0.5` pour `PERFORMANCE` et
+  `0.25` pour `PERFORMANCE_MAX`, puis appelle `viewer.resize()` uniquement
+  lorsque la qualité change.
 - Le changement est centralisé côté visualiseur : aucun `DetailedSensorVolume`
   isolé ne modifie l'état global du `Viewer`.
 - `viewOf()`, le maillage V, `sensorSignature`, `getMeshVersion()`, `sensor.lod`
   et le budget CPU de 2 ms restent inchangés. Le mode n'invalide aucun senseur
   et ne recrée aucun `Primitive` : il ne modifie que la résolution du canvas.
 
-### Protocole de validation
+### Seuil visuel
+
+- Le seuil s'applique à `PERFORMANCE` (`0,5`) et porte sur la scène sans 3D
+  Tiles : **PSNR ≥ 30 dB, SSIM ≥ 0,95 et au plus 5 % de pixels éloignés**, les
+  trois critères devant être satisfaits simultanément. Les mesures donnent
+  30,55 dB, 0,9768 et 2,09 %, donc le seuil est respecté avec une marge faible
+  mais réelle sur le PSNR.
+- `PERFORMANCE_MAX` (`0,25`) ne respecte pas ce seuil (25,23 dB, 0,9293,
+  7,65 %). Il reste disponible explicitement et est documenté comme
+  **dégradation assumée**, réservée aux scènes où le gain prime sur la fidélité.
+  Le seuil n'est pas assoupli pour l'y faire entrer.
+- Les valeurs sont mesurées automatiquement sur les captures ; aucune assertion
+  e2e ne dépend du timing ni du contenu de la première frame. La revue humaine
+  des captures reste disponible à titre complémentaire, mais ce n'est pas le
+  critère bloquant.
+
+### Budgets
 
 - Le budget de 557 ms du chemin `HIGH` reste la référence de non-régression.
-  Un budget distinct sera mesuré pour `PERFORMANCE` sur le même banc qualifié,
-  avec le même navigateur, le même GPU, la même résolution CSS et les mêmes
-  scénarios.
-- Les rapports devront consigner `canvas.width × canvas.height` effectif en plus
-  de la résolution CSS, afin que la réduction interne soit explicite.
-- Pour chaque facteur `0.5` et `0.25`, une paire de captures `HIGH` /
-  `PERFORMANCE` est produite dans les mêmes vues que la revue visuelle
-  existante, y compris une vue avec bâtiments 3D activés. Les images sont
-  comparées en 1920×1080 après remise à l'échelle.
-- Trois critères sont calculés sur chaque paire, sans figer de seuil à l'avance :
-  - **PSNR**, en décibels : mesure globale pixel à pixel ; plus la valeur est
-    haute, plus les images sont proches. Environ 30 dB est une différence
-    visible mais souvent tolérable, 40 dB est quasiment identique ;
-  - **SSIM**, de 0 à 1 : similarité de luminosité, de contraste et de structure,
-    plus proche de la perception humaine ;
-  - **pourcentage de pixels éloignés** : part des pixels dont l'écart de couleur
-    dépasse 10 sur 255, indicateur simple à lire mais sensible aux contours.
-- Les trois valeurs sont présentées à l'utilisateur pour chaque facteur. Le
-  seuil retenu est choisi avec lui, puis consigné dans cette ADR et dans le
-  registre avant toute implémentation. La revue humaine des captures reste
-  disponible à titre complémentaire, mais ce n'est pas le critère bloquant.
-- Aucune assertion e2e ne dépend du timing ni du contenu de la première frame.
+- Un budget distinct sera mesuré pour `PERFORMANCE` et pour `PERFORMANCE_MAX`
+  sur le même banc qualifié, avec le même navigateur, le même GPU, la même
+  résolution CSS et les mêmes scénarios. Les rapports consigneront
+  `canvas.width × canvas.height` effectif en plus de la résolution CSS.
 
 ## Conséquences
 
-- Le gain attendu est de l'ordre d'un facteur 13 sur le scénario dense au
-  facteur 0,25, sous réserve de la mesure officielle du nouveau chemin.
+- Le gain attendu est de 3,8× pour `PERFORMANCE` et de 14,4× pour
+  `PERFORMANCE_MAX` sur le scénario dense, sous réserve de la mesure officielle
+  des budgets dédiés.
 - Toute la scène 3D perd en définition : textes et icônes DOM restent nets,
   mais le terrain, l'imagerie, les 3D Tiles et les volumes deviennent plus
   grossiers. Ce compromis doit être documenté dans l'API lors de
   l'implémentation, sans modifier le `README.md` sans demande explicite.
 - Le culling et les niveaux de détail des 3D Tiles sont pilotés par la taille
-  interne du canvas : réduire `resolutionScale` peut changer le jeu de tuiles
-  sélectionné. Les comparaisons visuelles incluent donc une vue avec bâtiments
-  3D activés.
-- Le mode `PERFORMANCE` ne doit pas être utilisé comme référence pour juger une
-  optimisation du chemin complet : il change volontairement la qualité.
+  interne du canvas : réduire `resolutionScale` change le jeu de tuiles
+  sélectionné. Ce comportement est documenté et explique la portée du seuil.
+- Les deux niveaux dégradés ne doivent pas être utilisés comme référence pour
+  juger une optimisation du chemin complet : ils changent volontairement la
+  qualité.
 
 ## Alternatives écartées
 
@@ -118,5 +168,9 @@ volumes de senseurs.
 - **Changement de `sensor.lod` selon la caméra** : il invalide V, repasse par le
   budget CPU et modifie `sensorSignature`, donc recrée le senseur. Contrainte
   conservée de l'ADR-0008.
-- **Seuil visuel fixé sans mesure** : écarté ; les valeurs et le seuil seront
+- **Seuil visuel fixé sans mesure** : écarté ; les valeurs et le seuil ont été
   choisis à partir des captures et des trois critères calculés.
+- **Seuil unique applicable aux deux niveaux** : écarté ; il aurait fallu soit
+  assouplir le seuil, soit renoncer au gain de 14,4× de `PERFORMANCE_MAX`.
+- **Paramètre numérique libre `renderScale`** : écarté au profit de deux valeurs
+  nommées, pour garder une surface publique simple et des facteurs validés.

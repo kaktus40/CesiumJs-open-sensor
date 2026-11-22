@@ -1,0 +1,34 @@
+{
+  "recordedAt": "2026-11-22T17:12:20.554Z",
+  "source": "tests/e2e/performance-visual-metrics.spec.js",
+  "criterion": "Comparaison HIGH / resolutionScale réduite en 1920x1080, fixture 3D Tiles actif.",
+  "scales": [
+    {
+      "scale": 1,
+      "canvas": "1920x1080",
+      "metrics": {
+        "psnrDb": 99,
+        "ssim": 1,
+        "changedPixelPercent": 0
+      }
+    },
+    {
+      "scale": 0.5,
+      "canvas": "960x540",
+      "metrics": {
+        "psnrDb": 16.402227137483393,
+        "ssim": 0.37267833250885796,
+        "changedPixelPercent": 70.13980516975309
+      }
+    },
+    {
+      "scale": 0.25,
+      "canvas": "480x270",
+      "metrics": {
+        "psnrDb": 11.660691146160238,
+        "ssim": 0.12806606615717417,
+        "changedPixelPercent": 99.99980709876543
+      }
+    }
+  ]
+}
