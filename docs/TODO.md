@@ -242,10 +242,14 @@ refusées par une `Error` sans modifier le registre.
       donne 0,29 ms pour 500 primitives masquées contre 0,28 ms sans primitive :
       le coût n'est pas dans les draws
       ([rapport](performance/runs/diagnostic-draw-fill-1.json)).
-- [ ] Rendu : cadrer puis mesurer l'exception explicitement activable au contrat
-      pixel-identique de `HIGH`, autorisée par la réouverture de l'ADR-0008.
-      Définir le levier (résolution des volumes ou équivalent), le protocole de
-      comparaison visuelle et un budget distinct avant toute implémentation.
+- [x] Rendu : cadrer le levier de l'exception explicitement activable au contrat
+      pixel-identique de `HIGH`. Le choix est la réduction globale de résolution,
+      documentée dans l'[ADR-0012](decisions/ADR-0012-resolution-globale-performances.md).
+- [ ] Rendu : mesurer les facteurs `1.0`, `0.5` et `0.25` sur le banc qualifié,
+      produire les captures comparatives et calculer PSNR, SSIM et pourcentage
+      de pixels éloignés ; choisir ensuite le seuil avec l'utilisateur, puis
+      fixer la constante du mode `PERFORMANCE` et son budget distinct avant
+      toute implémentation.
 - [x] Occlusion : limiter le nombre d’occulteurs testés
       (`SHADER_OCCLUDER_CAPACITY` = 8), ne réencoder le lot que sur changement
       de version et ne partager la texture d’horizon que pour des maps

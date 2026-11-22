@@ -150,6 +150,9 @@ qui confirme que ni le liseré ni la limite à 4 occulteurs ne sont en cause.
      masquées coûtent 0,29 ms contre 0,28 ms sans primitive, donc réduire les
      draws ne toucherait pas le poste dominant.
 
+Le levier retenu pour ce cadrage est la réduction globale de résolution, décrite
+dans [ADR-0012](ADR-0012-resolution-globale-performances.md).
+
 ## Conséquences
 
 - Le shader garde une seule autorité sur le découpage : la carte d'horizon fournie
