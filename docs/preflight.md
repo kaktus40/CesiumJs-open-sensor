@@ -36,12 +36,12 @@ Le shell de contrôle initial utilisait `v27.0.0-alpha.0.0.0`; le projet retient
 
 La cible CesiumJS enregistrée dans le nouveau `package.json` est `1.147.0`, avec une peer dependency limitée à la série `1.147.x` jusqu’à validation d’une autre release.
 
-## État du prototype au 14 novembre 2026
+## État du prototype au 23 novembre 2026
 
 - Phases P0, P1 et P2 terminées (voir `docs/TODO.md`) ;
 - `npm run build` fonctionne (gulpfile.cjs + esbuild, produit `dist/open-sensor.js`) ;
-- `npm test` : 37/37 tests unitaires passent ;
-- `npm run test:e2e` : 7/7 tests e2e Playwright passent ;
+- `npm test` : 246/246 tests unitaires passent ;
+- `npm run test:e2e` : 38/38 tests e2e Playwright passent ;
 - `npm run lint` : 0 erreur (eslint.config.js flat configuré) ;
 - `npm run docs` (JSDoc) génère la documentation sans erreur ;
 - `scripts/benchmark-getsensorsseeing.mjs` : 0.023/0.132/0.225/0.212 ms pour 1/100/400/500 senseurs.

@@ -73,3 +73,32 @@ de la complexité des motifs et des occluders actifs.
 - Tout changement d’algorithme compare coût **et** précision, pas seulement FPS.
 - Les mesures GPU sous Chromium headless + SwiftShader sont des tendances
   relatives et ne qualifient pas un GPU matériel.
+
+## Archives
+
+Le banc Node `scripts/benchmark-visibility.mjs` consigne ses résultats dans
+[`runs/visibility.json`](runs/visibility.json) :
+
+```bash
+OPEN_SENSOR_VISIBILITY_REPORT=docs/performance/runs/visibility.json \
+  node scripts/benchmark-visibility.mjs
+```
+
+Trois exécutions de dix itérations sont effectuées pour chaque scénario ; la
+médiane et le pire sont conservés, avec le nombre de senseurs interrogés,
+ignorés, de candidats après la passe 1 et la variation de
+`getMeshVersion()`. Les paliers 1, 100, 400 et 500 senseurs sans occulteur,
+puis 100 senseurs avec 10, 100 et 1 000 occulteurs, couvrent les scénarios 1 à 3
+du protocole. Le détail des contours, samplers, tuiles et appels à 10 Hz reste à
+cadrer (scénarios 4 à 7).
+
+La décomposition par phase du § « Données à enregistrer » est obtenue sans hook
+de production, par wrappers locaux sur `pattern.contains` et `_firstHitInfo`, et
+par différence avec/sans `inverseRadii`. Ces wrappers déoptimisent les appels :
+le rapport consigne leur surcoût (`wrapperOverhead`). Les valeurs de phases ne
+doivent donc pas être additionnées au total propre ; seules les comparaisons
+relatives entre phases et entre scénarios sont significatives. Le poste dominant
+est la recherche du premier hit dès que des occulteurs sont présents (environ
+62 ms sur 100 senseurs et 1 000 occulteurs, contre moins de 0,1 ms pour
+l'appartenance à V). Une décomposition absolue fiable nécessiterait des hooks de
+production ou un profileur CPU dédié, exclus de ce banc.

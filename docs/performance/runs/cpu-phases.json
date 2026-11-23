@@ -1,0 +1,265 @@
+{
+  "generatedAt": "2026-11-23T08:02:45.402Z",
+  "node": "27.0.0-alpha.0.0.0",
+  "gcAvailable": true,
+  "environment": {
+    "renderer": "Node.js sans WebGL",
+    "browser": "aucun (banc Node)",
+    "resolution": "non applicable"
+  },
+  "methodology": {
+    "repetitions": 3,
+    "sensorCounts": [100, 500],
+    "occludersPerSensor": 20,
+    "fullBudgetMs": 10000000,
+    "description": "Chaque exécution invalide les senseurs puis mesure update() ou manager.update() avec un budget illimité. Les deltas de tas sont indicatifs et fiables seulement avec --expose-gc.",
+    "phaseInterpretation": "Les phases de detailedSensorUpdate proviennent d'une passe supplémentaire instrumentée par wrappers locaux sur _beginScan, _firstHit et _finalizeMesh, ainsi que sur tree.raycast. Aucun hook de production. Le surcoût des wrappers est consigné dans wrapperOverhead : les valeurs absolues ne doivent pas être comparées au total propre, seulement entre phases et entre scénarios. rayLoopMs est le résidu de la boucle de faisceaux hors premier hit."
+  },
+  "detailedSensorUpdate": {
+    "100": {
+      "timing": {
+        "runs": [117.267739, 117.093268, 125.059108],
+        "avgMs": 119.80670500000001,
+        "medianMs": 117.267739,
+        "minMs": 117.093268,
+        "maxMs": 125.059108
+      },
+      "heapDeltaBytes": {
+        "runs": [13972064, 10632072, 18473176],
+        "avgBytes": 14359104,
+        "medianBytes": 13972064,
+        "minBytes": 10632072,
+        "maxBytes": 18473176
+      },
+      "stats": {
+        "rays": 29700,
+        "candidates": 1800,
+        "vertices": 59400,
+        "triangles": 118400
+      },
+      "candidatesPerRay": 0.06060606060606061,
+      "phases": {
+        "beginScanMs": 22.902,
+        "rayLoopMs": 10.148,
+        "firstHitMs": 79.531,
+        "raycastMs": 73.982,
+        "raycastCalls": 29700,
+        "finalizeMeshMs": 11.799,
+        "instrumentedTotalMs": 124.381,
+        "wrapperOverhead": 1.061
+      }
+    },
+    "500": {
+      "timing": {
+        "runs": [555.877802, 519.732115, 553.295723],
+        "avgMs": 542.9685466666666,
+        "medianMs": 553.295723,
+        "minMs": 519.732115,
+        "maxMs": 555.877802
+      },
+      "heapDeltaBytes": {
+        "runs": [41268920, 41959000, 25282240],
+        "avgBytes": 36170053.333333336,
+        "medianBytes": 41268920,
+        "minBytes": 25282240,
+        "maxBytes": 41959000
+      },
+      "stats": {
+        "rays": 148500,
+        "candidates": 9000,
+        "vertices": 297000,
+        "triangles": 592000
+      },
+      "candidatesPerRay": 0.06060606060606061,
+      "phases": {
+        "beginScanMs": 107.847,
+        "rayLoopMs": 43,
+        "firstHitMs": 391.978,
+        "raycastMs": 364.65,
+        "raycastCalls": 148500,
+        "finalizeMeshMs": 50.636,
+        "instrumentedTotalMs": 593.461,
+        "wrapperOverhead": 1.073
+      }
+    }
+  },
+  "sensorManagerUpdate": {
+    "100": {
+      "timing": {
+        "runs": [119.17533, 110.06214, 119.797496],
+        "avgMs": 116.34498866666667,
+        "medianMs": 119.17533,
+        "minMs": 110.06214,
+        "maxMs": 119.797496
+      },
+      "heapDeltaBytes": {
+        "runs": [11391920, 9005584, 14646920],
+        "avgBytes": 11681474.666666666,
+        "medianBytes": 11391920,
+        "minBytes": 9005584,
+        "maxBytes": 14646920
+      },
+      "stats": {
+        "rays": 29700,
+        "candidates": 1800,
+        "vertices": 59400,
+        "triangles": 118400
+      },
+      "candidatesPerRay": 0.06060606060606061
+    },
+    "500": {
+      "timing": {
+        "runs": [563.591023, 516.815071, 544.750094],
+        "avgMs": 541.7187293333333,
+        "medianMs": 544.750094,
+        "minMs": 516.815071,
+        "maxMs": 563.591023
+      },
+      "heapDeltaBytes": {
+        "runs": [43697488, 40937248, 21924288],
+        "avgBytes": 35519674.666666664,
+        "medianBytes": 40937248,
+        "minBytes": 21924288,
+        "maxBytes": 43697488
+      },
+      "stats": {
+        "rays": 148500,
+        "candidates": 9000,
+        "vertices": 297000,
+        "triangles": 592000
+      },
+      "candidatesPerRay": 0.06060606060606061
+    }
+  },
+  "rayStatistics": {
+    "treeVisits": 858,
+    "rays": 297,
+    "visitsPerRay": 2.888888888888889,
+    "broadPhaseCandidates": 18
+  },
+  "spatialIndex": {
+    "cellSizes": {
+      "1": {
+        "build": {
+          "runs": [32.576872, 62.002314, 42.714695],
+          "avgMs": 45.764627,
+          "medianMs": 42.714695,
+          "minMs": 32.576872,
+          "maxMs": 62.002314
+        },
+        "query": {
+          "runs": [38.206351, 36.497898, 39.31943],
+          "avgMs": 38.007893,
+          "medianMs": 38.206351,
+          "minMs": 36.497898,
+          "maxMs": 39.31943
+        },
+        "candidatesPerQuery": 1
+      },
+      "10": {
+        "build": {
+          "runs": [0.175236, 0.168726, 0.15287],
+          "avgMs": 0.16561066666666666,
+          "medianMs": 0.168726,
+          "minMs": 0.15287,
+          "maxMs": 0.175236
+        },
+        "query": {
+          "runs": [0.284201, 0.193982, 0.155971],
+          "avgMs": 0.21138466666666667,
+          "medianMs": 0.193982,
+          "minMs": 0.155971,
+          "maxMs": 0.284201
+        },
+        "candidatesPerQuery": 1
+      },
+      "100": {
+        "build": {
+          "runs": [0.116825, 0.113036, 0.117825],
+          "avgMs": 0.11589533333333334,
+          "medianMs": 0.116825,
+          "minMs": 0.113036,
+          "maxMs": 0.117825
+        },
+        "query": {
+          "runs": [0.433919, 0.416791, 0.40781],
+          "avgMs": 0.4195066666666667,
+          "medianMs": 0.416791,
+          "minMs": 0.40781,
+          "maxMs": 0.433919
+        },
+        "candidatesPerQuery": 1
+      },
+      "1000": {
+        "build": {
+          "runs": [0.110385, 0.101086, 0.113034],
+          "avgMs": 0.10816833333333332,
+          "medianMs": 0.110385,
+          "minMs": 0.101086,
+          "maxMs": 0.113034
+        },
+        "query": {
+          "runs": [2.117418, 2.375071, 2.375312],
+          "avgMs": 2.289267,
+          "medianMs": 2.375071,
+          "minMs": 2.117418,
+          "maxMs": 2.375312
+        },
+        "candidatesPerQuery": 1
+      }
+    },
+    "treeLeafSizes": {
+      "1": {
+        "build": {
+          "runs": [3.987095, 0.409257, 0.384613],
+          "avgMs": 1.593655,
+          "medianMs": 0.409257,
+          "minMs": 0.384613,
+          "maxMs": 3.987095
+        },
+        "query": {
+          "runs": [0.335648, 0.246078, 0.259231],
+          "avgMs": 0.280319,
+          "medianMs": 0.259231,
+          "minMs": 0.246078,
+          "maxMs": 0.335648
+        },
+        "candidatesPerQuery": 1
+      },
+      "4": {
+        "build": {
+          "runs": [0.744138, 0.183496, 0.168158],
+          "avgMs": 0.365264,
+          "medianMs": 0.183496,
+          "minMs": 0.168158,
+          "maxMs": 0.744138
+        },
+        "query": {
+          "runs": [0.288834, 0.189905, 0.157605],
+          "avgMs": 0.21211466666666667,
+          "medianMs": 0.189905,
+          "minMs": 0.157605,
+          "maxMs": 0.288834
+        },
+        "candidatesPerQuery": 1
+      },
+      "16": {
+        "build": {
+          "runs": [0.110597, 0.112264, 0.119732],
+          "avgMs": 0.11419766666666668,
+          "medianMs": 0.112264,
+          "minMs": 0.110597,
+          "maxMs": 0.119732
+        },
+        "query": {
+          "runs": [0.143322, 0.337046, 0.134856],
+          "avgMs": 0.20507466666666666,
+          "medianMs": 0.143322,
+          "minMs": 0.134856,
+          "maxMs": 0.337046
+        },
+        "candidatesPerQuery": 1
+      }
+    }
+  }
+}

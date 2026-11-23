@@ -28,6 +28,12 @@ describe("DetailedSensor", function () {
     expect(sensor.dirty).toBe(true);
   });
 
+  it("expose une visibilité explicite, active par défaut", function () {
+    expect(makeSensor().show).toBe(true);
+    expect(makeSensor({ show: true }).show).toBe(true);
+    expect(makeSensor({ show: false }).show).toBe(false);
+  });
+
   it("rejects unknown LOD levels", function () {
     const sensor = makeSensor();
     expect(function () {

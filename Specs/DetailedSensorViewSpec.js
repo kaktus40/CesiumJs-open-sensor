@@ -43,6 +43,12 @@ describe("DetailedSensor.viewOf", function () {
     expect(view.distance).toBeCloseTo(1000.0, 3);
   });
 
+  it("returns null for a hidden sensor", function () {
+    const sensor = makeSensor({ show: false });
+    expect(sensor.show).toBe(false);
+    expect(sensor.viewOf(new Cartesian3(0.0, 0.0, 500.0))).toBeNull();
+  });
+
   it("returns null outside the angular pattern", function () {
     const sensor = makeSensor();
     const elevation = 0.1; // sous élévationMin = 0.2

@@ -54,6 +54,7 @@
     "test:visual": "playwright test -c tests/e2e/playwright.visual.config.js",
     "benchmark": "node scripts/benchmark-visibility.mjs",
     "benchmark:cpu": "node --expose-gc scripts/benchmark-cpu.mjs",
+    "benchmark:tiles3d-gpu": "node scripts/tiles3d-gpu-microbench.mjs",
     "benchmark:shader": "node scripts/benchmark-shader-occlusion.mjs",
     "benchmark:browser": "playwright test -c tests/e2e/playwright.config.js tests/e2e/detailed-volume-benchmark.spec.js",
     "benchmark:hardware": "playwright test -c tests/e2e/playwright.hardware.config.js tests/e2e/detailed-volume-benchmark.spec.js",

@@ -265,7 +265,15 @@ const visualizer = new DetailedSensorVisualizer(viewer.scene, viewer.entities, {
 Avec CZML, `initialize(viewer)` enregistre le viewer : le visualizer ajouté à
 chaque `DataSourceDisplay` reçoit alors le viewer correspondant à sa scène.
 L’appel historique `initialize()` sans argument reste valide, mais ne permet pas
-de modifier la résolution.
+de modifier la résolution. Si un viewer a été enregistré pour une autre scène,
+le visualizer expose `viewerMissingForScene = true` à titre de diagnostic ; le
+repli reste silencieux et aucune résolution n’est appliquée.
+
+La valeur de `viewer.resolutionScale` visible avant le premier écrit est
+mémorisée et restaurée par `destroy()`, à condition que cette instance possède
+encore la propriété et que le viewer n’ait pas été modifié entre-temps. Si
+plusieurs visualizers écrivent la même résolution, la restauration n’intervient
+qu’après la destruction du dernier.
 
 La visibilité du volume (`u_volumeAlpha`) n’est jamais modifiée par `AUTO`, ni
 par `PERFORMANCE` / `PERFORMANCE_MAX`, et `viewOf()` continue d’utiliser le volume

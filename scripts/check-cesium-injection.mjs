@@ -25,6 +25,29 @@ function assertLibrary(library) {
   if (typeof library.configureCesium !== "function") {
     throw new Error("configureCesium absent de l'import");
   }
+  if (typeof library.getCesium !== "function") {
+    throw new Error("getCesium absent de l'import");
+  }
+
+  // Vérifier plus que la présence d'exports : un chemin CPU réellement
+  // dépendant de Cesium doit fonctionner dans les deux modes d'injection.
+  const cesium = library.getCesium();
+  if (
+    !cesium ||
+    typeof cesium.Cartesian3 !== "function" ||
+    typeof cesium.Matrix4 !== "function"
+  ) {
+    throw new Error("Cartesian3 ou Matrix4 absent de l'injection Cesium");
+  }
+  const sensor = library.DetailedSensor.conic({
+    outerHalfAngle: 0.3,
+    zMax: 1000.0,
+  });
+  sensor.update(1000.0);
+  if (!(sensor.getMesh().indices.length > 0)) {
+    throw new Error("Le maillage du senseur n'a pas été produit");
+  }
+  sensor.destroy();
 }
 
 if (mode === "injected") {

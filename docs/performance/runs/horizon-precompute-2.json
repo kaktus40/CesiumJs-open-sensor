@@ -1,0 +1,163 @@
+{
+  "recordedAt": "2026-11-23T08:15:21.897Z",
+  "source": "scripts/benchmark-horizon-resolution.mjs",
+  "criterion": "Comparaison des paliers 16/32/64 sur un champ synthétique 96x96 avec crête, 100 et 500 senseurs, trois exécutions.",
+  "precomputeCriterion": "ADR-0013 : comparaison du chemin direct et du chemin précalculé à azimuthCount=64, sur le même champ, à 100 et 500 senseurs, trois exécutions avec échauffement et global.gc(). Le chemin précalculé est répliqué dans le banc ; aucune modification de production. Seuil de gain arrêté après lecture du rapport.",
+  "environment": {
+    "node": "v27.0.0-alpha.0.0.0",
+    "renderer": "Node.js sans WebGL",
+    "browser": "aucun (banc Node)",
+    "resolution": "non applicable"
+  },
+  "field": {
+    "width": 96,
+    "height": 96,
+    "rectangle": {
+      "west": -0.0065,
+      "south": -0.0065,
+      "east": 0.0065,
+      "north": 0.0065
+    },
+    "discRadius": 35000,
+    "sensorHeight": 120,
+    "maximumRadius": 120000
+  },
+  "results": [
+    {
+      "azimuthCount": 16,
+      "buildMs": [
+        {
+          "sensors": 100,
+          "medianMs": 229.984194
+        },
+        {
+          "sensors": 500,
+          "medianMs": 1230.945761
+        }
+      ],
+      "heapDeltaBytes": 8846904,
+      "precision": {
+        "angularErrorDeg": {
+          "samples": 31997,
+          "max": 77.81717741479851,
+          "p95": 13.855707086605078,
+          "mean": 2.2951701005290817
+        },
+        "hitErrorMeters": {
+          "samples": 65102,
+          "max": 41564.38579133676,
+          "p95": 13196.320147571209,
+          "mean": 2729.4224259487446
+        },
+        "disagreements": 5454,
+        "comparedDirections": 96000
+      },
+      "texture": {
+        "width": 16,
+        "bytesPerSensor": 64,
+        "totalBytes500": 32000,
+        "distinctWidths": 1
+      }
+    },
+    {
+      "azimuthCount": 32,
+      "buildMs": [
+        {
+          "sensors": 100,
+          "medianMs": 313.674141
+        },
+        {
+          "sensors": 500,
+          "medianMs": 1359.28124
+        }
+      ],
+      "heapDeltaBytes": 39324744,
+      "precision": {
+        "angularErrorDeg": {
+          "samples": 31997,
+          "max": 77.39442670030824,
+          "p95": 5.755793611602131,
+          "mean": 0.9915571920649661
+        },
+        "hitErrorMeters": {
+          "samples": 65078,
+          "max": 42025.454895039315,
+          "p95": 4499.299580311745,
+          "mean": 1331.0418229720362
+        },
+        "disagreements": 3030,
+        "comparedDirections": 96000
+      },
+      "texture": {
+        "width": 32,
+        "bytesPerSensor": 128,
+        "totalBytes500": 64000,
+        "distinctWidths": 1
+      }
+    },
+    {
+      "azimuthCount": 64,
+      "buildMs": [
+        {
+          "sensors": 100,
+          "medianMs": 301.896025
+        },
+        {
+          "sensors": 500,
+          "medianMs": 1490.122216
+        }
+      ],
+      "heapDeltaBytes": 58525568,
+      "precision": null,
+      "texture": {
+        "width": 64,
+        "bytesPerSensor": 256,
+        "totalBytes500": 128000,
+        "distinctWidths": 1
+      }
+    }
+  ],
+  "precompute": {
+    "precomputeMedianMs": 4.735294,
+    "precomputeRunsMs": [4.735294, 10.263608, 3.528282],
+    "heapDeltaBytes": -86936,
+    "arrayBufferDeltaBytes": 849920,
+    "totalDeltaBytes": 762984,
+    "points": {
+      "cells": 9216,
+      "levels": 7,
+      "total": 73728,
+      "bytes": 1769472
+    },
+    "builds": [
+      {
+        "sensors": 100,
+        "directMedianMs": 283.41375,
+        "precomputedMedianMs": 242.753907,
+        "speedup": 1.1674940828037836,
+        "equivalence": {
+          "comparedSectors": 6400,
+          "disagreements": 0,
+          "maxElevationError": 0,
+          "maxDistanceError": 0,
+          "tolerance": 1e-12,
+          "identical": true
+        }
+      },
+      {
+        "sensors": 500,
+        "directMedianMs": 1464.583238,
+        "precomputedMedianMs": 1221.976455,
+        "speedup": 1.1985363809648852,
+        "equivalence": {
+          "comparedSectors": 32000,
+          "disagreements": 0,
+          "maxElevationError": 0,
+          "maxDistanceError": 0,
+          "tolerance": 1e-12,
+          "identical": true
+        }
+      }
+    ]
+  }
+}

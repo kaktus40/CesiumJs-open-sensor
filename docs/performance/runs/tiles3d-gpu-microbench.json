@@ -1,0 +1,423 @@
+{
+  "recordedAt": "2026-11-23T10:37:59.609Z",
+  "source": "scripts/tiles3d-gpu-microbench.mjs",
+  "invariant": "ADR-0015 : le CPU reste la référence ; le micro-banc est measure-only et ne modifie pas src/.",
+  "environment": {
+    "node": "v27.0.0-alpha.0.0.0",
+    "browserExecutable": "/home/abdou/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+    "browserArguments": ["--use-gl=angle", "--use-angle=swiftshader"],
+    "doubleEmulation": "deux float32 par valeur (paire haute/basse), sans FMA",
+    "webgl2": true,
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "renderer": "WebKit WebGL",
+    "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "timerQuery": true,
+    "contextCreationMs": 5.400000000372529,
+    "compileMs": 4.700000001117587
+  },
+  "methodology": [
+    "Jeux et distances CPU lus depuis l'oracle archivé, sans recalcul ni ajustement.",
+    "Noyau WebGL2 en transform feedback, un vertex par rayon, rejeu du BVH CPU dans l'ordre d'insertion archivé, avec la même pile et le même arrêt anticipé du visiteur.",
+    "Chaque valeur double est encodée en deux float32 ; addition, soustraction, multiplication, division et racine sont émulées en double-float pour réduire les bascules de comparaison.",
+    "Upload, dispatch, gl.finish(), readback et horloge GPU optionnelle mesurés séparément ; compilation exclue des totaux.",
+    "Le gain calculé ici concerne le sampler isolé, hors rendu Cesium : il ne satisfait pas seul le critère intégré de l'ADR-0015."
+  ],
+  "criterion": {
+    "classification": "zéro désaccord hit / pas de hit",
+    "distance": "max(1e-3 m, 1e-5 x distance CPU)",
+    "integratedNetGain": "≥ 25 % avec rendu Cesium actif, non mesuré ici"
+  },
+  "runsPerDataset": 5,
+  "cpuWarmupRuns": 2,
+  "gpuWarmupRuns": 1,
+  "datasets": [
+    {
+      "name": "synthetique-200",
+      "proxyCount": 200,
+      "rayCount": 2048,
+      "inputHash": "7d9d725a050abf4dc9b817b7f68648e6b9f506ed16ad8efe1fe6d907d62a3678",
+      "referenceOrigin": [
+        1268705.5492582612, -4734868.94151495, 4085702.3364443243
+      ],
+      "cpuSampler": {
+        "runs": [
+          7.10116499999981, 6.387017000000014, 6.56822800000009,
+          6.270029999999906, 5.975946000000022
+        ],
+        "medianMs": 6.387017000000014,
+        "minMs": 5.975946000000022,
+        "maxMs": 7.10116499999981
+      },
+      "gpu": {
+        "uploadMs": 0.19999999925494194,
+        "uploadedBytes": 176064,
+        "timings": {
+          "dispatch": {
+            "runs": [0, 0, 0, 0, 0],
+            "medianMs": 0,
+            "minMs": 0,
+            "maxMs": 0
+          },
+          "finish": {
+            "runs": [
+              0.09999999962747097, 0.09999999962747097, 0, 0,
+              0.09999999962747097
+            ],
+            "medianMs": 0.09999999962747097,
+            "minMs": 0,
+            "maxMs": 0.09999999962747097
+          },
+          "readback": {
+            "runs": [
+              8.400000000372529, 9.200000001117587, 9.099999999627471,
+              8.099999999627471, 9.099999999627471
+            ],
+            "medianMs": 9.099999999627471,
+            "minMs": 8.099999999627471,
+            "maxMs": 9.200000001117587
+          },
+          "gpu": {
+            "runs": [12.483843, 9.609932, 9.100277, 8.406371, 9.524019],
+            "medianMs": 9.524019,
+            "minMs": 8.406371,
+            "maxMs": 12.483843
+          },
+          "total": {
+            "runs": [
+              8.5, 9.300000000745058, 9.099999999627471, 8.099999999627471,
+              9.199999999254942
+            ],
+            "medianMs": 9.099999999627471,
+            "minMs": 8.099999999627471,
+            "maxMs": 9.300000000745058
+          }
+        }
+      },
+      "oracle": {
+        "raysCompared": 2048,
+        "classificationMismatches": 0,
+        "distanceMismatches": 11,
+        "maxAbsoluteErrorMeters": 3510.7546513477046,
+        "p95AbsoluteErrorMeters": 0.0004034554640384158,
+        "maxErrorOverTolerance": 35380.895849346925,
+        "mismatchExamples": [
+          {
+            "ray": 50,
+            "cpuDistance": 4889.7767122198575,
+            "gpuDistance": 6027.85498046875,
+            "error": 1138.0782682488925,
+            "tolerance": 0.04889776712219858
+          },
+          {
+            "ray": 111,
+            "cpuDistance": 7880.775998148177,
+            "gpuDistance": 9429.84375,
+            "error": 1549.0677518518232,
+            "tolerance": 0.07880775998148178
+          },
+          {
+            "ray": 577,
+            "cpuDistance": 7896.609498495085,
+            "gpuDistance": 9448.6591796875,
+            "error": 1552.049681192415,
+            "tolerance": 0.07896609498495086
+          },
+          {
+            "ray": 650,
+            "cpuDistance": 5663.379996447979,
+            "gpuDistance": 6928.47802734375,
+            "error": 1265.0980308957714,
+            "tolerance": 0.05663379996447979
+          },
+          {
+            "ray": 989,
+            "cpuDistance": 9922.740979472705,
+            "gpuDistance": 6411.986328125,
+            "error": 3510.7546513477046,
+            "tolerance": 0.09922740979472705
+          },
+          {
+            "ray": 1170,
+            "cpuDistance": 8220.343171991228,
+            "gpuDistance": 5888.56005859375,
+            "error": 2331.783113397478,
+            "tolerance": 0.08220343171991229
+          },
+          {
+            "ray": 1242,
+            "cpuDistance": 9429.215640311015,
+            "gpuDistance": 7883.447265625,
+            "error": 1545.7683746860148,
+            "tolerance": 0.09429215640311016
+          },
+          {
+            "ray": 1561,
+            "cpuDistance": 9949.783749019263,
+            "gpuDistance": 10527.3759765625,
+            "error": 577.5922275432367,
+            "tolerance": 0.09949783749019264
+          },
+          {
+            "ray": 1574,
+            "cpuDistance": 10449.990701314417,
+            "gpuDistance": 8758.8671875,
+            "error": 1691.1235138144166,
+            "tolerance": 0.10449990701314417
+          },
+          {
+            "ray": 1688,
+            "cpuDistance": 9722.545165175996,
+            "gpuDistance": 6375.669921875,
+            "error": 3346.875243300996,
+            "tolerance": 0.09722545165175997
+          },
+          {
+            "ray": 1938,
+            "cpuDistance": 10511.807552824273,
+            "gpuDistance": 9765.9580078125,
+            "error": 745.8495450117734,
+            "tolerance": 0.10511807552824275
+          }
+        ],
+        "pass": false
+      }
+    },
+    {
+      "name": "synthetique-400-dense",
+      "proxyCount": 400,
+      "rayCount": 2048,
+      "inputHash": "cb19d9473c8665361772eba14b90c75b369dd0559b802e5b0c6706fe375ba806",
+      "referenceOrigin": [
+        1268692.842585613, -4734880.192838599, 4085693.3040015246
+      ],
+      "cpuSampler": {
+        "runs": [
+          6.292617999999948, 6.289691000000175, 6.227755000000116,
+          6.10654599999998, 6.174597999999833
+        ],
+        "medianMs": 6.227755000000116,
+        "minMs": 6.10654599999998,
+        "maxMs": 6.292617999999948
+      },
+      "gpu": {
+        "uploadMs": 0.19999999925494194,
+        "uploadedBytes": 221152,
+        "timings": {
+          "dispatch": {
+            "runs": [0, 0, 0, 0, 0],
+            "medianMs": 0,
+            "minMs": 0,
+            "maxMs": 0
+          },
+          "finish": {
+            "runs": [0, 0, 0, 0, 0],
+            "medianMs": 0,
+            "minMs": 0,
+            "maxMs": 0
+          },
+          "readback": {
+            "runs": [
+              10.200000001117587, 8.800000000745058, 8.699999999254942,
+              9.099999999627471, 8.5
+            ],
+            "medianMs": 8.800000000745058,
+            "minMs": 8.5,
+            "maxMs": 10.200000001117587
+          },
+          "gpu": {
+            "runs": [10.424283, 8.975197, 9.017086, 9.059579, 8.698588],
+            "medianMs": 9.017086,
+            "minMs": 8.698588,
+            "maxMs": 10.424283
+          },
+          "total": {
+            "runs": [
+              10.200000001117587, 8.800000000745058, 8.699999999254942,
+              9.099999999627471, 8.5
+            ],
+            "medianMs": 8.800000000745058,
+            "minMs": 8.5,
+            "maxMs": 10.200000001117587
+          }
+        }
+      },
+      "oracle": {
+        "raysCompared": 2048,
+        "classificationMismatches": 0,
+        "distanceMismatches": 47,
+        "maxAbsoluteErrorMeters": 2606.3709936802143,
+        "p95AbsoluteErrorMeters": 0.00023637300000700634,
+        "maxErrorOverTolerance": 48897.85956595089,
+        "mismatchExamples": [
+          {
+            "ray": 9,
+            "cpuDistance": 5362.51810881094,
+            "gpuDistance": 4788.33349609375,
+            "error": 574.1846127171902,
+            "tolerance": 0.05362518108810941
+          },
+          {
+            "ray": 78,
+            "cpuDistance": 4299.269856109892,
+            "gpuDistance": 3878.72802734375,
+            "error": 420.5418287661423,
+            "tolerance": 0.04299269856109893
+          },
+          {
+            "ray": 148,
+            "cpuDistance": 5063.641687989153,
+            "gpuDistance": 4426.03466796875,
+            "error": 637.6070200204031,
+            "tolerance": 0.05063641687989154
+          },
+          {
+            "ray": 174,
+            "cpuDistance": 4714.602712328433,
+            "gpuDistance": 3434.08837890625,
+            "error": 1280.514333422183,
+            "tolerance": 0.047146027123284334
+          },
+          {
+            "ray": 281,
+            "cpuDistance": 4799.354023487536,
+            "gpuDistance": 3332.845947265625,
+            "error": 1466.5080762219113,
+            "tolerance": 0.04799354023487537
+          },
+          {
+            "ray": 294,
+            "cpuDistance": 4766.962011163559,
+            "gpuDistance": 3112.10791015625,
+            "error": 1654.8541010073086,
+            "tolerance": 0.04766962011163559
+          },
+          {
+            "ray": 347,
+            "cpuDistance": 5124.75741077901,
+            "gpuDistance": 4473.21630859375,
+            "error": 651.5411021852597,
+            "tolerance": 0.0512475741077901
+          },
+          {
+            "ray": 434,
+            "cpuDistance": 4140.71697336679,
+            "gpuDistance": 4435.5703125,
+            "error": 294.8533391332103,
+            "tolerance": 0.0414071697336679
+          },
+          {
+            "ray": 438,
+            "cpuDistance": 4615.80736537188,
+            "gpuDistance": 3016.4580078125,
+            "error": 1599.3493575593802,
+            "tolerance": 0.04615807365371881
+          },
+          {
+            "ray": 459,
+            "cpuDistance": 4413.76299618981,
+            "gpuDistance": 3075.568603515625,
+            "error": 1338.194392674185,
+            "tolerance": 0.04413762996189811
+          },
+          {
+            "ray": 462,
+            "cpuDistance": 4760.21190807805,
+            "gpuDistance": 3470.3505859375,
+            "error": 1289.8613221405503,
+            "tolerance": 0.047602119080780506
+          },
+          {
+            "ray": 548,
+            "cpuDistance": 2952.670309325493,
+            "gpuDistance": 4396.462890625,
+            "error": 1443.7925812995072,
+            "tolerance": 0.02952670309325493
+          }
+        ],
+        "pass": false
+      }
+    },
+    {
+      "name": "fixture-derivee-72",
+      "proxyCount": 72,
+      "rayCount": 2048,
+      "inputHash": "55ed1750a79f498f589759ba120560ce3f8dc4a8b6e062927f7067447a4b637d",
+      "referenceOrigin": [
+        4485312.553711558, 473807.4369187541, 4509486.534119318
+      ],
+      "cpuSampler": {
+        "runs": [
+          1.4346219999999903, 1.7975169999999707, 1.8365029999999933,
+          1.353452999999945, 1.4842839999998887
+        ],
+        "medianMs": 1.4842839999998887,
+        "minMs": 1.353452999999945,
+        "maxMs": 1.8365029999999933
+      },
+      "gpu": {
+        "uploadMs": 0.2000000011175871,
+        "uploadedBytes": 147392,
+        "timings": {
+          "dispatch": {
+            "runs": [0, 0, 0, 0, 0],
+            "medianMs": 0,
+            "minMs": 0,
+            "maxMs": 0
+          },
+          "finish": {
+            "runs": [0, 0, 0, 0, 0.09999999962747097],
+            "medianMs": 0,
+            "minMs": 0,
+            "maxMs": 0.09999999962747097
+          },
+          "readback": {
+            "runs": [
+              4.200000001117587, 4.199999999254942, 4.400000000372529,
+              4.700000001117587, 5.699999999254942
+            ],
+            "medianMs": 4.400000000372529,
+            "minMs": 4.199999999254942,
+            "maxMs": 5.699999999254942
+          },
+          "gpu": {
+            "runs": [4.443444, 4.185456, 4.798408, 4.64161, 6.216107],
+            "medianMs": 4.64161,
+            "minMs": 4.185456,
+            "maxMs": 6.216107
+          },
+          "total": {
+            "runs": [
+              4.200000001117587, 4.199999999254942, 4.400000000372529,
+              4.700000001117587, 5.799999998882413
+            ],
+            "medianMs": 4.400000000372529,
+            "minMs": 4.199999999254942,
+            "maxMs": 5.799999998882413
+          }
+        }
+      },
+      "oracle": {
+        "raysCompared": 2048,
+        "classificationMismatches": 0,
+        "distanceMismatches": 0,
+        "maxAbsoluteErrorMeters": 0.0004852870843023993,
+        "p95AbsoluteErrorMeters": 0.00046828573795210104,
+        "maxErrorOverTolerance": 0.004569654703277234,
+        "mismatchExamples": [],
+        "pass": true
+      }
+    }
+  ],
+  "summary": {
+    "datasetCount": 3,
+    "rayCount": 6144,
+    "classificationMismatches": 0,
+    "distanceMismatches": 58,
+    "cpuSamplerMedianMs": 14.099056000000019,
+    "gpuSamplerMedianMs": 22.300000000745058,
+    "isolatedSpeedup": 0.6322446636560072,
+    "isolatedNetGainPercent": -58.1666176852197,
+    "oraclePass": false,
+    "integratedCriterionEvaluated": false
+  }
+}

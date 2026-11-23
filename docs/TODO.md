@@ -27,8 +27,8 @@ tels quels.
 - Prototype préservé : fixture 3D Tiles fictive, bouton « Bâtiments 3D : ON/OFF »,
   options 1 (terrain) et 2 (occlusion 3D Tiles), aucune assertion e2e dépendante
   du timing ou de la première frame.
-- Validation au 22 novembre : `npm run build` ✅, `npm test` **227/227** ✅,
-  `npm run lint` ✅, `npm run test:e2e` **37/37** ✅, `git diff --check` ✅,
+- Validation au 23 novembre : `npm run build` ✅, `npm test` **246/246** ✅,
+  `npm run lint` ✅, `npm run test:e2e` **38/38** ✅, `git diff --check` ✅,
   `npm run preflight` ✅ (Node + formatage), `npm run docs` ✅ (JSDoc direct).
 - Outillage nettoyé le 21 novembre : suppression de la configuration Karma et
   des bundles de test jamais utilisés (le runner Node fait foi), retrait du
@@ -165,10 +165,18 @@ reprises.
 - [ ] Validation visuelle humaine en Chrome et Firefox graphiques : vues
       disque, cible et occlusion ; mur et faisceaux ON/OFF ; rectangle ; découpage
       du volume et du liseré par le relief et les occluders (ancien P9.12).
-      Les captures sont prêtes ; le jugement humain reste à consigner.
-- [ ] Mesurer le coût de l'horizon GPU et la précision angulaire de la carte
-      d'horizon sur le banc qualifié (anciens P8.4b et P9.13). Ajuster les
-      constantes de `TERRAIN_OCCLUSION_DEFAULTS` si nécessaire.
+      Les captures sont prêtes ; le jugement humain reste à consigner pour les
+      vues historiques. La revue ciblée des captures ADR-0012 avec 3D Tiles est,
+      elle, faite : `PERFORMANCE` acceptable, `PERFORMANCE_MAX` en dégradation
+      assumée.
+- [x] Qualifier la divergence logique CPU/GPU du sampler d'horizon en Node :
+      32,48 % de désaccords sur 322 336 directions, cinq mécanismes isolés
+      ([horizon-cpu-gpu-divergence.md](performance/horizon-cpu-gpu-divergence.md)).
+      Aucun correctif appliqué ; l'arbitrage relève d'une ADR dédiée.
+- [ ] Mesurer le coût de l'horizon GPU et la précision angulaire effective du
+      liseré sur le banc qualifié (anciens P8.4b et P9.13), maintenant que la
+      divergence logique est chiffrée. Ajuster les constantes de
+      `TERRAIN_OCCLUSION_DEFAULTS` si nécessaire.
 - [ ] Valider le découpage avec un vrai jeu de 3D Tiles, au-delà de la fixture
       fictive locale (ancien P8.6).
 - [ ] Raffiner un modèle concave après un hit de sa boîte englobante, en
@@ -264,11 +272,49 @@ refusées par une `Error` sans modifier le registre.
       de version et ne partager la texture d’horizon que pour des maps
       bit-à-bit identiques — livré en P12.2, sans gain mesurable dans le
       scénario dense.
-- [ ] Algorithmes : évaluer une carte d’horizon à résolution adaptative, une
-      taille de feuille réglable pour le BVH 3D Tiles et l’élimination des
-      faisceaux déjà couverts par un hit plus proche. Chaque piste sera mesurée
-      avec `npm run benchmark` et `npm run benchmark:shader`, sans assertion
-      dépendante du timing.
+- [x] Algorithmes : mesurer la carte d’horizon à résolution adaptative
+      (`azimuthCount` 16 / 32 / 64 avec taille projetée et distance comme
+      critère). Le levier est écarté : 9 à 15 % de gain seulement, contre 5,76°
+      d’erreur angulaire au p95 et 3,2 % de directions reclassées au palier 32.
+      Voir [horizon-resolution.md](performance/horizon-resolution.md).
+- [x] Algorithmes : qualifier la divergence CPU/GPU du sampler d'horizon sans
+      modifier le code de production. Oracle Node, spec dédiée et rapport
+      archivé : [horizon-cpu-gpu-divergence.md](performance/horizon-cpu-gpu-divergence.md).
+      L'écart est structurel (32,48 % des directions) ; cinq options de
+      correction sont recensées, toutes soumises à une ADR et à un accord
+      explicite avant tout changement de `viewOf()`/V ou de `HIGH`.
+- [x] Algorithmes : qualifier le précalcul interne des positions monde de la
+      max-pyramid par un banc direct/précalculé, sans implémentation dans
+      `src/`. Cartes bit-à-bit identiques, mais gain de seulement 14,1 % à 500
+      senseurs contre un seuil de 25 % arrêté après lecture : le levier est
+      écarté. Voir
+      [ADR-0013](decisions/ADR-0013-precalcul-positions-horizon.md) et
+      [horizon-precompute.json](performance/runs/horizon-precompute.json).
+- [ ] Algorithmes : évaluer une taille de feuille réglable pour le BVH 3D Tiles
+      et l’élimination des faisceaux déjà couverts par un hit plus proche.
+      Chaque piste sera mesurée avec `npm run benchmark` et
+      `npm run benchmark:shader`, sans assertion dépendante du timing.
+- [x] Revue globale de la logique de la bibliothèque : quatre explorations en
+      lecture seule (cœur, rendu, occlusion, intégration) et relecture des
+      rapports archivés. Rapport avec constats, mesures manquantes, leviers
+      ordonnés et recommandation :
+      [audit-global-logique.md](technical/audit-global-logique.md). Aucune
+      implémentation n’est déclenchée par l’audit ; chaque levier reste soumis
+      à cadrage et accord. Point prioritaire relevé : divergence entre
+      l’interpolation CPU de l’horizon et le prélèvement `NEAREST` du shader.
+- [ ] Piste à instruire sérieusement : auditer le code pour identifier les
+      calculs CPU réellement accélérables par un « compute WebGL2 » par
+      transform feedback, sur le modèle du dépôt externe
+      `kaktus40/shriveling_world` (contexte persistant, programmes mis en cache,
+      buffers contractuels, oracle CPU en readback). Analyse préalable consignée
+      dans [audit-global-logique.md](technical/audit-global-logique.md) : la
+      première passe d’occulteurs coûte 0,2 ms et n’est pas une cible ; la
+      boucle de first hits est gelée par les contrats V / `viewOf()` / `HIGH`.
+      **Audit dédié à reprendre en prochaine session** : inventorier les
+      opérations candidates avec taille de lot, indépendance des sorties,
+      précision requise, fréquence de readback et impact contractuel. Aucun
+      prototype, aucune implémentation ; passage à un prototype conditionné aux
+      mesures P1, à un oracle CPU et à une ADR dédiée.
 
 ### 5.3 Senseur dédié aux lobes d’antennes téléphoniques
 
@@ -287,6 +333,86 @@ refusées par une `Error` sans modifier le registre.
 - [ ] Ne pas exposer de spécialisation publique supplémentaire : conserver le
       modèle retenu pour `conic()` / `rectangular()` (fabrique statique, types
       spécialisés internes).
+
+### 5.4 Correctifs de robustesse P0 (23 novembre 2026)
+
+Issus de l’[audit global](technical/audit-global-logique.md), appliqués sans
+modifier les contrats figés ni la surface publique :
+
+- [x] Initialiser `sensor.show` dans `DetailedSensor` (`true` par défaut, `false`
+      respecté par `viewOf()`).
+- [x] Remplacer `managerOptionsByCollection` par une `WeakMap` et supprimer les
+      options à la destruction du visualizer CZML.
+- [x] Exposer le diagnostic `viewerMissingForScene` quand `initialize(viewer)`
+      a enregistré un viewer pour une autre scène ; repli silencieux conservé.
+- [x] Restaurer `resolutionScale` à la destruction du visualiseur, une seule
+      fois par groupe de copropriétaires et sans écraser une modification
+      externe.
+- [x] Renforcer `assertLibrary()` : le contrôle d’injection construit désormais
+      un senseur et vérifie que son maillage est produit dans les deux modes.
+- [ ] Exposer `reset()` / `dispose()` pour rendre le monkeypatch CZML
+      réversible : accord explicite requis, la surface publique s’en trouverait
+      élargie.
+
+### 5.5 Fiabilité des rapports P1 (23 novembre 2026)
+
+- [x] Archiver le banc `viewOf()` : trois exécutions de dix itérations, paliers
+      1 / 100 / 400 / 500 senseurs et 10 / 100 / 1000 occulteurs, médiane et
+      pire, nombre de candidats et décomposition par phase du
+      [protocole](performance/queries.md). Rapport :
+      [visibility.json](performance/runs/visibility.json). Aucun hook de
+      production : les phases proviennent de wrappers locaux et leur surcoût
+      est consigné.
+- [x] Rendre le seuil visuel ADR-0012 bloquant dans l'e2e : PSNR ≥ 30 dB,
+      SSIM ≥ 0,95 et ≤ 5 % de pixels éloignés, uniquement à `0,5` et sans
+      3D Tiles ; `0,25` reste une dégradation assumée. Échec explicite si
+      `globe.tilesLoaded` expire, au lieu d'un timeout silencieux. Vérifié sur
+      le banc matériel dans les deux scénarios (avec et sans tuiles).
+- [x] Décomposer le profilage CPU (`_beginScan`, boucle de rayons,
+      `_finalizeMesh`, `raycast()`) sans hooks de production. Rapport :
+      [cpu-phases.json](performance/runs/cpu-phases.json), interprétation dans
+      [cpu-profiling.md](performance/cpu-profiling.md). Le `raycast` concentre
+      environ 93 % du premier hit et 61 % de la passe instrumentée à 500
+      senseurs.
+- [x] Brancher les samplers terrain/3D Tiles réels, les exclusions et le
+      `cellSize` effectif dans le banc CPU, avec le même protocole. Trois
+      rapports archivés ; le sampler 3D Tiles domine (541 ms sur 1 615 ms à 500
+      senseurs), le relief coûte ~3 %, et aucun réglage de `cellSize` n'est
+      bénéfique. Voir [cpu-profiling.md](performance/cpu-profiling.md).
+- [x] Produire le banc direct/précalculé de
+      l'[ADR-0013](decisions/ADR-0013-precalcul-positions-horizon.md) en mesure
+      pure : coût de construction, delta de tas, 73 728 points précalculés et
+      équivalence bit-à-bit. Le gain de 14,1 % sous le seuil de 25 % écarte
+      l'implémentation. Les allocations éphémères et le pic mémoire restent à
+      qualifier séparément.
+- [x] Instruire l'audit compute WebGL2 dédié, sans prototype ni modification
+      de production : inventaire des opérations, oracle CPU, écart numérique,
+      banc matériel avec rendu Cesium actif et ADR. Aucune opération ne passe
+      les conditions de passage ; piste en attente. Voir
+      [audit-compute-webgl2.md](technical/audit-compute-webgl2.md).
+- [x] Étudier toutes les pistes de portage GPU avec un **contexte WebGL2
+      indépendant de Cesium**, propriété du `SensorManager` : hiérarchie des
+      coûts, contraintes de précision/readback, modèles de synchronisation et
+      recommandation. Le sampler 3D Tiles est la cible prioritaire ; aucun
+      prototype ni changement de production. Voir
+      [etude-gpu-compute-independant.md](technical/etude-gpu-compute-independant.md).
+- [x] Cadrer l'[ADR-0015](decisions/ADR-0015-contexte-gpu-independant-sensor-manager.md)
+      : contexte WebGL2 propriété du manager, activation automatique si WebGL2,
+      asynchrone N-1, réouverture de `viewOf()`/V et `HIGH`, oracle zéro désaccord
+      et gain net ≥ 25 %. Brouillon non implémenté, accord explicite requis.
+- [x] Produire l'oracle CPU measure-only du sampler 3D Tiles : trois jeux
+      déterministes, 6 144 rayons, 2 567 hits, tolérances figées et rapport
+      archivé. Voir [tiles3d-cpu-oracle.md](performance/tiles3d-cpu-oracle.md).
+- [x] Exécuter le micro-banc WebGL2 indépendant measure-only : BVH CPU rejoué,
+      upload/dispatch/finish/readback mesurés. La variante `float32` échoue avec
+      44 divergences de distance ; la variante double-float échoue avec 58,
+      malgré zéro divergence de classification, et son gain isolé devient
+      négatif sous SwiftShader. Aucune implémentation dans `src/`. Voir
+      [tiles3d-gpu-microbench.md](performance/tiles3d-gpu-microbench.md).
+- [ ] Arbitrer la suite GPU (révision de l'oracle/sémantique du visiteur ou
+      clôture) avant tout banc matériel avec rendu Cesium actif.
+- [ ] Réaliser ou retirer les scénarios 2D / Columbus / morph annoncés au plan
+      de tests, sans assertion dépendante du timing ni de la première frame.
 
 ## Lots terminés — repères historiques
 

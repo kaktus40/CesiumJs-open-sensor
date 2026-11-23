@@ -1,11 +1,14 @@
 {
-  "recordedAt": "2026-11-22T17:38:17.122Z",
+  "recordedAt": "2026-11-23T07:59:34.032Z",
   "source": "tests/e2e/performance-visual-metrics.spec.js",
   "criterion": "Comparaison HIGH / resolutionScale réduite en 1920x1080, fixture 3D Tiles actif.",
+  "threshold": null,
   "scales": [
     {
       "scale": 1,
       "canvas": "1920x1080",
+      "tilesLoaded": true,
+      "thresholdApplied": false,
       "metrics": {
         "psnrDb": 99,
         "ssim": 1,
@@ -15,18 +18,22 @@
     {
       "scale": 0.5,
       "canvas": "960x540",
+      "tilesLoaded": true,
+      "thresholdApplied": false,
       "metrics": {
-        "psnrDb": 38.098192163828614,
-        "ssim": 0.9079171453687676,
+        "psnrDb": 38.09819181737355,
+        "ssim": 0.9079171385855266,
         "changedPixelPercent": 2.7143132716049383
       }
     },
     {
       "scale": 0.25,
       "canvas": "480x270",
+      "tilesLoaded": true,
+      "thresholdApplied": false,
       "metrics": {
-        "psnrDb": 32.33449788857978,
-        "ssim": 0.7367497331382411,
+        "psnrDb": 32.33449798047174,
+        "ssim": 0.7367497416473221,
         "changedPixelPercent": 8.14457947530864
       }
     }

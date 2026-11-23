@@ -1,9 +1,9 @@
 # Matrice de compatibilité
 
-## Statut au 21 novembre 2026
+## Statut au 23 novembre 2026
 
-API actuelle validée : `npm test` (222 tests unitaires) et `npm run test:e2e`
-(37 tests Playwright) passent sous Chromium avec SwiftShader. Un banc matériel
+API actuelle validée : `npm test` (246 tests unitaires) et `npm run test:e2e`
+(38 tests Playwright) passent sous Chromium avec SwiftShader. Un banc matériel
 NVIDIA a été qualifié en P12.0 pour les mesures de rendu ; voir la section
 « Fixture et benchmarks ».
 

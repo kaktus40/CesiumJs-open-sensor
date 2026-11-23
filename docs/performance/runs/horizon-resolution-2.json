@@ -1,0 +1,119 @@
+{
+  "recordedAt": "2026-11-22T17:58:09.904Z",
+  "source": "scripts/benchmark-horizon-resolution.mjs",
+  "criterion": "Comparaison des paliers 16/32/64 sur un champ synthétique 96x96 avec crête, 100 et 500 senseurs, trois exécutions.",
+  "environment": {
+    "node": "v27.0.0-alpha.0.0.0",
+    "renderer": "Node.js sans WebGL",
+    "browser": "aucun (banc Node)",
+    "resolution": "non applicable"
+  },
+  "field": {
+    "width": 96,
+    "height": 96,
+    "rectangle": {
+      "west": -0.0065,
+      "south": -0.0065,
+      "east": 0.0065,
+      "north": 0.0065
+    },
+    "discRadius": 35000,
+    "sensorHeight": 120,
+    "maximumRadius": 120000
+  },
+  "results": [
+    {
+      "azimuthCount": 16,
+      "buildMs": [
+        {
+          "sensors": 100,
+          "medianMs": 250.840535
+        },
+        {
+          "sensors": 500,
+          "medianMs": 1224.366175
+        }
+      ],
+      "heapDeltaBytes": 10076744,
+      "precision": {
+        "angularErrorDeg": {
+          "samples": 31997,
+          "max": 77.81717741479851,
+          "p95": 13.855707086605078,
+          "mean": 2.2951701005290817
+        },
+        "hitErrorMeters": {
+          "samples": 65102,
+          "max": 41564.38579133676,
+          "p95": 13196.320147571209,
+          "mean": 2729.4224259487446
+        },
+        "disagreements": 5454,
+        "comparedDirections": 96000
+      },
+      "texture": {
+        "width": 16,
+        "bytesPerSensor": 64,
+        "totalBytes500": 32000,
+        "distinctWidths": 1
+      }
+    },
+    {
+      "azimuthCount": 32,
+      "buildMs": [
+        {
+          "sensors": 100,
+          "medianMs": 253.823896
+        },
+        {
+          "sensors": 500,
+          "medianMs": 1309.984563
+        }
+      ],
+      "heapDeltaBytes": 44603328,
+      "precision": {
+        "angularErrorDeg": {
+          "samples": 31997,
+          "max": 77.39442670030824,
+          "p95": 5.755793611602131,
+          "mean": 0.9915571920649661
+        },
+        "hitErrorMeters": {
+          "samples": 65078,
+          "max": 42025.454895039315,
+          "p95": 4499.299580311745,
+          "mean": 1331.0418229720362
+        },
+        "disagreements": 3030,
+        "comparedDirections": 96000
+      },
+      "texture": {
+        "width": 32,
+        "bytesPerSensor": 128,
+        "totalBytes500": 64000,
+        "distinctWidths": 1
+      }
+    },
+    {
+      "azimuthCount": 64,
+      "buildMs": [
+        {
+          "sensors": 100,
+          "medianMs": 288.550662
+        },
+        {
+          "sensors": 500,
+          "medianMs": 1469.560147
+        }
+      ],
+      "heapDeltaBytes": 55872936,
+      "precision": null,
+      "texture": {
+        "width": 64,
+        "bytesPerSensor": 256,
+        "totalBytes500": 128000,
+        "distinctWidths": 1
+      }
+    }
+  ]
+}

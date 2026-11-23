@@ -13,8 +13,9 @@ const iso8601Scratch = {
 // Configuration des managers, globale à une collection. Les paquets sont
 // traités avant (ou pendant) la création des visualizers : on conserve donc la
 // configuration par collection d'entités pour que le visualizer puisse la
-// relire à chaque `update`, sans dépendre de l'ordre de chargement.
-const managerOptionsByCollection = new Map();
+// relire à chaque `update`, sans dépendre de l'ordre de chargement. La table
+// est faible : une collection supprimée ne reste pas rétenue indéfiniment.
+let managerOptionsByCollection = new WeakMap();
 
 const SENSOR_KEYS = [
   "type",
@@ -59,6 +60,18 @@ const MANAGER_OPTION_KEYS = ["ellipsoid", "terrain", "tiles3D"];
  */
 export function getManagerOptions(entityCollection) {
   return managerOptionsByCollection.get(entityCollection);
+}
+
+/**
+ * Supprime la configuration d'une collection détruite. La table est faible, mais
+ * un nettoyage explicite évite de conserver les options tant que la collection
+ * vit encore dans un data source déchargé.
+ *
+ * @param {EntityCollection} entityCollection Collection du data source CZML.
+ * @private
+ */
+export function deleteManagerOptions(entityCollection) {
+  managerOptionsByCollection.delete(entityCollection);
 }
 
 /**
@@ -153,8 +166,11 @@ let initialized = false;
 
 // Viewer associé à chaque scène via `initialize(viewer)`. Une table faible évite
 // de retenir un viewer détruit et permet au callback des visualizers de retrouver
-// le viewer correspondant à la scène qu'il reçoit.
+// le viewer correspondant à la scène qu'il reçoit. `registeredViewer` distingue
+// une scène inconnue d'un appel `initialize()` sans viewer : les deux cas
+// laissent aujourd'hui `viewer` vide, mais seul le premier est anormal.
 let viewerByScene = new WeakMap();
+let registeredViewer = false;
 
 /**
  * Réinitialise l'état du module pour les tests : `initialize()` pourra
@@ -164,8 +180,9 @@ let viewerByScene = new WeakMap();
  */
 export function reset() {
   initialized = false;
-  managerOptionsByCollection.clear();
+  managerOptionsByCollection = new WeakMap();
   viewerByScene = new WeakMap();
+  registeredViewer = false;
 }
 
 /**
@@ -186,6 +203,7 @@ export function reset() {
 function initialize(viewer) {
   if (viewer && viewer.scene && !viewerByScene.has(viewer.scene)) {
     viewerByScene.set(viewer.scene, viewer);
+    registeredViewer = true;
   }
   if (initialized) {
     return;
@@ -207,11 +225,18 @@ function initialize(viewer) {
       entityCluster,
       dataSource,
     );
+    const viewer = viewerByScene.get(scene);
     return array.concat([
       new DetailedSensorVisualizer(scene, entities, {
-        viewer: viewerByScene.get(scene),
+        viewer: viewer,
+        // Diagnostic interne : un viewer a été enregistré mais pas pour cette
+        // scène. Le repli reste silencieux et aucune résolution n'est appliquée.
+        viewerMissingForScene: registeredViewer && !viewer,
         getManagerOptions: function () {
           return getManagerOptions(entities);
+        },
+        onDestroy: function () {
+          deleteManagerOptions(entities);
         },
       }),
     ]);

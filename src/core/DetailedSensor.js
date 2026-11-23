@@ -114,6 +114,8 @@ function resolvePattern(options) {
  *   rejeter les contacts rasants (0 désactive le filtrage).
  * @param {number} [options.cellSize] Taille de cellule de la grille spatiale.
  * @param {string|number} [options.id] Identifiant du senseur.
+ * @param {boolean} [options.show=true] Visibilité du senseur ; `false` est
+ *   traité comme un senseur masqué par `viewOf()` et le rendu.
  */
 export function DetailedSensor(options = {}) {
   this.id = options.id;
@@ -144,6 +146,7 @@ export function DetailedSensor(options = {}) {
   this.tangencyEpsilon = defined(options.tangencyEpsilon)
     ? options.tangencyEpsilon
     : 1e-3;
+  this.show = options.show !== false;
   this.showVolume = options.showVolume !== false;
   this.showIntersection = options.showIntersection === true;
   this.color = defined(options.color)

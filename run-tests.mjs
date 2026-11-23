@@ -117,7 +117,9 @@ await import("./Specs/ShaderOccluderSetSpec.js");
 await import("./Specs/GltfBoundsSpec.js");
 await import("./Specs/TerrainHeightFieldSpec.js");
 await import("./Specs/TerrainOcclusionSpec.js");
+await import("./Specs/TerrainHorizonCpuGpuSpec.js");
 await import("./Specs/Tiles3DOcclusionSpec.js");
+await import("./Specs/Tiles3DOracleSpec.js");
 await import("./Specs/PrototypeSimulationSpec.js");
 
 for (const suite of suites) {

@@ -207,6 +207,62 @@ describe("czml manager schema", function () {
     expect(found).toBe(true);
   });
 
+  it("libère les options de manager à la destruction du visualizer", function () {
+    reset();
+    const original = DataSourceDisplay.defaultVisualizersCallback;
+    DataSourceDisplay.defaultVisualizersCallback = function () {
+      return [];
+    };
+    initialize();
+    const scene = { primitives: [] };
+    const entities = { values: [], collectionChanged: new Event() };
+    processSensorManager(
+      {},
+      { openSensor_manager: { terrain: true } },
+      entities,
+    );
+    expect(getManagerOptions(entities).terrain).toBe(true);
+    const visualizers = DataSourceDisplay.defaultVisualizersCallback(
+      scene,
+      undefined,
+      { entities: entities },
+    );
+    const found = visualizers.find(function (visualizer) {
+      return visualizer instanceof DetailedSensorVisualizer;
+    });
+    found.destroy();
+    expect(getManagerOptions(entities)).toBe(undefined);
+    DataSourceDisplay.defaultVisualizersCallback = original;
+    reset();
+  });
+
+  it("signale une scène sans viewer sans appliquer de résolution", function () {
+    reset();
+    const original = DataSourceDisplay.defaultVisualizersCallback;
+    DataSourceDisplay.defaultVisualizersCallback = function () {
+      return [];
+    };
+    const registeredScene = { primitives: [] };
+    const viewer = { scene: registeredScene, resolutionScale: 1.0 };
+    initialize(viewer);
+    const otherScene = { primitives: [] };
+    const visualizers = DataSourceDisplay.defaultVisualizersCallback(
+      otherScene,
+      undefined,
+      {
+        entities: { values: [], collectionChanged: new Event() },
+      },
+    );
+    const found = visualizers.find(function (visualizer) {
+      return visualizer instanceof DetailedSensorVisualizer;
+    });
+    expect(found.viewerMissingForScene).toBe(true);
+    found.renderQuality = "PERFORMANCE";
+    expect(viewer.resolutionScale).toBe(1.0);
+    DataSourceDisplay.defaultVisualizersCallback = original;
+    reset();
+  });
+
   it("transmet le viewer au visualizer CZML quand initialize le reçoit", function () {
     reset();
     const original = DataSourceDisplay.defaultVisualizersCallback;

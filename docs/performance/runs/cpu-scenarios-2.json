@@ -1,0 +1,988 @@
+{
+  "generatedAt": "2026-11-23T08:32:31.190Z",
+  "node": "27.0.0-alpha.0.0.0",
+  "gcAvailable": true,
+  "environment": {
+    "renderer": "non renseigné",
+    "browser": "non renseigné",
+    "resolution": "non renseigné"
+  },
+  "methodology": {
+    "repetitions": 3,
+    "sensorCounts": [100, 500],
+    "occludersPerSensor": 20,
+    "fullBudgetMs": 10000000,
+    "description": "Chaque exécution invalide les senseurs puis mesure update() ou manager.update() avec un budget illimité. Les deltas de tas sont indicatifs et fiables seulement avec --expose-gc.",
+    "phaseInterpretation": "Les phases de detailedSensorUpdate et des scénarios proviennent d'une passe supplémentaire instrumentée par wrappers locaux sur _beginScan, _firstHit et _finalizeMesh, ainsi que sur tree.raycast et sur les samplers terrain / 3D Tiles. Aucun hook de production. Le surcoût des wrappers est consigné dans wrapperOverhead : les valeurs absolues ne doivent pas être comparées au total propre, seulement entre phases et entre scénarios. rayLoopMs est le résidu de la boucle de faisceaux hors premier hit.",
+    "scenarioInterpretation": "Les scénarios utilisent les fabriques de production createTerrainSampler et createTiles3DFirstHitSampler (via SensorManager.syncTiles3DVisibility), les exclusions par entité du SensorManager et le cellSize effectif de _beginScan. Une seule carte d'horizon et un seul index de tuiles sont construits par scénario, hors mesure. Les compteurs de samplers sont des appels pendant la passe instrumentée."
+  },
+  "detailedSensorUpdate": {
+    "100": {
+      "timing": {
+        "runs": [124.274436, 120.700797, 108.240362],
+        "avgMs": 117.73853166666667,
+        "medianMs": 120.700797,
+        "minMs": 108.240362,
+        "maxMs": 124.274436
+      },
+      "heapDeltaBytes": {
+        "runs": [11062864, 8825952, 16299808],
+        "avgBytes": 12062874.666666666,
+        "medianBytes": 11062864,
+        "minBytes": 8825952,
+        "maxBytes": 16299808
+      },
+      "stats": {
+        "rays": 29700,
+        "candidates": 1800,
+        "vertices": 59400,
+        "triangles": 118400
+      },
+      "candidatesPerRay": 0.06060606060606061,
+      "phases": {
+        "beginScanMs": 38.318,
+        "rayLoopMs": 11.814,
+        "firstHitMs": 96.253,
+        "raycastMs": 88.859,
+        "raycastCalls": 29700,
+        "finalizeMeshMs": 13.507,
+        "terrainSamplerMs": 0,
+        "terrainSamplerCalls": 0,
+        "tiles3DSamplerMs": 0,
+        "tiles3DSamplerCalls": 0,
+        "instrumentedTotalMs": 159.893,
+        "wrapperOverhead": 1.325
+      }
+    },
+    "500": {
+      "timing": {
+        "runs": [611.536233, 549.56362, 561.288489],
+        "avgMs": 574.1294473333334,
+        "medianMs": 561.288489,
+        "minMs": 549.56362,
+        "maxMs": 611.536233
+      },
+      "heapDeltaBytes": {
+        "runs": [42293120, 40659760, 22181960],
+        "avgBytes": 35044946.666666664,
+        "medianBytes": 40659760,
+        "minBytes": 22181960,
+        "maxBytes": 42293120
+      },
+      "stats": {
+        "rays": 148500,
+        "candidates": 9000,
+        "vertices": 297000,
+        "triangles": 592000
+      },
+      "candidatesPerRay": 0.06060606060606061,
+      "phases": {
+        "beginScanMs": 119.13,
+        "rayLoopMs": 45.972,
+        "firstHitMs": 409.662,
+        "raycastMs": 384.297,
+        "raycastCalls": 148500,
+        "finalizeMeshMs": 47.119,
+        "terrainSamplerMs": 0,
+        "terrainSamplerCalls": 0,
+        "tiles3DSamplerMs": 0,
+        "tiles3DSamplerCalls": 0,
+        "instrumentedTotalMs": 621.883,
+        "wrapperOverhead": 1.108
+      }
+    }
+  },
+  "sensorManagerUpdate": {
+    "100": {
+      "timing": {
+        "runs": [139.061987, 108.708516, 134.038408],
+        "avgMs": 127.26963699999999,
+        "medianMs": 134.038408,
+        "minMs": 108.708516,
+        "maxMs": 139.061987
+      },
+      "heapDeltaBytes": {
+        "runs": [11492904, 9076616, 16539952],
+        "avgBytes": 12369824,
+        "medianBytes": 11492904,
+        "minBytes": 9076616,
+        "maxBytes": 16539952
+      },
+      "stats": {
+        "rays": 29700,
+        "candidates": 1800,
+        "vertices": 59400,
+        "triangles": 118400
+      },
+      "candidatesPerRay": 0.06060606060606061
+    },
+    "500": {
+      "timing": {
+        "runs": [586.620104, 536.679594, 557.120879],
+        "avgMs": 560.1401923333333,
+        "medianMs": 557.120879,
+        "minMs": 536.679594,
+        "maxMs": 586.620104
+      },
+      "heapDeltaBytes": {
+        "runs": [44613456, 41201960, 22705256],
+        "avgBytes": 36173557.333333336,
+        "medianBytes": 41201960,
+        "minBytes": 22705256,
+        "maxBytes": 44613456
+      },
+      "stats": {
+        "rays": 148500,
+        "candidates": 9000,
+        "vertices": 297000,
+        "triangles": 592000
+      },
+      "candidatesPerRay": 0.06060606060606061
+    }
+  },
+  "scenarios": {
+    "reference": {
+      "100": {
+        "definition": {
+          "id": "reference",
+          "terrain": false,
+          "tiles3D": false,
+          "excludedCount": 0,
+          "cellSizeFactor": 1
+        },
+        "timing": {
+          "runs": [209.222987, 225.303278, 233.942977],
+          "avgMs": 222.82308066666667,
+          "medianMs": 225.303278,
+          "minMs": 209.222987,
+          "maxMs": 233.942977
+        },
+        "heapDeltaBytes": {
+          "runs": [12353072, 12529368, 21995408],
+          "avgBytes": 15625949.333333334,
+          "medianBytes": 12529368,
+          "minBytes": 12353072,
+          "maxBytes": 21995408
+        },
+        "stats": {
+          "rays": 29700,
+          "candidates": 2000,
+          "vertices": 59400,
+          "triangles": 118400
+        },
+        "candidatesPerRay": 0.06734006734006734,
+        "cellSize": {
+          "effectiveDefault": 97792.021,
+          "requested": 97792.021
+        },
+        "tiles3DProxyCount": 0,
+        "phases": {
+          "beginScanMs": 30.461,
+          "rayLoopMs": 9.584,
+          "firstHitMs": 197.057,
+          "raycastMs": 192.276,
+          "raycastCalls": 29700,
+          "finalizeMeshMs": 7.5,
+          "terrainSamplerMs": 0,
+          "terrainSamplerCalls": 0,
+          "tiles3DSamplerMs": 0,
+          "tiles3DSamplerCalls": 0,
+          "instrumentedTotalMs": 244.602,
+          "wrapperOverhead": 1.086
+        }
+      },
+      "500": {
+        "definition": {
+          "id": "reference",
+          "terrain": false,
+          "tiles3D": false,
+          "excludedCount": 0,
+          "cellSizeFactor": 1
+        },
+        "timing": {
+          "runs": [1087.074152, 1105.990827, 927.692821],
+          "avgMs": 1040.2526,
+          "medianMs": 1087.074152,
+          "minMs": 927.692821,
+          "maxMs": 1105.990827
+        },
+        "heapDeltaBytes": {
+          "runs": [23223232, 21198720, 38971456],
+          "avgBytes": 27797802.666666668,
+          "medianBytes": 23223232,
+          "minBytes": 21198720,
+          "maxBytes": 38971456
+        },
+        "stats": {
+          "rays": 148500,
+          "candidates": 10000,
+          "vertices": 297000,
+          "triangles": 592000
+        },
+        "candidatesPerRay": 0.06734006734006734,
+        "cellSize": {
+          "effectiveDefault": 97792.021,
+          "requested": 97792.021
+        },
+        "tiles3DProxyCount": 0,
+        "phases": {
+          "beginScanMs": 117.679,
+          "rayLoopMs": 47.867,
+          "firstHitMs": 895.227,
+          "raycastMs": 867.863,
+          "raycastCalls": 148500,
+          "finalizeMeshMs": 41.099,
+          "terrainSamplerMs": 0,
+          "terrainSamplerCalls": 0,
+          "tiles3DSamplerMs": 0,
+          "tiles3DSamplerCalls": 0,
+          "instrumentedTotalMs": 1101.872,
+          "wrapperOverhead": 1.014
+        }
+      }
+    },
+    "terrain": {
+      "100": {
+        "definition": {
+          "id": "terrain",
+          "terrain": true,
+          "tiles3D": false,
+          "excludedCount": 0,
+          "cellSizeFactor": 1
+        },
+        "timing": {
+          "runs": [236.850043, 234.651222, 218.425542],
+          "avgMs": 229.97560233333334,
+          "medianMs": 234.651222,
+          "minMs": 218.425542,
+          "maxMs": 236.850043
+        },
+        "heapDeltaBytes": {
+          "runs": [17159992, 14450344, 21016312],
+          "avgBytes": 17542216,
+          "medianBytes": 17159992,
+          "minBytes": 14450344,
+          "maxBytes": 21016312
+        },
+        "stats": {
+          "rays": 29700,
+          "candidates": 2000,
+          "vertices": 59400,
+          "triangles": 118400
+        },
+        "candidatesPerRay": 0.06734006734006734,
+        "cellSize": {
+          "effectiveDefault": 97792.021,
+          "requested": 97792.021
+        },
+        "tiles3DProxyCount": 0,
+        "phases": {
+          "beginScanMs": 26.754,
+          "rayLoopMs": 11.753,
+          "firstHitMs": 200.444,
+          "raycastMs": 177.368,
+          "raycastCalls": 29700,
+          "finalizeMeshMs": 10.864,
+          "terrainSamplerMs": 9.28,
+          "terrainSamplerCalls": 29700,
+          "tiles3DSamplerMs": 0,
+          "tiles3DSamplerCalls": 0,
+          "instrumentedTotalMs": 249.815,
+          "wrapperOverhead": 1.065
+        }
+      },
+      "500": {
+        "definition": {
+          "id": "terrain",
+          "terrain": true,
+          "tiles3D": false,
+          "excludedCount": 0,
+          "cellSizeFactor": 1
+        },
+        "timing": {
+          "runs": [1089.871507, 1081.338842, 1053.535472],
+          "avgMs": 1074.9152736666667,
+          "medianMs": 1081.338842,
+          "minMs": 1053.535472,
+          "maxMs": 1089.871507
+        },
+        "heapDeltaBytes": {
+          "runs": [34678752, 31875120, 20278896],
+          "avgBytes": 28944256,
+          "medianBytes": 31875120,
+          "minBytes": 20278896,
+          "maxBytes": 34678752
+        },
+        "stats": {
+          "rays": 148500,
+          "candidates": 10000,
+          "vertices": 297000,
+          "triangles": 592000
+        },
+        "candidatesPerRay": 0.06734006734006734,
+        "cellSize": {
+          "effectiveDefault": 97792.021,
+          "requested": 97792.021
+        },
+        "tiles3DProxyCount": 0,
+        "phases": {
+          "beginScanMs": 113.581,
+          "rayLoopMs": 53.696,
+          "firstHitMs": 963.338,
+          "raycastMs": 868.493,
+          "raycastCalls": 148500,
+          "finalizeMeshMs": 46.256,
+          "terrainSamplerMs": 45.24,
+          "terrainSamplerCalls": 148500,
+          "tiles3DSamplerMs": 0,
+          "tiles3DSamplerCalls": 0,
+          "instrumentedTotalMs": 1176.871,
+          "wrapperOverhead": 1.088
+        }
+      }
+    },
+    "tiles3d": {
+      "100": {
+        "definition": {
+          "id": "tiles3d",
+          "terrain": false,
+          "tiles3D": true,
+          "excludedCount": 0,
+          "cellSizeFactor": 1
+        },
+        "timing": {
+          "runs": [344.713876, 333.722138, 349.117892],
+          "avgMs": 342.5179686666667,
+          "medianMs": 344.713876,
+          "minMs": 333.722138,
+          "maxMs": 349.117892
+        },
+        "heapDeltaBytes": {
+          "runs": [8644416, 5882848, 7424584],
+          "avgBytes": 7317282.666666667,
+          "medianBytes": 7424584,
+          "minBytes": 5882848,
+          "maxBytes": 8644416
+        },
+        "stats": {
+          "rays": 29700,
+          "candidates": 2000,
+          "vertices": 59400,
+          "triangles": 118400
+        },
+        "candidatesPerRay": 0.06734006734006734,
+        "cellSize": {
+          "effectiveDefault": 97792.021,
+          "requested": 97792.021
+        },
+        "tiles3DProxyCount": 200,
+        "phases": {
+          "beginScanMs": 32.263,
+          "rayLoopMs": 12.049,
+          "firstHitMs": 313.669,
+          "raycastMs": 187.227,
+          "raycastCalls": 29700,
+          "finalizeMeshMs": 10.367,
+          "terrainSamplerMs": 0,
+          "terrainSamplerCalls": 0,
+          "tiles3DSamplerMs": 111.018,
+          "tiles3DSamplerCalls": 29700,
+          "instrumentedTotalMs": 368.347,
+          "wrapperOverhead": 1.069
+        }
+      },
+      "500": {
+        "definition": {
+          "id": "tiles3d",
+          "terrain": false,
+          "tiles3D": true,
+          "excludedCount": 0,
+          "cellSizeFactor": 1
+        },
+        "timing": {
+          "runs": [1669.249672, 1681.233599, 1618.958379],
+          "avgMs": 1656.48055,
+          "medianMs": 1669.249672,
+          "minMs": 1618.958379,
+          "maxMs": 1681.233599
+        },
+        "heapDeltaBytes": {
+          "runs": [37957432, 35298144, 21310248],
+          "avgBytes": 31521941.333333332,
+          "medianBytes": 35298144,
+          "minBytes": 21310248,
+          "maxBytes": 37957432
+        },
+        "stats": {
+          "rays": 148500,
+          "candidates": 10000,
+          "vertices": 297000,
+          "triangles": 592000
+        },
+        "candidatesPerRay": 0.06734006734006734,
+        "cellSize": {
+          "effectiveDefault": 97792.021,
+          "requested": 97792.021
+        },
+        "tiles3DProxyCount": 200,
+        "phases": {
+          "beginScanMs": 166.096,
+          "rayLoopMs": 56.252,
+          "firstHitMs": 1489.713,
+          "raycastMs": 888.91,
+          "raycastCalls": 148500,
+          "finalizeMeshMs": 43.114,
+          "terrainSamplerMs": 0,
+          "terrainSamplerCalls": 0,
+          "tiles3DSamplerMs": 540.998,
+          "tiles3DSamplerCalls": 148500,
+          "instrumentedTotalMs": 1755.175,
+          "wrapperOverhead": 1.051
+        }
+      }
+    },
+    "combined": {
+      "100": {
+        "definition": {
+          "id": "combined",
+          "terrain": true,
+          "tiles3D": true,
+          "excludedCount": 0,
+          "cellSizeFactor": 1
+        },
+        "timing": {
+          "runs": [332.548375, 330.371138, 354.048365],
+          "avgMs": 338.9892926666667,
+          "medianMs": 332.548375,
+          "minMs": 330.371138,
+          "maxMs": 354.048365
+        },
+        "heapDeltaBytes": {
+          "runs": [11446480, 9082608, 17948128],
+          "avgBytes": 12825738.666666666,
+          "medianBytes": 11446480,
+          "minBytes": 9082608,
+          "maxBytes": 17948128
+        },
+        "stats": {
+          "rays": 29700,
+          "candidates": 2000,
+          "vertices": 59400,
+          "triangles": 118400
+        },
+        "candidatesPerRay": 0.06734006734006734,
+        "cellSize": {
+          "effectiveDefault": 97792.021,
+          "requested": 97792.021
+        },
+        "tiles3DProxyCount": 200,
+        "phases": {
+          "beginScanMs": 31.161,
+          "rayLoopMs": 14.001,
+          "firstHitMs": 327.924,
+          "raycastMs": 186.227,
+          "raycastCalls": 29700,
+          "finalizeMeshMs": 9.793,
+          "terrainSamplerMs": 9.227,
+          "terrainSamplerCalls": 29700,
+          "tiles3DSamplerMs": 115.889,
+          "tiles3DSamplerCalls": 29700,
+          "instrumentedTotalMs": 382.879,
+          "wrapperOverhead": 1.151
+        }
+      },
+      "500": {
+        "definition": {
+          "id": "combined",
+          "terrain": true,
+          "tiles3D": true,
+          "excludedCount": 0,
+          "cellSizeFactor": 1
+        },
+        "timing": {
+          "runs": [1697.423585, 1717.828552, 1725.499637],
+          "avgMs": 1713.5839246666667,
+          "medianMs": 1717.828552,
+          "minMs": 1697.423585,
+          "maxMs": 1725.499637
+        },
+        "heapDeltaBytes": {
+          "runs": [46017496, 43935392, 30433664],
+          "avgBytes": 40128850.666666664,
+          "medianBytes": 43935392,
+          "minBytes": 30433664,
+          "maxBytes": 46017496
+        },
+        "stats": {
+          "rays": 148500,
+          "candidates": 10000,
+          "vertices": 297000,
+          "triangles": 592000
+        },
+        "candidatesPerRay": 0.06734006734006734,
+        "cellSize": {
+          "effectiveDefault": 97792.021,
+          "requested": 97792.021
+        },
+        "tiles3DProxyCount": 200,
+        "phases": {
+          "beginScanMs": 163.288,
+          "rayLoopMs": 54.316,
+          "firstHitMs": 1528.622,
+          "raycastMs": 875.468,
+          "raycastCalls": 148500,
+          "finalizeMeshMs": 44.254,
+          "terrainSamplerMs": 45.138,
+          "terrainSamplerCalls": 148500,
+          "tiles3DSamplerMs": 536.367,
+          "tiles3DSamplerCalls": 148500,
+          "instrumentedTotalMs": 1790.481,
+          "wrapperOverhead": 1.042
+        }
+      }
+    },
+    "exclusions": {
+      "100": {
+        "definition": {
+          "id": "exclusions",
+          "terrain": true,
+          "tiles3D": true,
+          "excludedCount": 10,
+          "cellSizeFactor": 1
+        },
+        "timing": {
+          "runs": [302.72499, 284.193605, 286.094703],
+          "avgMs": 291.0044326666667,
+          "medianMs": 286.094703,
+          "minMs": 284.193605,
+          "maxMs": 302.72499
+        },
+        "heapDeltaBytes": {
+          "runs": [16014728, 13128120, 18537720],
+          "avgBytes": 15893522.666666666,
+          "medianBytes": 16014728,
+          "minBytes": 13128120,
+          "maxBytes": 18537720
+        },
+        "stats": {
+          "rays": 29700,
+          "candidates": 1000,
+          "vertices": 59400,
+          "triangles": 118400
+        },
+        "candidatesPerRay": 0.03367003367003367,
+        "cellSize": {
+          "effectiveDefault": 97792.021,
+          "requested": 97792.021
+        },
+        "tiles3DProxyCount": 200,
+        "phases": {
+          "beginScanMs": 25.319,
+          "rayLoopMs": 11.915,
+          "firstHitMs": 249.444,
+          "raycastMs": 121.935,
+          "raycastCalls": 29700,
+          "finalizeMeshMs": 8.701,
+          "terrainSamplerMs": 9.028,
+          "terrainSamplerCalls": 29700,
+          "tiles3DSamplerMs": 100.93,
+          "tiles3DSamplerCalls": 29700,
+          "instrumentedTotalMs": 295.379,
+          "wrapperOverhead": 1.032
+        }
+      },
+      "500": {
+        "definition": {
+          "id": "exclusions",
+          "terrain": true,
+          "tiles3D": true,
+          "excludedCount": 10,
+          "cellSizeFactor": 1
+        },
+        "timing": {
+          "runs": [1325.282561, 1308.498139, 1312.332287],
+          "avgMs": 1315.3709956666669,
+          "medianMs": 1312.332287,
+          "minMs": 1308.498139,
+          "maxMs": 1325.282561
+        },
+        "heapDeltaBytes": {
+          "runs": [34353296, 32021200, 22047000],
+          "avgBytes": 29473832,
+          "medianBytes": 32021200,
+          "minBytes": 22047000,
+          "maxBytes": 34353296
+        },
+        "stats": {
+          "rays": 148500,
+          "candidates": 5000,
+          "vertices": 297000,
+          "triangles": 592000
+        },
+        "candidatesPerRay": 0.03367003367003367,
+        "cellSize": {
+          "effectiveDefault": 97792.021,
+          "requested": 97792.021
+        },
+        "tiles3DProxyCount": 200,
+        "phases": {
+          "beginScanMs": 121.004,
+          "rayLoopMs": 54.276,
+          "firstHitMs": 1264.32,
+          "raycastMs": 601.964,
+          "raycastCalls": 148500,
+          "finalizeMeshMs": 43.839,
+          "terrainSamplerMs": 48.743,
+          "terrainSamplerCalls": 148500,
+          "tiles3DSamplerMs": 541.094,
+          "tiles3DSamplerCalls": 148500,
+          "instrumentedTotalMs": 1483.44,
+          "wrapperOverhead": 1.13
+        }
+      }
+    },
+    "cellSize-half": {
+      "100": {
+        "definition": {
+          "id": "cellSize-half",
+          "terrain": false,
+          "tiles3D": false,
+          "excludedCount": 0,
+          "cellSizeFactor": 0.5
+        },
+        "timing": {
+          "runs": [284.209257, 279.112702, 311.215183],
+          "avgMs": 291.5123806666667,
+          "medianMs": 284.209257,
+          "minMs": 279.112702,
+          "maxMs": 311.215183
+        },
+        "heapDeltaBytes": {
+          "runs": [32185040, 29940352, 33507928],
+          "avgBytes": 31877773.333333332,
+          "medianBytes": 32185040,
+          "minBytes": 29940352,
+          "maxBytes": 33507928
+        },
+        "stats": {
+          "rays": 29700,
+          "candidates": 2000,
+          "vertices": 59400,
+          "triangles": 118400
+        },
+        "candidatesPerRay": 0.06734006734006734,
+        "cellSize": {
+          "effectiveDefault": 97792.021,
+          "requested": 48896.011
+        },
+        "tiles3DProxyCount": 0,
+        "phases": {
+          "beginScanMs": 95.777,
+          "rayLoopMs": 11.505,
+          "firstHitMs": 183.314,
+          "raycastMs": 177.336,
+          "raycastCalls": 29700,
+          "finalizeMeshMs": 7.917,
+          "terrainSamplerMs": 0,
+          "terrainSamplerCalls": 0,
+          "tiles3DSamplerMs": 0,
+          "tiles3DSamplerCalls": 0,
+          "instrumentedTotalMs": 298.513,
+          "wrapperOverhead": 1.05
+        }
+      },
+      "500": {
+        "definition": {
+          "id": "cellSize-half",
+          "terrain": false,
+          "tiles3D": false,
+          "excludedCount": 0,
+          "cellSizeFactor": 0.5
+        },
+        "timing": {
+          "runs": [1444.108073, 1401.9081, 1431.659428],
+          "avgMs": 1425.891867,
+          "medianMs": 1431.659428,
+          "minMs": 1401.9081,
+          "maxMs": 1444.108073
+        },
+        "heapDeltaBytes": {
+          "runs": [45642416, 42804584, 26124992],
+          "avgBytes": 38190664,
+          "medianBytes": 42804584,
+          "minBytes": 26124992,
+          "maxBytes": 45642416
+        },
+        "stats": {
+          "rays": 148500,
+          "candidates": 10000,
+          "vertices": 297000,
+          "triangles": 592000
+        },
+        "candidatesPerRay": 0.06734006734006734,
+        "cellSize": {
+          "effectiveDefault": 97792.021,
+          "requested": 48896.011
+        },
+        "tiles3DProxyCount": 0,
+        "phases": {
+          "beginScanMs": 473.353,
+          "rayLoopMs": 48.95,
+          "firstHitMs": 897.7,
+          "raycastMs": 872.571,
+          "raycastCalls": 148500,
+          "finalizeMeshMs": 43.584,
+          "terrainSamplerMs": 0,
+          "terrainSamplerCalls": 0,
+          "tiles3DSamplerMs": 0,
+          "tiles3DSamplerCalls": 0,
+          "instrumentedTotalMs": 1463.588,
+          "wrapperOverhead": 1.022
+        }
+      }
+    },
+    "cellSize-double": {
+      "100": {
+        "definition": {
+          "id": "cellSize-double",
+          "terrain": false,
+          "tiles3D": false,
+          "excludedCount": 0,
+          "cellSizeFactor": 2
+        },
+        "timing": {
+          "runs": [209.180456, 191.965243, 230.615083],
+          "avgMs": 210.5869273333333,
+          "medianMs": 209.180456,
+          "minMs": 191.965243,
+          "maxMs": 230.615083
+        },
+        "heapDeltaBytes": {
+          "runs": [7843640, 5310008, 7387672],
+          "avgBytes": 6847106.666666667,
+          "medianBytes": 7387672,
+          "minBytes": 5310008,
+          "maxBytes": 7843640
+        },
+        "stats": {
+          "rays": 29700,
+          "candidates": 2000,
+          "vertices": 59400,
+          "triangles": 118400
+        },
+        "candidatesPerRay": 0.06734006734006734,
+        "cellSize": {
+          "effectiveDefault": 97792.021,
+          "requested": 195584.042
+        },
+        "tiles3DProxyCount": 0,
+        "phases": {
+          "beginScanMs": 15.16,
+          "rayLoopMs": 14.895,
+          "firstHitMs": 215.613,
+          "raycastMs": 207.213,
+          "raycastCalls": 29700,
+          "finalizeMeshMs": 10.768,
+          "terrainSamplerMs": 0,
+          "terrainSamplerCalls": 0,
+          "tiles3DSamplerMs": 0,
+          "tiles3DSamplerCalls": 0,
+          "instrumentedTotalMs": 256.436,
+          "wrapperOverhead": 1.226
+        }
+      },
+      "500": {
+        "definition": {
+          "id": "cellSize-double",
+          "terrain": false,
+          "tiles3D": false,
+          "excludedCount": 0,
+          "cellSizeFactor": 2
+        },
+        "timing": {
+          "runs": [1059.065279, 1043.281817, 990.553975],
+          "avgMs": 1030.9670236666668,
+          "medianMs": 1043.281817,
+          "minMs": 990.553975,
+          "maxMs": 1059.065279
+        },
+        "heapDeltaBytes": {
+          "runs": [21358744, 19029176, 40733432],
+          "avgBytes": 27040450.666666668,
+          "medianBytes": 21358744,
+          "minBytes": 19029176,
+          "maxBytes": 40733432
+        },
+        "stats": {
+          "rays": 148500,
+          "candidates": 10000,
+          "vertices": 297000,
+          "triangles": 592000
+        },
+        "candidatesPerRay": 0.06734006734006734,
+        "cellSize": {
+          "effectiveDefault": 97792.021,
+          "requested": 195584.042
+        },
+        "tiles3DProxyCount": 0,
+        "phases": {
+          "beginScanMs": 57.95,
+          "rayLoopMs": 48.471,
+          "firstHitMs": 956.411,
+          "raycastMs": 928.633,
+          "raycastCalls": 148500,
+          "finalizeMeshMs": 42.135,
+          "terrainSamplerMs": 0,
+          "terrainSamplerCalls": 0,
+          "tiles3DSamplerMs": 0,
+          "tiles3DSamplerCalls": 0,
+          "instrumentedTotalMs": 1104.966,
+          "wrapperOverhead": 1.059
+        }
+      }
+    }
+  },
+  "rayStatistics": {
+    "treeVisits": 858,
+    "rays": 297,
+    "visitsPerRay": 2.888888888888889,
+    "broadPhaseCandidates": 18
+  },
+  "spatialIndex": {
+    "cellSizes": {
+      "1": {
+        "build": {
+          "runs": [36.691287, 26.075196, 36.006118],
+          "avgMs": 32.92420033333334,
+          "medianMs": 36.006118,
+          "minMs": 26.075196,
+          "maxMs": 36.691287
+        },
+        "query": {
+          "runs": [68.334328, 42.403026, 33.497128],
+          "avgMs": 48.07816066666666,
+          "medianMs": 42.403026,
+          "minMs": 33.497128,
+          "maxMs": 68.334328
+        },
+        "candidatesPerQuery": 1
+      },
+      "10": {
+        "build": {
+          "runs": [0.159069, 0.869309, 0.131776],
+          "avgMs": 0.38671799999999995,
+          "medianMs": 0.159069,
+          "minMs": 0.131776,
+          "maxMs": 0.869309
+        },
+        "query": {
+          "runs": [0.252334, 0.191431, 0.152447],
+          "avgMs": 0.19873733333333332,
+          "medianMs": 0.191431,
+          "minMs": 0.152447,
+          "maxMs": 0.252334
+        },
+        "candidatesPerQuery": 1
+      },
+      "100": {
+        "build": {
+          "runs": [11.761943, 0.121734, 0.104292],
+          "avgMs": 3.9959896666666666,
+          "medianMs": 0.121734,
+          "minMs": 0.104292,
+          "maxMs": 11.761943
+        },
+        "query": {
+          "runs": [0.382342, 0.352756, 0.330825],
+          "avgMs": 0.35530766666666663,
+          "medianMs": 0.352756,
+          "minMs": 0.330825,
+          "maxMs": 0.382342
+        },
+        "candidatesPerQuery": 1
+      },
+      "1000": {
+        "build": {
+          "runs": [0.099696, 0.085271, 0.088681],
+          "avgMs": 0.091216,
+          "medianMs": 0.088681,
+          "minMs": 0.085271,
+          "maxMs": 0.099696
+        },
+        "query": {
+          "runs": [1.676189, 1.600993, 1.691964],
+          "avgMs": 1.656382,
+          "medianMs": 1.676189,
+          "minMs": 1.600993,
+          "maxMs": 1.691964
+        },
+        "candidatesPerQuery": 1
+      }
+    },
+    "treeLeafSizes": {
+      "1": {
+        "build": {
+          "runs": [0.447713, 0.426679, 0.46435],
+          "avgMs": 0.4462473333333334,
+          "medianMs": 0.447713,
+          "minMs": 0.426679,
+          "maxMs": 0.46435
+        },
+        "query": {
+          "runs": [0.405865, 0.232884, 0.260016],
+          "avgMs": 0.29958833333333335,
+          "medianMs": 0.260016,
+          "minMs": 0.232884,
+          "maxMs": 0.405865
+        },
+        "candidatesPerQuery": 1
+      },
+      "4": {
+        "build": {
+          "runs": [0.187872, 0.201324, 0.208478],
+          "avgMs": 0.1992246666666667,
+          "medianMs": 0.201324,
+          "minMs": 0.187872,
+          "maxMs": 0.208478
+        },
+        "query": {
+          "runs": [0.215464, 0.188862, 0.174084],
+          "avgMs": 0.19280333333333333,
+          "medianMs": 0.188862,
+          "minMs": 0.174084,
+          "maxMs": 0.215464
+        },
+        "candidatesPerQuery": 1
+      },
+      "16": {
+        "build": {
+          "runs": [0.123051, 0.12228, 0.125142],
+          "avgMs": 0.123491,
+          "medianMs": 0.123051,
+          "minMs": 0.12228,
+          "maxMs": 0.125142
+        },
+        "query": {
+          "runs": [0.153388, 0.150679, 0.145028],
+          "avgMs": 0.14969833333333332,
+          "medianMs": 0.150679,
+          "minMs": 0.145028,
+          "maxMs": 0.153388
+        },
+        "candidatesPerQuery": 1
+      }
+    }
+  },
+  "scenarioGeometry": {
+    "originHeight": 12000,
+    "maximumRadius": 900000,
+    "terrainField": {
+      "width": 96,
+      "height": 96,
+      "sampledCount": 9121
+    },
+    "tiles3DProxyCount": 200,
+    "occluders": 20,
+    "definition": "Senseur nadiral à 12 km, champ de relief 33 km de côté."
+  }
+}

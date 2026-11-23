@@ -148,8 +148,10 @@ bouton « Bâtiments 3D : ON/OFF » et la fixture fictive sont préservés.
   Le seuil n'est pas assoupli pour l'y faire entrer.
 - Les valeurs sont mesurées automatiquement sur les captures ; aucune assertion
   e2e ne dépend du timing ni du contenu de la première frame. La revue humaine
-  des captures reste disponible à titre complémentaire, mais ce n'est pas le
-  critère bloquant.
+  est complémentaire et non bloquante : celle des captures avec 3D Tiles a été
+  faite le 22 novembre 2026 et juge `PERFORMANCE` acceptable malgré le
+  changement de LOD localisé aux bâtiments ; `PERFORMANCE_MAX` y est confirmé
+  comme dégradation assumée.
 
 ### Budgets
 

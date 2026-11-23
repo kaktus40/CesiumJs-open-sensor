@@ -12,6 +12,11 @@ const RESOLUTION_SCALE_BY_QUALITY = Object.freeze({
   [RENDER_QUALITY.PERFORMANCE_MAX]: 0.25,
 });
 
+// Propriété partagée de `viewer.resolutionScale`. Plusieurs visualizers peuvent
+// écrire la même résolution : le dernier à être détruit restaure la valeur
+// initiale, à condition que personne ne l'ait changée entre-temps.
+const resolutionScaleStateByViewer = new WeakMap();
+
 import { SensorManager } from "../core/SensorManager.js";
 import {
   DetailedSensorVolume,
@@ -46,6 +51,11 @@ import {
  *   qualité. Sans viewer, la qualité est seulement transmise aux volumes.
  * @param {function} [options.getManagerOptions] Fournit la configuration des
  *   managers pour la collection.
+ * @param {boolean} [options.viewerMissingForScene] Diagnostic transmis par
+ *   l'intégration CZML quand un viewer est enregistré mais pas pour cette scène.
+ * @param {function} [options.onDestroy] Raccordement interne appelé une seule
+ *   fois à la destruction, utilisé par l'intégration CZML pour libérer ses
+ *   options de collection.
  */
 export function DetailedSensorVisualizer(
   scene,
@@ -63,11 +73,13 @@ export function DetailedSensorVisualizer(
     ? options.timeBudgetMs
     : 2.0;
   this._viewer = options.viewer;
+  this._viewerMissingForScene = options.viewerMissingForScene === true;
+  this._resolutionState = undefined;
   this._renderQuality = normalizeRenderQuality(options.renderQuality);
   // Une valeur explicitement fournie pilote le viewer. La valeur par défaut ne
   // touche pas à une résolution déjà choisie par un autre visualiseur.
   if (defined(options.renderQuality)) {
-    applyViewerResolutionScale(this._viewer, this._renderQuality);
+    applyViewerResolutionScale(this, this._renderQuality);
   }
 
   const visualizer = this;
@@ -89,27 +101,93 @@ Object.defineProperty(DetailedSensorVisualizer.prototype, "changed", {
   },
 });
 
+Object.defineProperty(
+  DetailedSensorVisualizer.prototype,
+  "viewerMissingForScene",
+  {
+    get: function () {
+      return this._viewerMissingForScene;
+    },
+  },
+);
+
 /**
  * Applique le facteur de résolution associé à la qualité sur le viewer.
  *
- * `resize()` n'est appelé que si la valeur change, afin d'éviter un redimensionnement
- * à chaque changement de qualité. Sans viewer, la fonction est sans effet.
+ * La valeur initiale est capturée au premier écrit réel et restaurée par
+ * `destroy()`, à condition que cette instance possède encore la propriété et
+ * que personne n'ait modifié la résolution entre-temps. `resize()` n'est appelé
+ * que si la valeur change. Sans viewer, la fonction est sans effet.
  *
- * @param {Viewer} viewer Viewer Cesium, ou `undefined`.
+ * @param {DetailedSensorVisualizer} visualizer Visualizer propriétaire.
  * @param {string} quality Qualité normalisée.
  * @private
  */
-function applyViewerResolutionScale(viewer, quality) {
+function applyViewerResolutionScale(visualizer, quality) {
+  const viewer = visualizer._viewer;
   if (!viewer) {
     return;
   }
   const scale = RESOLUTION_SCALE_BY_QUALITY[quality];
+  let state = resolutionScaleStateByViewer.get(viewer);
+
   if (viewer.resolutionScale === scale) {
+    // Un second visualizer peut viser la même résolution que le premier : il
+    // devient copropriétaire pour ne pas la voir restaurée trop tôt.
+    if (state && !visualizer._resolutionState) {
+      state.owners++;
+      visualizer._resolutionState = state;
+    }
     return;
   }
+
+  if (!visualizer._resolutionState) {
+    if (!state) {
+      state = {
+        previous: viewer.resolutionScale,
+        applied: scale,
+        owners: 0,
+      };
+      resolutionScaleStateByViewer.set(viewer, state);
+    }
+    state.owners++;
+    visualizer._resolutionState = state;
+  }
+  state.applied = scale;
   viewer.resolutionScale = scale;
   if (typeof viewer.resize === "function") {
     viewer.resize();
+  }
+}
+
+/**
+ * Restaure la résolution initiale quand le dernier propriétaire disparaît.
+ *
+ * @param {DetailedSensorVisualizer} visualizer Visualizer détruit.
+ * @private
+ */
+function restoreViewerResolutionScale(visualizer) {
+  const state = visualizer._resolutionState;
+  if (!state) {
+    return;
+  }
+  visualizer._resolutionState = undefined;
+  state.owners--;
+  if (state.owners > 0) {
+    return;
+  }
+
+  const viewer = visualizer._viewer;
+  resolutionScaleStateByViewer.delete(viewer);
+  if (
+    viewer &&
+    viewer.resolutionScale === state.applied &&
+    viewer.resolutionScale !== state.previous
+  ) {
+    viewer.resolutionScale = state.previous;
+    if (typeof viewer.resize === "function") {
+      viewer.resize();
+    }
   }
 }
 
@@ -123,7 +201,7 @@ Object.defineProperty(DetailedSensorVisualizer.prototype, "renderQuality", {
       return;
     }
     this._renderQuality = quality;
-    applyViewerResolutionScale(this._viewer, quality);
+    applyViewerResolutionScale(this, quality);
     this._sensors.forEach(function (entry) {
       if (entry.volume) {
         entry.volume.renderQuality = quality;
@@ -320,6 +398,10 @@ DetailedSensorVisualizer.prototype.destroy = function () {
     manager.destroy();
   });
   this._managers.clear();
+  restoreViewerResolutionScale(this);
+  if (typeof this._options.onDestroy === "function") {
+    this._options.onDestroy();
+  }
 };
 
 DetailedSensorVisualizer.prototype.isDestroyed = function () {

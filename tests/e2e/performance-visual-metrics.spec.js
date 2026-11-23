@@ -20,6 +20,13 @@ test(
   async ({ page }) => {
     test.setTimeout(300000);
     const tiles3d = process.env.OPEN_SENSOR_VISUAL_TILES3D !== "0";
+    // Seuil ADR-0012 : il ne s'applique qu'à PERFORMANCE (0,5) sur la scène
+    // sans 3D Tiles. 0,25 est une dégradation assumée, sans seuil.
+    const visualThreshold = {
+      psnrDb: 30,
+      ssim: 0.95,
+      changedPixelPercent: 5,
+    };
     await page.goto(
       tiles3d ? "/prototype/index.html" : "/prototype/index.html?tiles3d=0",
     );
@@ -57,15 +64,16 @@ test(
         // Le terrain continue de charger après le redimensionnement. Sans cette
         // attente, les captures successives comparent des états de scène
         // différents : le bruit de fond atteint 7 % à résolution constante.
+        // Une expiration du délai est enregistrée et fait échouer le test :
+        // comparer des états de chargement différents rendrait les métriques
+        // ininterprétables.
+        const globe = viewer.scene.globe;
         const deadline = Date.now() + 10000;
-        while (
-          viewer.scene.globe &&
-          !viewer.scene.globe.tilesLoaded &&
-          Date.now() < deadline
-        ) {
+        while (globe && !globe.tilesLoaded && Date.now() < deadline) {
           viewer.render();
           await new Promise((resolve) => window.requestAnimationFrame(resolve));
         }
+        const tilesLoaded = !globe || globe.tilesLoaded === true;
         viewer.render();
         const dataUrl = canvas.toDataURL("image/png");
         const image = new window.Image();
@@ -76,6 +84,7 @@ test(
         return {
           scale: scale,
           canvas: canvas.width + "x" + canvas.height,
+          tilesLoaded: tilesLoaded,
           dataUrl: dataUrl,
           pixels: context.getImageData(0, 0, width, height),
         };
@@ -135,6 +144,7 @@ test(
         {
           scale: 1.0,
           canvas: reference.canvas,
+          tilesLoaded: reference.tilesLoaded,
           dataUrl: reference.dataUrl,
           metrics: {
             psnrDb: 99,
@@ -148,6 +158,7 @@ test(
         results.push({
           scale: scale,
           canvas: candidate.canvas,
+          tilesLoaded: candidate.tilesLoaded,
           dataUrl: candidate.dataUrl,
           metrics: compare(reference.pixels, candidate.pixels),
         });
@@ -187,10 +198,13 @@ test(
             "Comparaison HIGH / resolutionScale réduite en 1920x1080, fixture 3D Tiles " +
             (tiles3d ? "actif" : "désactivé") +
             ".",
+          threshold: tiles3d ? null : visualThreshold,
           scales: captures.map(function (capture) {
             return {
               scale: capture.scale,
               canvas: capture.canvas,
+              tilesLoaded: capture.tilesLoaded,
+              thresholdApplied: !tiles3d && capture.scale === 0.5,
               metrics: capture.metrics,
             };
           }),
@@ -218,9 +232,34 @@ test(
 
     expect(captures.length).toBe(3);
     for (const capture of captures) {
+      expect(
+        capture.tilesLoaded,
+        "globe.tilesLoaded n'est pas devenu vrai avant la capture d'échelle " +
+          capture.scale +
+          " : les métriques compareraient des états de chargement différents.",
+      ).toBe(true);
       expect(Number.isFinite(capture.metrics.psnrDb)).toBe(true);
       expect(Number.isFinite(capture.metrics.ssim)).toBe(true);
       expect(Number.isFinite(capture.metrics.changedPixelPercent)).toBe(true);
+    }
+
+    if (!tiles3d) {
+      const performance = captures.find(function (capture) {
+        return capture.scale === 0.5;
+      });
+      expect(performance, "capture manquante pour l'échelle 0,5").toBeTruthy();
+      expect(
+        performance.metrics.psnrDb,
+        "PSNR en dessous du seuil ADR-0012 (30 dB)",
+      ).toBeGreaterThanOrEqual(visualThreshold.psnrDb);
+      expect(
+        performance.metrics.ssim,
+        "SSIM en dessous du seuil ADR-0012 (0,95)",
+      ).toBeGreaterThanOrEqual(visualThreshold.ssim);
+      expect(
+        performance.metrics.changedPixelPercent,
+        "trop de pixels éloignés au regard du seuil ADR-0012 (5 %)",
+      ).toBeLessThanOrEqual(visualThreshold.changedPixelPercent);
     }
   },
 );

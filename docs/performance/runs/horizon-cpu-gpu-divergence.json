@@ -1,0 +1,836 @@
+{
+  "recordedAt": "2026-11-23T07:47:06.330Z",
+  "source": "scripts/qualify-horizon-divergence.mjs",
+  "criterion": "Comparaison direction par direction entre createTerrainFirstHitSampler (CPU) et un oracle JS du prélèvement NEAREST du fragment shader, sur des cartes synthétiques ciblées et un champ 96x96 avec 24 origines.",
+  "environment": {
+    "node": "v27.0.0-alpha.0.0.0",
+    "renderer": "Node.js sans WebGL",
+    "browser": "aucun (oracle JavaScript)",
+    "resolution": "non applicable",
+    "emulatedGpuPrecision": "double JavaScript : l'arrondi highp float du driver et les dérivées de isOnBoundary() ne sont pas émulés"
+  },
+  "mechanisms": [
+    "interpolation CPU entre centres de secteurs contre prélèvement NEAREST au bord du secteur",
+    "repli CPU sur un voisin valide contre rejet GPU des secteurs à alpha nul",
+    "couture 0 / 2π : index modulo côté CPU, CLAMP_TO_EDGE et NEAREST côté GPU",
+    "seuil algébriquement équivalent mais arrondi différemment : e + epsilon < horizon (CPU) contre e - horizon >= -epsilon (shader)",
+    "quantification 1..255 des élévations et distances côté GPU"
+  ],
+  "scenarios": [
+    {
+      "scenario": "constante",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 990,
+      "disagreementRate": 0.09207589285714286,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 0,
+        "p95": 0,
+        "mean": 0
+      },
+      "distanceErrorMeters": {
+        "samples": 1893,
+        "max": 0,
+        "p95": 0,
+        "mean": 0
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 24,
+      "quantizationBounds": {
+        "elevationRad": 1.9685039359717404e-12,
+        "distanceMeters": 3.937007874015748
+      }
+    },
+    {
+      "scenario": "rampe",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 4222,
+      "disagreementRate": 0.39267113095238093,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 3.6024148411055386,
+        "p95": 0.06665529322787285,
+        "mean": 0.05618641042489808
+      },
+      "distanceErrorMeters": {
+        "samples": 1569,
+        "max": 0,
+        "p95": 0,
+        "mean": 0
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 149,
+      "quantizationBounds": {
+        "elevationRad": 0.0002480314960629921,
+        "distanceMeters": 3.937007874015748
+      }
+    },
+    {
+      "scenario": "crete-isolee",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 1069,
+      "disagreementRate": 0.0994233630952381,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 4.288589096554217,
+        "p95": 0,
+        "mean": 0.06408846274832466
+      },
+      "distanceErrorMeters": {
+        "samples": 1543,
+        "max": 0,
+        "p95": 0,
+        "mean": 0
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 33,
+      "quantizationBounds": {
+        "elevationRad": 0.00029527559055118115,
+        "distanceMeters": 3.937007874015748
+      }
+    },
+    {
+      "scenario": "secteur-invalide",
+      "azimuthCount": 64,
+      "comparedDirections": 10640,
+      "disagreements": 978,
+      "disagreementRate": 0.0919172932330827,
+      "horizonErrorDeg": {
+        "samples": 504,
+        "max": 0,
+        "p95": 0,
+        "mean": 0
+      },
+      "distanceErrorMeters": {
+        "samples": 1869,
+        "max": 0,
+        "p95": 0,
+        "mean": 0
+      },
+      "invalidSectors": 1,
+      "disagreementsInInvalidSectors": 18,
+      "disagreementsAtSeam": 24,
+      "quantizationBounds": {
+        "elevationRad": 1.9685039359717404e-12,
+        "distanceMeters": 3.937007874015748
+      }
+    },
+    {
+      "scenario": "deux-secteurs-invalides",
+      "azimuthCount": 64,
+      "comparedDirections": 10472,
+      "disagreements": 965,
+      "disagreementRate": 0.09215049656226126,
+      "horizonErrorDeg": {
+        "samples": 496,
+        "max": 0,
+        "p95": 0,
+        "mean": 0
+      },
+      "distanceErrorMeters": {
+        "samples": 1842,
+        "max": 0,
+        "p95": 0,
+        "mean": 0
+      },
+      "invalidSectors": 2,
+      "disagreementsInInvalidSectors": 26,
+      "disagreementsAtSeam": 24,
+      "quantizationBounds": {
+        "elevationRad": 1.9685039359717404e-12,
+        "distanceMeters": 3.937007874015748
+      }
+    },
+    {
+      "scenario": "couture-0-2pi",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 1059,
+      "disagreementRate": 0.09849330357142858,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 4.288589096554232,
+        "p95": 0,
+        "mean": 0.06408846274832457
+      },
+      "distanceErrorMeters": {
+        "samples": 1539,
+        "max": 0,
+        "p95": 0,
+        "mean": 0
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 97,
+      "quantizationBounds": {
+        "elevationRad": 0.00029527559055118115,
+        "distanceMeters": 3.937007874015748
+      }
+    },
+    {
+      "scenario": "secteur-unique",
+      "azimuthCount": 1,
+      "comparedDirections": 168,
+      "disagreements": 12,
+      "disagreementRate": 0.07142857142857142,
+      "horizonErrorDeg": {
+        "samples": 8,
+        "max": 0,
+        "p95": 0,
+        "mean": 0
+      },
+      "distanceErrorMeters": {
+        "samples": 24,
+        "max": 0,
+        "p95": 0,
+        "mean": 0
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 12,
+      "quantizationBounds": {
+        "elevationRad": 1.9685039359717404e-12,
+        "distanceMeters": 3.937007874015748
+      }
+    },
+    {
+      "scenario": "champ-0",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 4696,
+      "disagreementRate": 0.4367559523809524,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 1.5846730648897784,
+        "p95": 0.4557123710881325,
+        "mean": 0.115049962926489
+      },
+      "distanceErrorMeters": {
+        "samples": 1350,
+        "max": 19125.025109352307,
+        "p95": 3076.072955320393,
+        "mean": 1063.9775298497577
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 132,
+      "quantizationBounds": {
+        "elevationRad": 0.0002606234798446395,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-1",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 3232,
+      "disagreementRate": 0.3005952380952381,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 0.49197469669026445,
+        "p95": 0.18758673170724346,
+        "mean": 0.039386423625012934
+      },
+      "distanceErrorMeters": {
+        "samples": 1554,
+        "max": 6325.151268463749,
+        "p95": 2469.1796138056707,
+        "mean": 621.7775860578369
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 126,
+      "quantizationBounds": {
+        "elevationRad": 0.00014429133140961438,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-2",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 3786,
+      "disagreementRate": 0.3521205357142857,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 0.5937374202467719,
+        "p95": 0.3019922047646147,
+        "mean": 0.0736066155657297
+      },
+      "distanceErrorMeters": {
+        "samples": 1534,
+        "max": 24017.579756584393,
+        "p95": 2672.8209744179676,
+        "mean": 1024.3188351796805
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 168,
+      "quantizationBounds": {
+        "elevationRad": 0.00021264586238758086,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-3",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 6402,
+      "disagreementRate": 0.5954241071428571,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 18.194055497440736,
+        "p95": 6.5011056471006246,
+        "mean": 1.5779142781724296
+      },
+      "distanceErrorMeters": {
+        "samples": 1002,
+        "max": 27237.50760272698,
+        "p95": 8728.47093671846,
+        "mean": 1968.399216530627
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 202,
+      "quantizationBounds": {
+        "elevationRad": 0.0015502556656147742,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-4",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 4124,
+      "disagreementRate": 0.3835565476190476,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 2.846305270896422,
+        "p95": 0.45172982152421837,
+        "mean": 0.122233413941903
+      },
+      "distanceErrorMeters": {
+        "samples": 1364,
+        "max": 6676.16655763119,
+        "p95": 3517.4511152066443,
+        "mean": 764.9371965810238
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 114,
+      "quantizationBounds": {
+        "elevationRad": 0.0002866140489512075,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-5",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 4651,
+      "disagreementRate": 0.43257068452380953,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 4.779444193817903,
+        "p95": 0.9740113772675983,
+        "mean": 0.21179897950308482
+      },
+      "distanceErrorMeters": {
+        "samples": 1440,
+        "max": 23932.103265515234,
+        "p95": 4121.3118678441915,
+        "mean": 1152.3390959626545
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 144,
+      "quantizationBounds": {
+        "elevationRad": 0.0004489651533580153,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-6",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 2663,
+      "disagreementRate": 0.2476748511904762,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 0.36634986422184307,
+        "p95": 0.14609927441455986,
+        "mean": 0.02722475077107964
+      },
+      "distanceErrorMeters": {
+        "samples": 1659,
+        "max": 10375.681032223009,
+        "p95": 2784.540064926412,
+        "mean": 723.662351966113
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 158,
+      "quantizationBounds": {
+        "elevationRad": 0.0001018718648878307,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-7",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 6406,
+      "disagreementRate": 0.5957961309523809,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 20.284457150788246,
+        "p95": 8.396045930491638,
+        "mean": 2.0324425863611046
+      },
+      "distanceErrorMeters": {
+        "samples": 960,
+        "max": 29056.821164004978,
+        "p95": 22535.522545231324,
+        "mean": 2832.3235384266163
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 169,
+      "quantizationBounds": {
+        "elevationRad": 0.0017235648435461046,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-8",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 5706,
+      "disagreementRate": 0.5306919642857143,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 14.96779951732991,
+        "p95": 5.932056297736351,
+        "mean": 1.2453607817390546
+      },
+      "distanceErrorMeters": {
+        "samples": 1219,
+        "max": 27550.226898266203,
+        "p95": 21781.11148379939,
+        "mean": 2664.8928190590364
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 185,
+      "quantizationBounds": {
+        "elevationRad": 0.0010301849216065755,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-9",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 4078,
+      "disagreementRate": 0.37927827380952384,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 3.2107632852371526,
+        "p95": 1.1916264503543519,
+        "mean": 0.21104710238694413
+      },
+      "distanceErrorMeters": {
+        "samples": 1399,
+        "max": 21973.209515439576,
+        "p95": 4767.993335913652,
+        "mean": 1198.9080448925074
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 121,
+      "quantizationBounds": {
+        "elevationRad": 0.0003207504084906472,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-10",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 4745,
+      "disagreementRate": 0.44131324404761907,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 3.1916412133429897,
+        "p95": 0.97073326967078,
+        "mean": 0.20836677506158233
+      },
+      "distanceErrorMeters": {
+        "samples": 1338,
+        "max": 37027.05567692697,
+        "p95": 19015.451754207195,
+        "mean": 2807.0112811731356
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 173,
+      "quantizationBounds": {
+        "elevationRad": 0.0003385780419293019,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-11",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 2990,
+      "disagreementRate": 0.2780877976190476,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 0.46965424333938766,
+        "p95": 0.19886369319224412,
+        "mean": 0.03705079991352292
+      },
+      "distanceErrorMeters": {
+        "samples": 1585,
+        "max": 22453.77657521862,
+        "p95": 3267.4745039545523,
+        "mean": 1020.7455941963382
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 88,
+      "quantizationBounds": {
+        "elevationRad": 0.00015145540219295187,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-12",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 3680,
+      "disagreementRate": 0.34226190476190477,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 0.4725533199290081,
+        "p95": 0.2469190875992696,
+        "mean": 0.05317709354382792
+      },
+      "distanceErrorMeters": {
+        "samples": 1488,
+        "max": 21244.69964154951,
+        "p95": 2556.170874210138,
+        "mean": 744.9995135885251
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 173,
+      "quantizationBounds": {
+        "elevationRad": 0.00018641261796264167,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-13",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 5752,
+      "disagreementRate": 0.5349702380952381,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 28.525010796633346,
+        "p95": 6.071160681444813,
+        "mean": 1.5064565204685312
+      },
+      "distanceErrorMeters": {
+        "samples": 1096,
+        "max": 28917.261437361616,
+        "p95": 21618.740164071813,
+        "mean": 3081.7687986997603
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 173,
+      "quantizationBounds": {
+        "elevationRad": 0.0020581151308383507,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-14",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 2507,
+      "disagreementRate": 0.23316592261904762,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 0.33665330928159176,
+        "p95": 0.11824920114592481,
+        "mean": 0.023219335896991364
+      },
+      "distanceErrorMeters": {
+        "samples": 1678,
+        "max": 10153.084142421676,
+        "p95": 3100.149053961748,
+        "mean": 817.1793817561894
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 150,
+      "quantizationBounds": {
+        "elevationRad": 0.00008327685866230523,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-15",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 2616,
+      "disagreementRate": 0.24330357142857142,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 0.49406433872473277,
+        "p95": 0.16916763605925997,
+        "mean": 0.0323625773187564
+      },
+      "distanceErrorMeters": {
+        "samples": 1636,
+        "max": 34097.384621685356,
+        "p95": 7657.42206603472,
+        "mean": 1467.9859731270344
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 99,
+      "quantizationBounds": {
+        "elevationRad": 0.00009211526543534266,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-16",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 2810,
+      "disagreementRate": 0.26134672619047616,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 0.4401356598826018,
+        "p95": 0.15160094241479688,
+        "mean": 0.031114561388439023
+      },
+      "distanceErrorMeters": {
+        "samples": 1605,
+        "max": 19409.910634983033,
+        "p95": 3402.0825129612967,
+        "mean": 793.7351445625327
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 30,
+      "quantizationBounds": {
+        "elevationRad": 0.0001225663009307339,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-17",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 3600,
+      "disagreementRate": 0.33482142857142855,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 0.4891677845467656,
+        "p95": 0.1934909177683038,
+        "mean": 0.04270171072803543
+      },
+      "distanceErrorMeters": {
+        "samples": 1535,
+        "max": 7441.710555238875,
+        "p95": 3378.5479194271284,
+        "mean": 729.264218908499
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 142,
+      "quantizationBounds": {
+        "elevationRad": 0.00015571407911599576,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-18",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 5428,
+      "disagreementRate": 0.5048363095238095,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 4.607142589343486,
+        "p95": 2.270780273303721,
+        "mean": 0.46396930757108873
+      },
+      "distanceErrorMeters": {
+        "samples": 1284,
+        "max": 27124.655026139022,
+        "p95": 17497.651217175884,
+        "mean": 2417.722876140955
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 190,
+      "quantizationBounds": {
+        "elevationRad": 0.0006128909839212177,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-19",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 2366,
+      "disagreementRate": 0.22005208333333334,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 0.3556851461754114,
+        "p95": 0.10141778435656454,
+        "mean": 0.019279242810020605
+      },
+      "distanceErrorMeters": {
+        "samples": 1719,
+        "max": 33359.005344604724,
+        "p95": 4882.816744149986,
+        "mean": 1215.0621879321184
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 33,
+      "quantizationBounds": {
+        "elevationRad": 0.00007161338369485504,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-20",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 2403,
+      "disagreementRate": 0.22349330357142858,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 0.3216423728388102,
+        "p95": 0.1527450181510124,
+        "mean": 0.02613517976524204
+      },
+      "distanceErrorMeters": {
+        "samples": 1687,
+        "max": 25698.30322812053,
+        "p95": 4416.01848032602,
+        "mean": 925.3059673041924
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 144,
+      "quantizationBounds": {
+        "elevationRad": 0.00009489918507801257,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-21",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 3333,
+      "disagreementRate": 0.3099888392857143,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 0.3676100981672732,
+        "p95": 0.18502043595931206,
+        "mean": 0.038083542779289804
+      },
+      "distanceErrorMeters": {
+        "samples": 1620,
+        "max": 4586.314249506318,
+        "p95": 3047.122640852227,
+        "mean": 623.6268108322653
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 161,
+      "quantizationBounds": {
+        "elevationRad": 0.00013090883365148384,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-22",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 4713,
+      "disagreementRate": 0.43833705357142855,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 3.0958358144437907,
+        "p95": 1.3696903797626765,
+        "mean": 0.27654906496531845
+      },
+      "distanceErrorMeters": {
+        "samples": 1304,
+        "max": 36649.344831168455,
+        "p95": 21628.704244534565,
+        "mean": 2682.202557065714
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 158,
+      "quantizationBounds": {
+        "elevationRad": 0.00036855179091286336,
+        "distanceMeters": 236.2204724409449
+      }
+    },
+    {
+      "scenario": "champ-23",
+      "azimuthCount": 64,
+      "comparedDirections": 10752,
+      "disagreements": 2726,
+      "disagreementRate": 0.25353422619047616,
+      "horizonErrorDeg": {
+        "samples": 512,
+        "max": 0.3461348152397945,
+        "p95": 0.17230613077369267,
+        "mean": 0.029705038897047665
+      },
+      "distanceErrorMeters": {
+        "samples": 1690,
+        "max": 36045.24424273198,
+        "p95": 6402.383303634262,
+        "mean": 1679.3674549098166
+      },
+      "invalidSectors": 0,
+      "disagreementsInInvalidSectors": 0,
+      "disagreementsAtSeam": 23,
+      "quantizationBounds": {
+        "elevationRad": 0.00010647437241827434,
+        "distanceMeters": 236.2204724409449
+      }
+    }
+  ],
+  "summary": {
+    "comparedDirections": 322336,
+    "disagreements": 104708,
+    "disagreementRate": 0.32484115953539167,
+    "disagreementsInInvalidSectors": 44,
+    "disagreementsAtSeam": 3619,
+    "worstHorizonErrorDeg": 28.525010796633346,
+    "worstDistanceErrorMeters": 37027.05567692697
+  }
+}

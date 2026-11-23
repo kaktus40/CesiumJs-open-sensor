@@ -1,0 +1,213 @@
+{
+  "recordedAt": "2026-11-23T07:58:20.197Z",
+  "source": "scripts/benchmark-visibility.mjs",
+  "criterion": "Coût CPU d'un appel viewOf() sur une cible ponctuelle, 3 exécutions de 10 itérations chacune, après stabilisation de la passe 1. Médiane et pire consignés ; les phases sont mesurées par wrappers locaux, sans hook de production.",
+  "environment": {
+    "node": "v27.0.0-alpha.0.0.0",
+    "renderer": "Node.js sans WebGL",
+    "browser": "aucun (banc Node)",
+    "resolution": "non applicable"
+  },
+  "methodology": {
+    "repetitions": 3,
+    "iterationsPerRun": 10,
+    "sensorCounts": [1, 100, 400, 500],
+    "occluderCounts": [10, 100, 1000],
+    "occluderSensorCount": 100,
+    "phases": [
+      "résolution cible et transformation locale (résidu du total sans ellipsoïde)",
+      "appartenance à V (wrapper local sur pattern.contains)",
+      "recherche du premier hit (wrapper local sur _firstHitInfo)",
+      "test ellipsoïde (surcoût optionnel mesuré par différence avec / sans inverseRadii, extérieur au total)"
+    ],
+    "phaseInterpretation": "Les phases sont mesurées dans une passe instrumentée distincte. Les wrappers locaux introduisent un surcoût et une déoptimisation variables (consignés dans wrapperOverhead) : leurs valeurs absolues ne doivent pas être additionnées au total propre ; seules les comparaisons relatives entre phases et entre scénarios sont significatives. Une décomposition absolue fiable nécessiterait des hooks de production ou un profileur CPU, exclus de ce banc."
+  },
+  "scenarios": [
+    {
+      "sensorCount": 1,
+      "occluderCount": 0,
+      "sensorsQueried": 1,
+      "sensorsIgnored": 0,
+      "visible": 1,
+      "candidates": {
+        "total": 0,
+        "perSensor": 0
+      },
+      "meshVersionDelta": 0,
+      "timing": {
+        "runsMs": [0.008, 0.002, 0.001],
+        "medianMs": 0.002,
+        "worstMs": 0.097,
+        "perSensorUs": 2
+      },
+      "phases": {
+        "targetResolutionAndTransformMs": 0.002,
+        "patternMembershipMs": 0,
+        "firstHitMs": 0.001,
+        "ellipsoidMs": 0.023,
+        "instrumentedTotalMs": 0.003,
+        "wrapperOverhead": 1.73
+      }
+    },
+    {
+      "sensorCount": 100,
+      "occluderCount": 0,
+      "sensorsQueried": 100,
+      "sensorsIgnored": 0,
+      "visible": 100,
+      "candidates": {
+        "total": 0,
+        "perSensor": 0
+      },
+      "meshVersionDelta": 0,
+      "timing": {
+        "runsMs": [0.15, 0.035, 0.035],
+        "medianMs": 0.035,
+        "worstMs": 0.328,
+        "perSensorUs": 0.35
+      },
+      "phases": {
+        "targetResolutionAndTransformMs": 0.099,
+        "patternMembershipMs": 0.048,
+        "firstHitMs": 0.024,
+        "ellipsoidMs": 0,
+        "instrumentedTotalMs": 0.171,
+        "wrapperOverhead": 4.884
+      }
+    },
+    {
+      "sensorCount": 400,
+      "occluderCount": 0,
+      "sensorsQueried": 400,
+      "sensorsIgnored": 0,
+      "visible": 400,
+      "candidates": {
+        "total": 0,
+        "perSensor": 0
+      },
+      "meshVersionDelta": 0,
+      "timing": {
+        "runsMs": [0.082, 0.072, 0.069],
+        "medianMs": 0.072,
+        "worstMs": 0.153,
+        "perSensorUs": 0.18
+      },
+      "phases": {
+        "targetResolutionAndTransformMs": 0.112,
+        "patternMembershipMs": 0.038,
+        "firstHitMs": 0.034,
+        "ellipsoidMs": 0.036,
+        "instrumentedTotalMs": 0.184,
+        "wrapperOverhead": 2.556
+      }
+    },
+    {
+      "sensorCount": 500,
+      "occluderCount": 0,
+      "sensorsQueried": 500,
+      "sensorsIgnored": 0,
+      "visible": 500,
+      "candidates": {
+        "total": 0,
+        "perSensor": 0
+      },
+      "meshVersionDelta": 0,
+      "timing": {
+        "runsMs": [0.078, 0.091, 0.09],
+        "medianMs": 0.09,
+        "worstMs": 0.393,
+        "perSensorUs": 0.18
+      },
+      "phases": {
+        "targetResolutionAndTransformMs": 0.144,
+        "patternMembershipMs": 0.047,
+        "firstHitMs": 0.031,
+        "ellipsoidMs": 0.038,
+        "instrumentedTotalMs": 0.222,
+        "wrapperOverhead": 2.467
+      }
+    },
+    {
+      "sensorCount": 100,
+      "occluderCount": 10,
+      "sensorsQueried": 100,
+      "sensorsIgnored": 0,
+      "visible": 0,
+      "candidates": {
+        "total": 1000,
+        "perSensor": 10
+      },
+      "meshVersionDelta": 0,
+      "timing": {
+        "runsMs": [0.869, 0.626, 0.791],
+        "medianMs": 0.791,
+        "worstMs": 2.696,
+        "perSensorUs": 7.91
+      },
+      "phases": {
+        "targetResolutionAndTransformMs": 0.168,
+        "patternMembershipMs": 0.012,
+        "firstHitMs": 0.764,
+        "ellipsoidMs": 0,
+        "instrumentedTotalMs": 0.944,
+        "wrapperOverhead": 1.193
+      }
+    },
+    {
+      "sensorCount": 100,
+      "occluderCount": 100,
+      "sensorsQueried": 100,
+      "sensorsIgnored": 0,
+      "visible": 0,
+      "candidates": {
+        "total": 10000,
+        "perSensor": 100
+      },
+      "meshVersionDelta": 0,
+      "timing": {
+        "runsMs": [7.594, 6.396, 7.177],
+        "medianMs": 7.177,
+        "worstMs": 14.43,
+        "perSensorUs": 71.77
+      },
+      "phases": {
+        "targetResolutionAndTransformMs": 0.159,
+        "patternMembershipMs": 0.024,
+        "firstHitMs": 6.746,
+        "ellipsoidMs": 0,
+        "instrumentedTotalMs": 6.929,
+        "wrapperOverhead": 0.965
+      }
+    },
+    {
+      "sensorCount": 100,
+      "occluderCount": 1000,
+      "sensorsQueried": 100,
+      "sensorsIgnored": 0,
+      "visible": 0,
+      "candidates": {
+        "total": 100000,
+        "perSensor": 1000
+      },
+      "meshVersionDelta": 0,
+      "timing": {
+        "runsMs": [53.26, 61.153, 63.762],
+        "medianMs": 61.153,
+        "worstMs": 68.683,
+        "perSensorUs": 611.53
+      },
+      "phases": {
+        "targetResolutionAndTransformMs": 0,
+        "patternMembershipMs": 0.064,
+        "firstHitMs": 62.732,
+        "ellipsoidMs": 8.097,
+        "instrumentedTotalMs": 58.871,
+        "wrapperOverhead": 0.963
+      }
+    }
+  ],
+  "summary": {
+    "slowestMedianMs": 61.153,
+    "slowestWorstMs": 68.683
+  }
+}
