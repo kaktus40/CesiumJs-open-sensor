@@ -3,6 +3,16 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 /**
+ * Taille de canvas attendue après un `resolutionScale`, relative au canvas
+ * initial. Le banc automatique et le banc matériel n'ont pas le même viewport :
+ * les assertions doivent suivre la configuration au lieu de figer 1920x1080.
+ */
+function scaledCanvas(canvas, scale) {
+  const [width, height] = canvas.split("x").map(Number);
+  return `${Math.round(width * scale)}x${Math.round(height * scale)}`;
+}
+
+/**
  * Mesure le coût GPU du liseré calculé par le shader P9 raccordé au maillage
  * CPU. Quand l'extension de timer WebGL2 n'est pas disponible, le temps de
  * soumission CPU est relevé comme indicateur de substitution.
@@ -511,9 +521,13 @@ test(
     expect(results.large.renderQuality).toBe("HIGH");
     expect(results.largeAuto.renderQuality).toBe("AUTO");
     expect(results.performanceLarge.renderQuality).toBe("PERFORMANCE");
-    expect(results.performanceLarge.canvas).toBe("960x540");
+    expect(results.performanceLarge.canvas).toBe(
+      scaledCanvas(results.environment.canvas, 0.5),
+    );
     expect(results.performanceMaxLarge.renderQuality).toBe("PERFORMANCE_MAX");
-    expect(results.performanceMaxLarge.canvas).toBe("480x270");
+    expect(results.performanceMaxLarge.canvas).toBe(
+      scaledCanvas(results.environment.canvas, 0.25),
+    );
     expect(results.largeAuto.degradedCount).toBe(500);
     expect(results.occludedLargeAuto.degradedCount).toBe(500);
   },
