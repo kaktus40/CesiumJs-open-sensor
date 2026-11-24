@@ -1,0 +1,536 @@
+{
+  "phase": "Banc décisionnel du producteur de V — verdict consolidé",
+  "decisionnel": true,
+  "source": "scripts/producteur-v-banc-decisionnel.mjs",
+  "cadrage": {
+    "chemin": "docs/performance/cadrage-banc-decisionnel-producteur-v.md",
+    "sha256": "0b264f4d1b458702e3651a96f6368b1dfa8ed261bd6b7b6c3afd66114a818703"
+  },
+  "protocole": {
+    "chemin": "docs/performance/protocole-producteur-v-measure-only.md",
+    "sha256": "bbb3bfa64f0f372273cc9d51b79a8103cb560ed3e9ce377ed28089c40b6e512a"
+  },
+  "configuration": {
+    "chemin": "docs/performance/runs/producteur-v-config-webgpu.json",
+    "sha256": "c22bd6f573b72f5482cede1e184f47885cc5f385adbb9f5b1a558936890661da",
+    "environnement": {
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+      "renderer": "ANGLE (Intel, Mesa Intel(R) Graphics (ARL), OpenGL 4.6)",
+      "webgl2": true,
+      "timer": true,
+      "canvas": "1920x1080",
+      "cesiumVersion": "1.147.0",
+      "versionWebgpu": true,
+      "adaptateurWebgpu": {
+        "vendor": "nvidia",
+        "architecture": "blackwell"
+      }
+    }
+  },
+  "accord": {
+    "chemin": "/tmp/opencode/accord-banc-decisionnel-modele.txt",
+    "marqueurs": [
+      "accord explicite",
+      "campagne décisionnelle du producteur de V",
+      "producteur-v-backend",
+      "sans push ni merge",
+      "aucune réouverture d'ADR"
+    ]
+  },
+  "portes": {
+    "accord": {
+      "ok": true,
+      "chemin": "/tmp/opencode/accord-banc-decisionnel-modele.txt",
+      "marqueurs": [
+        "accord explicite",
+        "campagne décisionnelle du producteur de V",
+        "producteur-v-backend",
+        "sans push ni merge",
+        "aucune réouverture d'ADR"
+      ],
+      "raison": []
+    },
+    "protocole": {
+      "ok": true,
+      "chemin": "docs/performance/protocole-producteur-v-measure-only.md",
+      "sha256": "bbb3bfa64f0f372273cc9d51b79a8103cb560ed3e9ce377ed28089c40b6e512a",
+      "reference": "bbb3bfa64f0f372273cc9d51b79a8103cb560ed3e9ce377ed28089c40b6e512a",
+      "raison": []
+    },
+    "oracle": {
+      "ok": true,
+      "chemin": "docs/performance/runs/producteur-v-oracle-verdict.json",
+      "verdictCpu": "recevable",
+      "tolerance": {
+        "absolue": 0.001,
+        "relative": 0.00001
+      },
+      "parJeu": {
+        "synthetique": {
+          "0": "recevable",
+          "1": "recevable",
+          "2": "recevable"
+        },
+        "carte_reelle_echantillonnee": {
+          "0": "recevable",
+          "1": "recevable",
+          "2": "recevable"
+        },
+        "tiles3d_fixture": {
+          "0": "recevable",
+          "1": "recevable",
+          "2": "recevable"
+        }
+      },
+      "raison": []
+    },
+    "banc": {
+      "ok": true,
+      "chemin": "docs/performance/runs/producteur-v-config-webgpu.json",
+      "navigateur": "/usr/bin/google-chrome-stable",
+      "arguments": [
+        "--ozone-platform=x11",
+        "--enable-unsafe-webgpu",
+        "--enable-features=Vulkan"
+      ],
+      "rendererWebgl": "ANGLE (Intel, Mesa Intel(R) Graphics (ARL), OpenGL 4.6)",
+      "adaptateurWebgpu": {
+        "vendor": "nvidia",
+        "architecture": "blackwell",
+        "device": "",
+        "description": ""
+      },
+      "raison": []
+    },
+    "format": {
+      "ok": true,
+      "chemin": "docs/performance/cadrage-banc-decisionnel-producteur-v.md",
+      "sha256": "0b264f4d1b458702e3651a96f6368b1dfa8ed261bd6b7b6c3afd66114a818703",
+      "postes": [
+        "soumissionMs",
+        "readbackMs",
+        "empreinteMs",
+        "publicationMs",
+        "uploadMs",
+        "cpuParImageMs",
+        "fpsMoyen",
+        "fpsMinimum"
+      ],
+      "coutPropre": [
+        "soumissionMs",
+        "readbackMs",
+        "empreinteMs",
+        "publicationMs"
+      ],
+      "seuilGain": 25,
+      "raison": []
+    }
+  },
+  "oracle": {
+    "chemin": "docs/performance/runs/producteur-v-oracle-verdict.json",
+    "sha256": "65a7574e2ae52412a16705e7135d24890a4e45b7171009372d93040eeb93b8be",
+    "parJeuLOD": [
+      {
+        "jeu": "synthetique",
+        "lod": 0,
+        "passes": [
+          {
+            "directions": 4257,
+            "referenceHash": "8a35671d",
+            "empreinteMaillage": "3590caa40ecdc094",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774286590400152,
+            "verificationsGeometrie": 116
+          },
+          {
+            "directions": 4257,
+            "referenceHash": "8a35671d",
+            "empreinteMaillage": "3590caa40ecdc094",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774286590400152,
+            "verificationsGeometrie": 116
+          },
+          {
+            "directions": 4257,
+            "referenceHash": "8a35671d",
+            "empreinteMaillage": "3590caa40ecdc094",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774286590400152,
+            "verificationsGeometrie": 116
+          }
+        ],
+        "stable": true,
+        "verdict": "recevable"
+      },
+      {
+        "jeu": "synthetique",
+        "lod": 1,
+        "passes": [
+          {
+            "directions": 1105,
+            "referenceHash": "bdbb1cfb",
+            "empreinteMaillage": "d036543ff8996bc3",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774277117103338,
+            "verificationsGeometrie": 30
+          },
+          {
+            "directions": 1105,
+            "referenceHash": "bdbb1cfb",
+            "empreinteMaillage": "d036543ff8996bc3",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774277117103338,
+            "verificationsGeometrie": 30
+          },
+          {
+            "directions": 1105,
+            "referenceHash": "bdbb1cfb",
+            "empreinteMaillage": "d036543ff8996bc3",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774277117103338,
+            "verificationsGeometrie": 30
+          }
+        ],
+        "stable": true,
+        "verdict": "recevable"
+      },
+      {
+        "jeu": "synthetique",
+        "lod": 2,
+        "passes": [
+          {
+            "directions": 297,
+            "referenceHash": "baa810c2",
+            "empreinteMaillage": "a13c9a1f03254c9f",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774267818429507,
+            "verificationsGeometrie": 9
+          },
+          {
+            "directions": 297,
+            "referenceHash": "baa810c2",
+            "empreinteMaillage": "a13c9a1f03254c9f",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774267818429507,
+            "verificationsGeometrie": 9
+          },
+          {
+            "directions": 297,
+            "referenceHash": "baa810c2",
+            "empreinteMaillage": "a13c9a1f03254c9f",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774267818429507,
+            "verificationsGeometrie": 9
+          }
+        ],
+        "stable": true,
+        "verdict": "recevable"
+      },
+      {
+        "jeu": "carte_reelle_echantillonnee",
+        "lod": 0,
+        "passes": [
+          {
+            "directions": 4257,
+            "referenceHash": "8a35671d",
+            "empreinteMaillage": "3590caa40ecdc094",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774286590400152,
+            "verificationsGeometrie": 116
+          },
+          {
+            "directions": 4257,
+            "referenceHash": "8a35671d",
+            "empreinteMaillage": "3590caa40ecdc094",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774286590400152,
+            "verificationsGeometrie": 116
+          },
+          {
+            "directions": 4257,
+            "referenceHash": "8a35671d",
+            "empreinteMaillage": "3590caa40ecdc094",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774286590400152,
+            "verificationsGeometrie": 116
+          }
+        ],
+        "stable": true,
+        "verdict": "recevable"
+      },
+      {
+        "jeu": "carte_reelle_echantillonnee",
+        "lod": 1,
+        "passes": [
+          {
+            "directions": 1105,
+            "referenceHash": "bdbb1cfb",
+            "empreinteMaillage": "d036543ff8996bc3",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774277117103338,
+            "verificationsGeometrie": 30
+          },
+          {
+            "directions": 1105,
+            "referenceHash": "bdbb1cfb",
+            "empreinteMaillage": "d036543ff8996bc3",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774277117103338,
+            "verificationsGeometrie": 30
+          },
+          {
+            "directions": 1105,
+            "referenceHash": "bdbb1cfb",
+            "empreinteMaillage": "d036543ff8996bc3",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774277117103338,
+            "verificationsGeometrie": 30
+          }
+        ],
+        "stable": true,
+        "verdict": "recevable"
+      },
+      {
+        "jeu": "carte_reelle_echantillonnee",
+        "lod": 2,
+        "passes": [
+          {
+            "directions": 297,
+            "referenceHash": "baa810c2",
+            "empreinteMaillage": "a13c9a1f03254c9f",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774267818429507,
+            "verificationsGeometrie": 9
+          },
+          {
+            "directions": 297,
+            "referenceHash": "baa810c2",
+            "empreinteMaillage": "a13c9a1f03254c9f",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774267818429507,
+            "verificationsGeometrie": 9
+          },
+          {
+            "directions": 297,
+            "referenceHash": "baa810c2",
+            "empreinteMaillage": "a13c9a1f03254c9f",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774267818429507,
+            "verificationsGeometrie": 9
+          }
+        ],
+        "stable": true,
+        "verdict": "recevable"
+      },
+      {
+        "jeu": "tiles3d_fixture",
+        "lod": 0,
+        "passes": [
+          {
+            "directions": 4257,
+            "referenceHash": "8a35671d",
+            "empreinteMaillage": "3590caa40ecdc094",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774286590400152,
+            "verificationsGeometrie": 116
+          },
+          {
+            "directions": 4257,
+            "referenceHash": "8a35671d",
+            "empreinteMaillage": "3590caa40ecdc094",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774286590400152,
+            "verificationsGeometrie": 116
+          },
+          {
+            "directions": 4257,
+            "referenceHash": "8a35671d",
+            "empreinteMaillage": "3590caa40ecdc094",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774286590400152,
+            "verificationsGeometrie": 116
+          }
+        ],
+        "stable": true,
+        "verdict": "recevable"
+      },
+      {
+        "jeu": "tiles3d_fixture",
+        "lod": 1,
+        "passes": [
+          {
+            "directions": 1105,
+            "referenceHash": "bdbb1cfb",
+            "empreinteMaillage": "d036543ff8996bc3",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774277117103338,
+            "verificationsGeometrie": 30
+          },
+          {
+            "directions": 1105,
+            "referenceHash": "bdbb1cfb",
+            "empreinteMaillage": "d036543ff8996bc3",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774277117103338,
+            "verificationsGeometrie": 30
+          },
+          {
+            "directions": 1105,
+            "referenceHash": "bdbb1cfb",
+            "empreinteMaillage": "d036543ff8996bc3",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774277117103338,
+            "verificationsGeometrie": 30
+          }
+        ],
+        "stable": true,
+        "verdict": "recevable"
+      },
+      {
+        "jeu": "tiles3d_fixture",
+        "lod": 2,
+        "passes": [
+          {
+            "directions": 297,
+            "referenceHash": "baa810c2",
+            "empreinteMaillage": "a13c9a1f03254c9f",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774267818429507,
+            "verificationsGeometrie": 9
+          },
+          {
+            "directions": 297,
+            "referenceHash": "baa810c2",
+            "empreinteMaillage": "a13c9a1f03254c9f",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774267818429507,
+            "verificationsGeometrie": 9
+          },
+          {
+            "directions": 297,
+            "referenceHash": "baa810c2",
+            "empreinteMaillage": "a13c9a1f03254c9f",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774267818429507,
+            "verificationsGeometrie": 9
+          }
+        ],
+        "stable": true,
+        "verdict": "recevable"
+      }
+    ],
+    "sansDesaccord": true
+  },
+  "recevabilite": {
+    "bancMateriel": true,
+    "parNiveau": {
+      "0": ["recevable", "recevable", "recevable"],
+      "1": ["rejete", "rejete", "rejete"],
+      "2": ["rejete", "rejete", "rejete"]
+    },
+    "global": "non_recevable"
+  },
+  "determinationGain": {
+    "formule": "gain par scénario = (médiane_baseline - médiane_candidat) / médiane_baseline × 100 ; gain intégré = médiane des gains de scénarios ; aucune mesure retirée",
+    "baseline": "niveau 0",
+    "candidatRetenu": "niveau 2, chaîne de production WebGPU → WebGL2 → CPU",
+    "comparaisonDiagnostic": "niveau 1 (WebGL2 seul)",
+    "seuil": 25,
+    "rendu": "actif dans les deux bras, exclu comme poste commun"
+  },
+  "gains": null,
+  "gainIntegre": null,
+  "verdict": "non_recevable",
+  "etatGain": "en_attente_de_la_phase_5",
+  "adoption": "Aucune adoption. Toute réouverture des ADR-0006, ADR-0008 ou ADR-0012 exige une décision formelle séparée.",
+  "etatPortes": {
+    "G4": "KO, non rouverte",
+    "G5": "négative, non rouverte",
+    "G6": "non ouverte",
+    "ADR0014": "brouillon, non implémentée",
+    "ADR0018": "en attente",
+    "backendCalcul": "non adopté",
+    "README": "inchangé"
+  }
+}

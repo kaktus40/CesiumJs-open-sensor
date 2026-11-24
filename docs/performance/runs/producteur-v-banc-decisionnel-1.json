@@ -1,0 +1,4018 @@
+{
+  "phase": "Banc décisionnel — niveau 1 (webgl2)",
+  "decisionnel": true,
+  "source": "scripts/producteur-v-banc-decisionnel.mjs",
+  "cadrage": {
+    "chemin": "docs/performance/cadrage-banc-decisionnel-producteur-v.md",
+    "sha256": "0b264f4d1b458702e3651a96f6368b1dfa8ed261bd6b7b6c3afd66114a818703"
+  },
+  "protocole": {
+    "chemin": "docs/performance/protocole-producteur-v-measure-only.md",
+    "sha256": "bbb3bfa64f0f372273cc9d51b79a8103cb560ed3e9ce377ed28089c40b6e512a"
+  },
+  "configuration": {
+    "chemin": "docs/performance/runs/producteur-v-config-webgpu.json",
+    "sha256": "c22bd6f573b72f5482cede1e184f47885cc5f385adbb9f5b1a558936890661da",
+    "navigateur": "/usr/bin/google-chrome-stable",
+    "arguments": [
+      "--ozone-platform=x11",
+      "--enable-unsafe-webgpu",
+      "--enable-features=Vulkan"
+    ],
+    "environnement": {
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+      "renderer": "ANGLE (Intel, Mesa Intel(R) Graphics (ARL), OpenGL 4.6)",
+      "webgl2": true,
+      "timer": true,
+      "canvas": "1920x1080",
+      "cesiumVersion": "1.147.0",
+      "versionWebgpu": true,
+      "adaptateurWebgpu": {
+        "vendor": "nvidia",
+        "architecture": "blackwell"
+      }
+    }
+  },
+  "accord": {
+    "chemin": "/tmp/opencode/accord-banc-decisionnel-modele.txt",
+    "marqueurs": [
+      "accord explicite",
+      "campagne décisionnelle du producteur de V",
+      "producteur-v-backend",
+      "sans push ni merge",
+      "aucune réouverture d'ADR"
+    ]
+  },
+  "oracle": {
+    "chemin": "docs/performance/runs/producteur-v-oracle-verdict.json",
+    "sha256": "65a7574e2ae52412a16705e7135d24890a4e45b7171009372d93040eeb93b8be",
+    "parJeuLOD": [
+      {
+        "jeu": "synthetique",
+        "lod": 0,
+        "passes": [
+          {
+            "directions": 4257,
+            "referenceHash": "8a35671d",
+            "empreinteMaillage": "3590caa40ecdc094",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774286590400152,
+            "verificationsGeometrie": 116
+          },
+          {
+            "directions": 4257,
+            "referenceHash": "8a35671d",
+            "empreinteMaillage": "3590caa40ecdc094",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774286590400152,
+            "verificationsGeometrie": 116
+          },
+          {
+            "directions": 4257,
+            "referenceHash": "8a35671d",
+            "empreinteMaillage": "3590caa40ecdc094",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774286590400152,
+            "verificationsGeometrie": 116
+          }
+        ],
+        "stable": true,
+        "verdict": "recevable"
+      },
+      {
+        "jeu": "synthetique",
+        "lod": 1,
+        "passes": [
+          {
+            "directions": 1105,
+            "referenceHash": "bdbb1cfb",
+            "empreinteMaillage": "d036543ff8996bc3",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774277117103338,
+            "verificationsGeometrie": 30
+          },
+          {
+            "directions": 1105,
+            "referenceHash": "bdbb1cfb",
+            "empreinteMaillage": "d036543ff8996bc3",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774277117103338,
+            "verificationsGeometrie": 30
+          },
+          {
+            "directions": 1105,
+            "referenceHash": "bdbb1cfb",
+            "empreinteMaillage": "d036543ff8996bc3",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774277117103338,
+            "verificationsGeometrie": 30
+          }
+        ],
+        "stable": true,
+        "verdict": "recevable"
+      },
+      {
+        "jeu": "synthetique",
+        "lod": 2,
+        "passes": [
+          {
+            "directions": 297,
+            "referenceHash": "baa810c2",
+            "empreinteMaillage": "a13c9a1f03254c9f",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774267818429507,
+            "verificationsGeometrie": 9
+          },
+          {
+            "directions": 297,
+            "referenceHash": "baa810c2",
+            "empreinteMaillage": "a13c9a1f03254c9f",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774267818429507,
+            "verificationsGeometrie": 9
+          },
+          {
+            "directions": 297,
+            "referenceHash": "baa810c2",
+            "empreinteMaillage": "a13c9a1f03254c9f",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774267818429507,
+            "verificationsGeometrie": 9
+          }
+        ],
+        "stable": true,
+        "verdict": "recevable"
+      },
+      {
+        "jeu": "carte_reelle_echantillonnee",
+        "lod": 0,
+        "passes": [
+          {
+            "directions": 4257,
+            "referenceHash": "8a35671d",
+            "empreinteMaillage": "3590caa40ecdc094",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774286590400152,
+            "verificationsGeometrie": 116
+          },
+          {
+            "directions": 4257,
+            "referenceHash": "8a35671d",
+            "empreinteMaillage": "3590caa40ecdc094",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774286590400152,
+            "verificationsGeometrie": 116
+          },
+          {
+            "directions": 4257,
+            "referenceHash": "8a35671d",
+            "empreinteMaillage": "3590caa40ecdc094",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774286590400152,
+            "verificationsGeometrie": 116
+          }
+        ],
+        "stable": true,
+        "verdict": "recevable"
+      },
+      {
+        "jeu": "carte_reelle_echantillonnee",
+        "lod": 1,
+        "passes": [
+          {
+            "directions": 1105,
+            "referenceHash": "bdbb1cfb",
+            "empreinteMaillage": "d036543ff8996bc3",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774277117103338,
+            "verificationsGeometrie": 30
+          },
+          {
+            "directions": 1105,
+            "referenceHash": "bdbb1cfb",
+            "empreinteMaillage": "d036543ff8996bc3",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774277117103338,
+            "verificationsGeometrie": 30
+          },
+          {
+            "directions": 1105,
+            "referenceHash": "bdbb1cfb",
+            "empreinteMaillage": "d036543ff8996bc3",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774277117103338,
+            "verificationsGeometrie": 30
+          }
+        ],
+        "stable": true,
+        "verdict": "recevable"
+      },
+      {
+        "jeu": "carte_reelle_echantillonnee",
+        "lod": 2,
+        "passes": [
+          {
+            "directions": 297,
+            "referenceHash": "baa810c2",
+            "empreinteMaillage": "a13c9a1f03254c9f",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774267818429507,
+            "verificationsGeometrie": 9
+          },
+          {
+            "directions": 297,
+            "referenceHash": "baa810c2",
+            "empreinteMaillage": "a13c9a1f03254c9f",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774267818429507,
+            "verificationsGeometrie": 9
+          },
+          {
+            "directions": 297,
+            "referenceHash": "baa810c2",
+            "empreinteMaillage": "a13c9a1f03254c9f",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774267818429507,
+            "verificationsGeometrie": 9
+          }
+        ],
+        "stable": true,
+        "verdict": "recevable"
+      },
+      {
+        "jeu": "tiles3d_fixture",
+        "lod": 0,
+        "passes": [
+          {
+            "directions": 4257,
+            "referenceHash": "8a35671d",
+            "empreinteMaillage": "3590caa40ecdc094",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774286590400152,
+            "verificationsGeometrie": 116
+          },
+          {
+            "directions": 4257,
+            "referenceHash": "8a35671d",
+            "empreinteMaillage": "3590caa40ecdc094",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774286590400152,
+            "verificationsGeometrie": 116
+          },
+          {
+            "directions": 4257,
+            "referenceHash": "8a35671d",
+            "empreinteMaillage": "3590caa40ecdc094",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774286590400152,
+            "verificationsGeometrie": 116
+          }
+        ],
+        "stable": true,
+        "verdict": "recevable"
+      },
+      {
+        "jeu": "tiles3d_fixture",
+        "lod": 1,
+        "passes": [
+          {
+            "directions": 1105,
+            "referenceHash": "bdbb1cfb",
+            "empreinteMaillage": "d036543ff8996bc3",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774277117103338,
+            "verificationsGeometrie": 30
+          },
+          {
+            "directions": 1105,
+            "referenceHash": "bdbb1cfb",
+            "empreinteMaillage": "d036543ff8996bc3",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774277117103338,
+            "verificationsGeometrie": 30
+          },
+          {
+            "directions": 1105,
+            "referenceHash": "bdbb1cfb",
+            "empreinteMaillage": "d036543ff8996bc3",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774277117103338,
+            "verificationsGeometrie": 30
+          }
+        ],
+        "stable": true,
+        "verdict": "recevable"
+      },
+      {
+        "jeu": "tiles3d_fixture",
+        "lod": 2,
+        "passes": [
+          {
+            "directions": 297,
+            "referenceHash": "baa810c2",
+            "empreinteMaillage": "a13c9a1f03254c9f",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774267818429507,
+            "verificationsGeometrie": 9
+          },
+          {
+            "directions": 297,
+            "referenceHash": "baa810c2",
+            "empreinteMaillage": "a13c9a1f03254c9f",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774267818429507,
+            "verificationsGeometrie": 9
+          },
+          {
+            "directions": 297,
+            "referenceHash": "baa810c2",
+            "empreinteMaillage": "a13c9a1f03254c9f",
+            "versionMaillage": 0,
+            "hits": 0,
+            "desaccordsGeometrie": 0,
+            "desaccordsClassification": 0,
+            "ecartMaximum": 0.024774267818429507,
+            "verificationsGeometrie": 9
+          }
+        ],
+        "stable": true,
+        "verdict": "recevable"
+      }
+    ],
+    "niveau": "webgl2"
+  },
+  "banc": {
+    "jeux": ["synthetique", "carte_reelle_echantillonnee", "tiles3d_fixture"],
+    "empreintesJeux": {
+      "synthetique": "5f8280bf",
+      "carte_reelle_echantillonnee": "2fc7a735",
+      "tiles3d_fixture": "8b7aca18"
+    },
+    "definitionsJeux": {
+      "synthetique": {
+        "description": "un ellipsoïde interposé, aucun sampler terrain ni 3D Tiles",
+        "occulteur": "ellipsoïde 4 km à 8 km"
+      },
+      "carte_reelle_echantillonnee": {
+        "description": "champ de hauteurs échantillonné 96 × 96 du banc CPU, avec horizon map",
+        "largeur": 96,
+        "hauteur": 96,
+        "azimuths": 64
+      },
+      "tiles3d_fixture": {
+        "description": "72 proxies dérivés de la boîte racine du fixture 3D Tiles local",
+        "divisions": [6, 3, 4]
+      }
+    },
+    "lods": [0, 1, 2],
+    "paliers": [1, 100, 400, 500],
+    "executions": 3,
+    "framesGpu": 24,
+    "framesRendu": 6,
+    "erreurs": [],
+    "postes": {
+      "soumissionMs": "moyenne des appels backend.submit() instrumentés.",
+      "readbackMs": "moyenne des backend.read() aboutis ; inclus dans le coût propre.",
+      "empreinteMs": "moyenne de _construireMaillage(), empreinte de contenu incluse.",
+      "publicationMs": "temps de DetailedSensorVolume.sync() : échange atomique et upload inclus.",
+      "uploadMs": "0 : l'upload est déjà contenu dans publicationMs, sans double comptage.",
+      "cpuParImageMs": "médiane du temps CPU de viewer.render().",
+      "fpsMoyen": "moyenne des intervalles requestAnimationFrame.",
+      "fpsMinimum": "plus faible FPS observé.",
+      "senseursRecalcules": "somme des retours de manager.update() par frame.",
+      "tauxRepliCpu": "nombre de replis internes divisé par les senseurs."
+    },
+    "postesCoutPropre": [
+      "soumissionMs",
+      "readbackMs",
+      "empreinteMs",
+      "publicationMs"
+    ],
+    "coutPropreExclu": [
+      "cpuParImageMs",
+      "fpsMoyen",
+      "fpsMinimum",
+      "(rendu Cesium : poste commun)",
+      "uploadMs (déjà contenu dans publicationMs)"
+    ]
+  },
+  "determinisme": {
+    "empreintes": [
+      "dbe8a1d1938dfb14f0d3ae1f798783c50f8d28aceaf37627ef05332ea64b81f1",
+      "1a1d9450dc6475e97ce45831694cf2643ab6039dab517bec047f1fd3fb3eda10",
+      "1a1d9450dc6475e97ce45831694cf2643ab6039dab517bec047f1fd3fb3eda10"
+    ],
+    "stable": false,
+    "versionsStables": false
+  },
+  "recevabilite": {
+    "parExecution": [
+      {
+        "oracle": true,
+        "bancMateriel": true,
+        "canvas": true,
+        "renduActif": true,
+        "troisExecutions": true,
+        "determinisme": false,
+        "versionsStables": false,
+        "sansErreursNavigateur": true
+      },
+      {
+        "oracle": true,
+        "bancMateriel": true,
+        "canvas": true,
+        "renduActif": true,
+        "troisExecutions": true,
+        "determinisme": false,
+        "versionsStables": false,
+        "sansErreursNavigateur": true
+      },
+      {
+        "oracle": true,
+        "bancMateriel": true,
+        "canvas": true,
+        "renduActif": true,
+        "troisExecutions": true,
+        "determinisme": false,
+        "versionsStables": false,
+        "sansErreursNavigateur": true
+      }
+    ],
+    "verdict": "non_recevable"
+  },
+  "resultats": [
+    {
+      "jeu": "synthetique",
+      "lod": 0,
+      "palier": 1,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [0, 1, 1],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": -1,
+        "meshEmpreinte": "9be1716588181949"
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "synthetique",
+      "lod": 0,
+      "palier": 100,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [100, 100, 100],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "cpu",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "1c9f7944cd4379cc",
+        "vertexCount": 8514,
+        "triangleCount": 17024
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "synthetique",
+      "lod": 0,
+      "palier": 400,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [400, 400, 400],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "cpu",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "1c9f7944cd4379cc",
+        "vertexCount": 8514,
+        "triangleCount": 17024
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "synthetique",
+      "lod": 0,
+      "palier": 500,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [500, 500, 500],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "cpu",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "1c9f7944cd4379cc",
+        "vertexCount": 8514,
+        "triangleCount": 17024
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "synthetique",
+      "lod": 1,
+      "palier": 1,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [1, 1, 1],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "cpu",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "5ac0389392974a7b",
+        "vertexCount": 2210,
+        "triangleCount": 4416
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "synthetique",
+      "lod": 1,
+      "palier": 100,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [100, 100, 100],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "cpu",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "5ac0389392974a7b",
+        "vertexCount": 2210,
+        "triangleCount": 4416
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "synthetique",
+      "lod": 1,
+      "palier": 400,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [400, 400, 400],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "cpu",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "5ac0389392974a7b",
+        "vertexCount": 2210,
+        "triangleCount": 4416
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "synthetique",
+      "lod": 1,
+      "palier": 500,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [500, 500, 500],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "cpu",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "5ac0389392974a7b",
+        "vertexCount": 2210,
+        "triangleCount": 4416
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "synthetique",
+      "lod": 2,
+      "palier": 1,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [1, 1, 1],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "cpu",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "eb94033f9df095af",
+        "vertexCount": 594,
+        "triangleCount": 1184
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "synthetique",
+      "lod": 2,
+      "palier": 100,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [100, 100, 100],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "cpu",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "eb94033f9df095af",
+        "vertexCount": 594,
+        "triangleCount": 1184
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "synthetique",
+      "lod": 2,
+      "palier": 400,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [400, 400, 400],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "cpu",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "eb94033f9df095af",
+        "vertexCount": 594,
+        "triangleCount": 1184
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "synthetique",
+      "lod": 2,
+      "palier": 500,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [500, 500, 500],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "cpu",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "eb94033f9df095af",
+        "vertexCount": 594,
+        "triangleCount": 1184
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "carte_reelle_echantillonnee",
+      "lod": 0,
+      "palier": 1,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [1, 1, 1],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "1c9f7944cd4379cc",
+        "vertexCount": 8514,
+        "triangleCount": 17024
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "carte_reelle_echantillonnee",
+      "lod": 0,
+      "palier": 100,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [100, 100, 100],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "1c9f7944cd4379cc",
+        "vertexCount": 8514,
+        "triangleCount": 17024
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "carte_reelle_echantillonnee",
+      "lod": 0,
+      "palier": 400,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [400, 400, 400],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "1c9f7944cd4379cc",
+        "vertexCount": 8514,
+        "triangleCount": 17024
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "carte_reelle_echantillonnee",
+      "lod": 0,
+      "palier": 500,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [500, 500, 500],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "1c9f7944cd4379cc",
+        "vertexCount": 8514,
+        "triangleCount": 17024
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "carte_reelle_echantillonnee",
+      "lod": 1,
+      "palier": 1,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [1, 1, 1],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "5ac0389392974a7b",
+        "vertexCount": 2210,
+        "triangleCount": 4416
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "carte_reelle_echantillonnee",
+      "lod": 1,
+      "palier": 100,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [100, 100, 100],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "5ac0389392974a7b",
+        "vertexCount": 2210,
+        "triangleCount": 4416
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "carte_reelle_echantillonnee",
+      "lod": 1,
+      "palier": 400,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [400, 400, 400],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "5ac0389392974a7b",
+        "vertexCount": 2210,
+        "triangleCount": 4416
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "carte_reelle_echantillonnee",
+      "lod": 1,
+      "palier": 500,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [500, 500, 500],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "5ac0389392974a7b",
+        "vertexCount": 2210,
+        "triangleCount": 4416
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "carte_reelle_echantillonnee",
+      "lod": 2,
+      "palier": 1,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [1, 1, 1],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "eb94033f9df095af",
+        "vertexCount": 594,
+        "triangleCount": 1184
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "carte_reelle_echantillonnee",
+      "lod": 2,
+      "palier": 100,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [100, 100, 100],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "eb94033f9df095af",
+        "vertexCount": 594,
+        "triangleCount": 1184
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "carte_reelle_echantillonnee",
+      "lod": 2,
+      "palier": 400,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [400, 400, 400],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "eb94033f9df095af",
+        "vertexCount": 594,
+        "triangleCount": 1184
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "carte_reelle_echantillonnee",
+      "lod": 2,
+      "palier": 500,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [500, 500, 500],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "eb94033f9df095af",
+        "vertexCount": 594,
+        "triangleCount": 1184
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "tiles3d_fixture",
+      "lod": 0,
+      "palier": 1,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [1, 1, 1],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "1c9f7944cd4379cc",
+        "vertexCount": 8514,
+        "triangleCount": 17024
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "tiles3d_fixture",
+      "lod": 0,
+      "palier": 100,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [100, 100, 100],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "1c9f7944cd4379cc",
+        "vertexCount": 8514,
+        "triangleCount": 17024
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "tiles3d_fixture",
+      "lod": 0,
+      "palier": 400,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [400, 400, 400],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "1c9f7944cd4379cc",
+        "vertexCount": 8514,
+        "triangleCount": 17024
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "tiles3d_fixture",
+      "lod": 0,
+      "palier": 500,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [500, 500, 500],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "1c9f7944cd4379cc",
+        "vertexCount": 8514,
+        "triangleCount": 17024
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "tiles3d_fixture",
+      "lod": 1,
+      "palier": 1,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [1, 1, 1],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "5ac0389392974a7b",
+        "vertexCount": 2210,
+        "triangleCount": 4416
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "tiles3d_fixture",
+      "lod": 1,
+      "palier": 100,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [100, 100, 100],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "5ac0389392974a7b",
+        "vertexCount": 2210,
+        "triangleCount": 4416
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "tiles3d_fixture",
+      "lod": 1,
+      "palier": 400,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [400, 400, 400],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "5ac0389392974a7b",
+        "vertexCount": 2210,
+        "triangleCount": 4416
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "tiles3d_fixture",
+      "lod": 1,
+      "palier": 500,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [500, 500, 500],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "5ac0389392974a7b",
+        "vertexCount": 2210,
+        "triangleCount": 4416
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "tiles3d_fixture",
+      "lod": 2,
+      "palier": 1,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [1, 1, 1],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "eb94033f9df095af",
+        "vertexCount": 594,
+        "triangleCount": 1184
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "tiles3d_fixture",
+      "lod": 2,
+      "palier": 100,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [100, 100, 100],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "eb94033f9df095af",
+        "vertexCount": 594,
+        "triangleCount": 1184
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "tiles3d_fixture",
+      "lod": 2,
+      "palier": 400,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [400, 400, 400],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "eb94033f9df095af",
+        "vertexCount": 594,
+        "triangleCount": 1184
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "jeu": "tiles3d_fixture",
+      "lod": 2,
+      "palier": 500,
+      "executions": 3,
+      "executionsRecevables": 0,
+      "postes": {
+        "soumissionMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "readbackMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "empreinteMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "publicationMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "uploadMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "cpuParImageMs": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMoyen": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        },
+        "fpsMinimum": {
+          "executions": 0,
+          "mediane": null,
+          "minimum": null,
+          "maximum": null
+        }
+      },
+      "coutPropreMs": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "senseursRecalcules": [500, 500, 500],
+      "tauxRepliCpu": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleEchantillons": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "oracleDesaccords": {
+        "executions": 0,
+        "mediane": null,
+        "minimum": null,
+        "maximum": null
+      },
+      "semantique": {
+        "backendDetecte": "webgl2",
+        "backendInstance": "webgl2",
+        "meshVersion": 0,
+        "meshEmpreinte": "eb94033f9df095af",
+        "vertexCount": 594,
+        "triangleCount": 1184
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "requestRenderMode": false,
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    }
+  ],
+  "gainIntegre": null,
+  "gainsParScenario": null,
+  "verdict": "non_recevable",
+  "etatGain": "en_attente_de_la_phase_5",
+  "conclusion": "Rapport produit par la campagne décisionnelle après accord explicite. Aucun verdict ne constitue une adoption ni une réouverture d'ADR."
+}
