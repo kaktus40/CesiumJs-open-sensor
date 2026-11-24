@@ -301,7 +301,7 @@ function makeScenarioTiles(origin) {
   return tiles;
 }
 
-function makeSensor(id, occluders, index) {
+function makeSensor(id, occluders, index, type = "conic") {
   const origin = Cartesian3.fromDegrees(-75.0, 40.0, 1200000.0);
   const target = Cartesian3.fromDegrees(-75.0, 40.0, 1300000.0);
   const axis = Cartesian3.normalize(
@@ -334,23 +334,50 @@ function makeSensor(id, occluders, index) {
     new Matrix4(),
   );
   const maximumRadius = 900000.0;
-  const sensor = DetailedSensor.conic({
+  const halfAngle = 0.32 + (index % 10) * 0.01;
+  const options = {
     id,
     zMin: 0.0,
     zMax: maximumRadius,
     maximumRadius,
     modelMatrix,
-    outerHalfAngle: 0.32 + (index % 10) * 0.01,
-  });
+  };
+  let sensor;
+  if (type === "antenna") {
+    sensor = DetailedSensor.antenna(
+      Object.assign(options, {
+        horizontalHalfAngle: halfAngle,
+        verticalHalfAngle: (32.5 * Math.PI) / 180.0,
+        sideLobeCount: 1,
+        sideLobeRatio: 0.35,
+        frontToBackRatio: 0.25,
+      }),
+    );
+  } else if (type === "omni") {
+    sensor = DetailedSensor.omni(
+      Object.assign(options, { verticalHalfAngle: Math.PI / 6.0 }),
+    );
+  } else {
+    sensor = DetailedSensor.conic(
+      Object.assign(options, { outerHalfAngle: halfAngle }),
+    );
+  }
   sensor.setOccluders(occluders);
   return sensor;
 }
 
-function makeSensors(count) {
+function makeSensors(count, type = "conic") {
   const occluders = makeOccluders();
   const sensors = [];
   for (let i = 0; i < count; i++) {
-    sensors.push(makeSensor(`cpu-${i}`, occluders, i));
+    sensors.push(
+      makeSensor(
+        type === "conic" ? `cpu-${i}` : `cpu-${type}-${i}`,
+        occluders,
+        i,
+        type,
+      ),
+    );
   }
   return sensors;
 }
@@ -553,6 +580,37 @@ function measureDetailedSensorUpdate(count) {
     stats,
     candidatesPerRay: stats.rays > 0 ? stats.candidates / stats.rays : 0,
     phases,
+  };
+}
+
+// Volet measure-only ajouté pour les fabriques antenna/omni : même protocole
+// que detailedSensorUpdate, sans instrumentation de phases, afin de comparer
+// uniquement le coût global de update() avant toute optimisation éventuelle.
+function measureSensorTypeUpdate(type, count) {
+  const sensors = makeSensors(count, type);
+  warmup(() => {
+    sensors.forEach((sensor) => sensor.update(fullBudgetMs));
+  });
+  const durations = [];
+  const heapDeltas = [];
+  let stats;
+  for (let run = 0; run < repetitions; run++) {
+    sensors.forEach((sensor) => sensor._invalidate());
+    const measurement = measureWithHeap(() => {
+      for (const sensor of sensors) {
+        sensor.update(fullBudgetMs);
+      }
+    });
+    durations.push(measurement.durationMs);
+    heapDeltas.push(measurement.heapDeltaBytes);
+    stats = aggregateStats(sensors);
+  }
+  sensors.forEach((sensor) => sensor.destroy());
+  return {
+    timing: summarize(durations),
+    heapDeltaBytes: summarizeBytes(heapDeltas.map(Number)),
+    stats,
+    candidatesPerRay: stats.rays > 0 ? stats.candidates / stats.rays : 0,
   };
 }
 
@@ -826,9 +884,12 @@ const report = {
       "Les phases de detailedSensorUpdate et des scénarios proviennent d'une passe supplémentaire instrumentée par wrappers locaux sur _beginScan, _firstHit et _finalizeMesh, ainsi que sur tree.raycast et sur les samplers terrain / 3D Tiles. Aucun hook de production. Le surcoût des wrappers est consigné dans wrapperOverhead : les valeurs absolues ne doivent pas être comparées au total propre, seulement entre phases et entre scénarios. rayLoopMs est le résidu de la boucle de faisceaux hors premier hit.",
     scenarioInterpretation:
       "Les scénarios utilisent les fabriques de production createTerrainSampler et createTiles3DFirstHitSampler (via SensorManager.syncTiles3DVisibility), les exclusions par entité du SensorManager et le cellSize effectif de _beginScan. Une seule carte d'horizon et un seul index de tuiles sont construits par scénario, hors mesure. Les compteurs de samplers sont des appels pendant la passe instrumentée.",
+    typeInterpretation:
+      "sensorTypes compare update() pour les fabriques conique, antenna et omni avec la même origine, le même repère, la même portée et les mêmes occulteurs. Mesure sans optimisation ni changement de production ; les valeurs absolues ne sont pas des métriques de qualité visuelle.",
   },
   detailedSensorUpdate: {},
   sensorManagerUpdate: {},
+  sensorTypes: {},
   scenarios: {},
   rayStatistics: {},
   spatialIndex: {},
@@ -837,6 +898,13 @@ const report = {
 for (const count of sensorCounts) {
   report.detailedSensorUpdate[count] = measureDetailedSensorUpdate(count);
   report.sensorManagerUpdate[count] = measureSensorManagerUpdate(count);
+}
+
+for (const type of ["conic", "antenna", "omni"]) {
+  report.sensorTypes[type] = {};
+  for (const count of sensorCounts) {
+    report.sensorTypes[type][count] = measureSensorTypeUpdate(type, count);
+  }
 }
 
 const groundOrigin = scenarioOrigin();

@@ -14,7 +14,7 @@ explicite.
   le 22 novembre 2026 par remplacement forcé de la pointe distante (`2b6d6ac`).
   Depuis, les preuves du POC, la réconciliation de cette todo, la revue
   algorithmique, le cadrage du producteur et le protocole measure-only ont été
-  ajoutés. La branche locale est **en avance de 36 commits** sur
+  ajoutés. La branche locale est **en avance de 37 commits** sur
   `origin/open-sensor/bootstrap` au 24 novembre 2026 (à vérifier avec
   `git rev-list --count origin/open-sensor/bootstrap..HEAD`) ; aucun push ni
   merge n'est effectué depuis. Le détail des lots reste dans `docs/work-log/`.
@@ -69,7 +69,7 @@ the volume primitive with its entity` est préexistant et reproduit sur
 | 3     | P12.1 à P12.3 — qualité de rendu, travaux inutiles, benchmark et fuite mémoire | Fait               | Les trois lots sont livrés ; P12.2 reste sans gain mesurable dans le scénario dense                                            |
 | 4     | Validations visuelles et mesures sur GPU matériel                              | G4 KO / clôturé    | Mesures measure-only qualifiées ; revue humaine G4 défavorable conservée, aucune nouvelle campagne visuelle                    |
 | 5     | 3D Tiles réels et raffinement des modèles concaves                             | Partiellement fait | b3dm réel qualifié measure-only (209 hits, 0 divergence) ; validation d'intégration et modèle concave encore ouverts           |
-| 6     | Push de la branche locale                                                      | Fait puis dépassé  | Force-push du 22 novembre ; 36 commits locaux depuis, aucun push ni merge ; `origin` en retard                                 |
+| 6     | Push de la branche locale                                                      | Fait puis dépassé  | Force-push du 22 novembre ; 37 commits locaux depuis, aucun push ni merge ; `origin` en retard                                 |
 | 7     | Gestion des collections d’entités (occulteurs et cycle de vie)                 | Fait               | Suivi optionnel, managers distincts par source CZML et collisions d’identifiants rejetées ; ADR-0009 et tests en place         |
 | 8     | Pistes d’optimisation du code et des algorithmes employés                      | Partiellement fait | Profilage P12.0 fait ; P12.2 montre que le surdraw domine et que ses leviers n'apportent rien au scénario de référence         |
 | 9     | Senseur dédié aux lobes d’antennes téléphoniques                               | Cadré              | ADR-0011 ; l’implémentation et la migration du prototype restent à faire                                                       |
@@ -350,7 +350,7 @@ exige une décision explicite.
 ## 4. Gestion de branche
 
 - [x] Décider du push de `open-sensor/bootstrap` : force-push avec lease effectué
-      le 22 novembre. Depuis, 36 commits locaux ajoutent les preuves et les
+      le 22 novembre. Depuis, 37 commits locaux ajoutent les preuves et les
       décisions du POC ; `origin/open-sensor/bootstrap` est en retard et aucun
       push ni merge n'est effectué.
 - [x] Arbitrer l’ancien stash `stash@{0}: On master: README.md` : il ne contenait
@@ -496,7 +496,10 @@ refusées par une `Error` sans modifier le registre.
       désormais le type `antenna`, les 99 autres restent au cône. `azimuthDeg`,
       `tiltDeg` et la tolérance d’azimut ±10° restent des entrées d’interface.
       `viewOf()` est couvert par des tests pour `antenna` et `omni`, y compris
-      les lobes secondaires, le lobe arrière et la bande d’horizon.
+      les lobes secondaires, le lobe arrière et la bande d’horizon. Le banc CPU
+      measure-only est archivé dans
+      [cpu-sensor-types.json](performance/runs/cpu-sensor-types.json) et le test
+      e2e du prototype passe (10/10).
 - [x] Ne pas exposer de spécialisation publique supplémentaire : conserver le
       modèle retenu pour `conic()` / `rectangular()` (fabrique statique, types
       spécialisés internes). Contrainte respectée ; `AntennaDetailedSensor` et

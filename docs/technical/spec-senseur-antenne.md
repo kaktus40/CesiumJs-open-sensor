@@ -159,8 +159,17 @@ reconstruction du visualizer.
 La migration du prototype se limite d’abord à un pylône témoin, puis à un
 sous-ensemble ; `azimuthDeg`, `tiltDeg` et `sensorAimingToleranceDeg` restent
 des entrées UI. La comparaison porte sur `viewOf()` et les captures, sans
-assertion de timing. `npm run benchmark:cpu` est exécuté avant toute
-optimisation éventuelle, comme le demande l’ADR.
+assertion de timing. Le test e2e `prototype.spec.js` passe intégralement
+(10/10) avec le pylône témoin au type `antenna`.
+
+`npm run benchmark:cpu` est exécuté avant toute optimisation éventuelle, comme
+le demande l’ADR. Le volet measure-only ajouté au script compare les trois
+fabriques à origine, repère, portée et occulteurs identiques
+([cpu-sensor-types.json](../performance/runs/cpu-sensor-types.json)). Médianes
+sur 3 répétitions : à 100 senseurs, 95,8 ms pour `conic`, 82,4 ms pour
+`antenna` et 45,8 ms pour `omni` ; à 500 senseurs, 452,9 ms, 372,3 ms et
+215,5 ms. Aucune optimisation n’est engagée et ces chiffres ne sont pas une
+métrique de qualité visuelle.
 
 ## 8. Choix figés
 
