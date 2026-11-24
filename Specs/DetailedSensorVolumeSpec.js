@@ -118,6 +118,21 @@ describe("DetailedSensorVolume", function () {
     expect(volume.primitive).toBe(primitive);
     expect(sensor.getMeshVersion()).toBe(version);
 
+    // Une invalidation sans changement de contenu ne reconstruit pas non plus.
+    sensor.update(Infinity);
+    expect(sensor.getMeshVersion()).toBe(version);
+    volume.sync();
+    expect(volume.primitive).toBe(primitive);
+
+    sensor.setOccluders([
+      {
+        id: "occ",
+        kind: "ellipsoid",
+        inverseMatrix: Matrix4.fromTranslation(new Cartesian3(0, 0, -500)),
+        radii: new Cartesian3(100, 100, 100),
+        boundingSphere: { center: new Cartesian3(0, 0, 500), radius: 100 },
+      },
+    ]);
     sensor.update(Infinity);
     expect(sensor.getMeshVersion() > version).toBe(true);
     volume.sync();

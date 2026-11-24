@@ -356,14 +356,24 @@ describe("DetailedSensor — publication GPU", function () {
     expect(sensor.update(Infinity)).toBe(true);
     expect(backend.soumissions).toBe(1);
     expect(sensor.getMesh().indices.length > 0).toBe(true);
-    expect(sensor.getMeshVersion()).toBe(sensor._version);
+    const versionMaillage = sensor.getMeshVersion();
+    expect(versionMaillage >= 0).toBe(true);
     expect(cache.get(sensor, sensor._lod).distances.length > 0).toBe(true);
     expect(cache.get(sensor, sensor._lod).inFlight).toBe(false);
     expect(sensor._gpuFallbacks).toBe(0);
+
+    // Un second lot au contenu identique garde la même version de maillage,
+    // même si les versions d'entrée ont changé entre les deux publications.
+    sensor.setVersions({ entities: 1, terrain: 0, tiles3D: 0, ellipsoid: 0 });
+    expect(sensor.update(Infinity)).toBe(false);
+    expect(sensor.update(Infinity)).toBe(true);
+    expect(sensor.getMeshVersion()).toBe(versionMaillage);
+    expect(cache.get(sensor, sensor._lod).empreinteResultat !== undefined).toBe(
+      true,
+    );
     sensor._setComputeCache(undefined);
     expect(cache.clear(sensor, sensor._lod)).toBe(1);
     sensor.destroy();
-    expect(cache.size()).toBe(0);
     expect(cache.size()).toBe(0);
   });
 

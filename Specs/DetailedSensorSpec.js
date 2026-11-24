@@ -54,19 +54,23 @@ describe("DetailedSensor", function () {
     expect(sensor.update(1000)).toBe(false);
   });
 
-  it("invalidates the cache when a version changes or the LOD changes", function () {
+  it("garde la version si le contenu est identique et la change si la géométrie change", function () {
     const sensor = makeSensor();
     sensor.update(1000);
     const first = sensor.getMeshVersion();
+
+    // Une invalidation sans changement de contenu republie le même maillage :
+    // la version, garde de reconstruction du volume, reste stable.
     sensor.setVersions({ entities: 1, terrain: 0 });
     expect(sensor.dirty).toBe(true);
     sensor.update(1000);
-    expect(sensor.getMeshVersion()).toBeGreaterThan(first);
+    expect(sensor.getMeshVersion()).toBe(first);
 
     sensor.lod = 0;
     expect(sensor.dirty).toBe(true);
     sensor.update(1000);
     expect(sensor.stats.rays).toBe(129 * 33);
+    expect(sensor.getMeshVersion()).not.toBe(first);
   });
 
   it("stops a beam at the first occluder", function () {

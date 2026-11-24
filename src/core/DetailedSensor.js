@@ -11,6 +11,7 @@ import {
   filterCandidates,
 } from "./SensorBounds.js";
 import { createSpatialHashGrid, createAabbTree } from "./SpatialIndex.js";
+import { meshContentFingerprint } from "./SensorMeshFingerprint.js";
 import { segmentOccluderExcludingTangent } from "./RayTangency.js";
 import { ellipsoidOcclusion } from "./SensorOcclusion.js";
 import { resolveTargetPosition } from "./EntityAdapter.js";
@@ -182,6 +183,8 @@ export function DetailedSensor(options = {}) {
   this._versions = Object.create(null);
   this._version = 0;
   this._meshVersion = -1;
+  this._meshEmpreintes = new Map();
+  this._meshVersionCounter = -1;
   this._dirty = true;
   this._scan = undefined;
   // Backend de calcul possédé par le SensorManager : aucune option publique,
@@ -278,7 +281,6 @@ DetailedSensor.prototype._invalidate = function () {
     this._gpuPending = undefined;
   }
   this._computeCache?.clear(this, this._lod);
-  this._computeCache = undefined;
 };
 
 /**
@@ -623,7 +625,7 @@ DetailedSensor.prototype._firstHit = function (direction, maxT, skipId) {
 // Assemblage unique du maillage : les distances viennent soit du balayage
 // CPU, soit du snapshot GPU publié au CPU. Le même chemin garantit une
 // sémantique de publication et une version identiques dans les deux cas.
-DetailedSensor.prototype._publierMaillage = function (grid, obtenirDistance) {
+DetailedSensor.prototype._construireMaillage = function (grid, distances) {
   const clockCount = grid.clocks.length;
   const elevationCount = grid.elevations.length;
   const positions = [];
@@ -654,7 +656,7 @@ DetailedSensor.prototype._publierMaillage = function (grid, obtenirDistance) {
     for (let column = 0; column < clockCount; column++) {
       directionAt(grid.clocks[column], elevation, scratchLocalDirection);
       const tMax = this.zMax / sinElevation;
-      const hit = obtenirDistance(row * clockCount + column);
+      const hit = distances[row * clockCount + column];
       const tOuter = Math.min(tMax, hit);
       outerIndex[row * clockCount + column] = pushPosition(
         scratchLocalDirection,
@@ -711,20 +713,47 @@ DetailedSensor.prototype._publierMaillage = function (grid, obtenirDistance) {
     }
   }
 
-  this._mesh = {
+  const mesh = {
     positions: new Float32Array(positions),
     indices: new Uint32Array(indices),
     vertexCount: positions.length / 3,
     triangleCount: indices.length / 3,
   };
-  this._meshVersion = this._version;
+  return { mesh: mesh, empreinte: meshContentFingerprint(mesh) };
+};
+
+/**
+ * Jeton de version stable d'une empreinte de contenu. Deux publications au
+ * même contenu gardent la même version ; un contenu jamais vu obtient un jeton
+ * nouveau. Le compteur n'est ni le numéro de frame ni `_version`.
+ *
+ * @param {string} empreinte Empreinte du maillage publié.
+ * @returns {number} Jeton de version.
+ * @private
+ */
+DetailedSensor.prototype._versionPourEmpreinte = function (empreinte) {
+  let version = this._meshEmpreintes.get(empreinte);
+  if (version === undefined) {
+    version = ++this._meshVersionCounter;
+    this._meshEmpreintes.set(empreinte, version);
+  }
+  return version;
+};
+
+DetailedSensor.prototype._appliquerMaillage = function (resultat) {
+  this._mesh = resultat.mesh;
+  this._meshVersion = this._versionPourEmpreinte(resultat.empreinte);
   this._dirty = false;
+  return resultat.empreinte;
+};
+
+DetailedSensor.prototype._publierMaillage = function (grid, distances) {
+  return this._appliquerMaillage(this._construireMaillage(grid, distances));
 };
 
 DetailedSensor.prototype._finalizeMesh = function () {
   const scan = this._scan;
-  const distances = scan.outerDistances;
-  this._publierMaillage(scan.grid, (index) => distances[index]);
+  this._publierMaillage(scan.grid, scan.outerDistances);
   this._scan = undefined;
 };
 
@@ -901,8 +930,15 @@ DetailedSensor.prototype._gpuUpdate = function () {
       const distance = distances[index];
       outer[index] = distance > 0.0 ? Math.min(tMax, distance) : tMax;
     }
-    this._computeCache?.publish(this, attente.lod, attente.cacheAttente, outer);
-    this._publierMaillage(attente.snapshot.grid, (index) => outer[index]);
+    const resultat = this._construireMaillage(attente.snapshot.grid, outer);
+    this._computeCache?.publish(
+      this,
+      attente.lod,
+      attente.cacheAttente,
+      outer,
+      resultat.empreinte,
+    );
+    this._appliquerMaillage(resultat);
     return "publie";
   }
 
@@ -1160,6 +1196,7 @@ DetailedSensor.prototype.destroy = function () {
   this._tiles3DSampler = undefined;
   this._scan = undefined;
   this._mesh = { positions: new Float32Array(0), indices: new Uint32Array(0) };
+  this._meshEmpreintes.clear();
 };
 
 DetailedSensor.prototype.isDestroyed = function () {

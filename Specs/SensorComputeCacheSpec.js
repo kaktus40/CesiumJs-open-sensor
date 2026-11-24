@@ -4,10 +4,7 @@ import {
   createComputeSnapshotCache,
   snapshotCacheKey,
 } from "../src/core/SensorComputeCache.js";
-import {
-  buildComputeSnapshot,
-  snapshotFingerprint,
-} from "../src/core/SensorComputeSnapshot.js";
+import { buildComputeSnapshot } from "../src/core/SensorComputeSnapshot.js";
 
 function senseur(id, lod) {
   const sensor = new DetailedSensor({
@@ -49,9 +46,9 @@ describe("SensorComputeCache", function () {
     const distancesB = new Float64Array(b0._scan.grid.clocks.length * 4).fill(
       7,
     );
-    cache.publish(a0, 0, attente0, distances0);
-    cache.publish(a1, 1, attente1, distances1);
-    cache.publish(b0, 0, attenteB, distancesB);
+    cache.publish(a0, 0, attente0, distances0, "empreinte-a0");
+    cache.publish(a1, 1, attente1, distances1, "empreinte-a1");
+    cache.publish(b0, 0, attenteB, distancesB, "empreinte-b0");
 
     const lu0 = cache.get(a0, 0);
     const lu1 = cache.get(a1, 1);
@@ -105,7 +102,13 @@ describe("SensorComputeCache", function () {
       versions,
     );
     const np = sensor._scan.grid.clocks.length * 8;
-    cache.publish(sensor, 0, premier, new Float64Array(np).fill(3));
+    cache.publish(
+      sensor,
+      0,
+      premier,
+      new Float64Array(np).fill(3),
+      "empreinte-3",
+    );
     const avant = cache.get(sensor, 0);
     expect(avant.distances[0]).toBe(3);
 
@@ -121,12 +124,17 @@ describe("SensorComputeCache", function () {
     expect(pendant.stale).toBe(true);
     expect(pendant.inFlight).toBe(true);
 
-    cache.publish(sensor, 0, second, new Float64Array(np).fill(4));
+    cache.publish(
+      sensor,
+      0,
+      second,
+      new Float64Array(np).fill(4),
+      "empreinte-4",
+    );
     const apres = cache.get(sensor, 0);
     expect(apres.distances[0]).toBe(4);
     expect(apres.stale).toBe(false);
-    expect(apres.empreinteResultat !== undefined).toBe(true);
-    expect(snapshotFingerprint(apres) !== undefined).toBe(true);
+    expect(apres.empreinteResultat).toBe("empreinte-4");
     sensor.destroy();
   });
 
@@ -146,6 +154,7 @@ describe("SensorComputeCache", function () {
       0,
       attente,
       new Float64Array(sensor._scan.grid.clocks.length * 8).fill(2),
+      "empreinte-webgpu",
     );
     cache.clear(undefined, undefined);
     expect(cache.size()).toBe(0);
@@ -163,6 +172,7 @@ describe("SensorComputeCache", function () {
       0,
       repli,
       new Float64Array(sensor._scan.grid.clocks.length * 8).fill(9),
+      "empreinte-webgl2",
     );
     expect(cache.get(sensor, 0).niveau).toBe("webgl2");
     expect(cache.clear(sensor, 0)).toBe(1);
@@ -182,6 +192,7 @@ describe("SensorComputeCache", function () {
         0,
         attente,
         new Float64Array(sensor._scan.grid.clocks.length * 8).fill(frame),
+        `empreinte-${frame}`,
       );
     }
     expect(cache.size()).toBe(1);

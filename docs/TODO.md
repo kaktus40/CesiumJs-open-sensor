@@ -133,7 +133,11 @@ figé**, toujours sans prototype ni `src/`.
       le même propriétaire : snapshots complets par `(senseur, LOD)`, double
       tampon, clé incluant identifiant, LOD, versions consommées, empreinte et
       niveau, sans option publique ni croissance au-delà des senseurs présents.
-      Aucun gain intégré ni adoption supplémentaire n'en découle.
+      `getMeshVersion()` est désormais un jeton stable de l'empreinte du maillage
+      CPU publié, identique sur les chemins CPU et GPU : une invalidation sans
+      changement de contenu ne reconstruit pas la primitive. `sensorSignature()`
+      reste inchangé. Aucun gain intégré ni adoption supplémentaire n'en
+      découle.
 - [ ] Paralléliser au maximum les tests d'occlusion identifiés comme
       indépendants (rayons, candidats, kernels par type) dans un prototype
       measure-only, avec un contexte GPU propriété du manager, le double chemin

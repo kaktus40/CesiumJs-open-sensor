@@ -6,7 +6,6 @@
 // partagé, ni TTL, ni éviction LRU.
 
 import { getCesium } from "../cesium.js";
-import { snapshotFingerprint } from "./SensorComputeSnapshot.js";
 
 const { defined = getCesium().defined } = getCesium();
 
@@ -77,7 +76,7 @@ export function createComputeSnapshotCache() {
     return attente;
   }
 
-  function publish(senseur, lod, attente, distances) {
+  function publish(senseur, lod, attente, distances, empreinteResultat) {
     const entree = obtenirEntree(senseur, lod, true);
     if (!attente || entree.pending !== attente) {
       return undefined;
@@ -90,8 +89,10 @@ export function createComputeSnapshotCache() {
       versions: attente.versions,
       stale: false,
       inFlight: false,
+      // Empreinte calculée une seule fois à la publication par le producteur,
+      // sur les tableaux CPU du maillage. Le cache ne la recalcule pas.
+      empreinteResultat: empreinteResultat,
     };
-    snapshot.empreinteResultat = snapshotFingerprint(snapshot);
     // Échange atomique : le snapshot publié n'est remplacé qu'une fois complet.
     entree.published = snapshot;
     entree.pending = undefined;
