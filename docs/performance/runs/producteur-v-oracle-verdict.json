@@ -1,0 +1,55 @@
+{
+  "phase": "1b — oracle CPU avant tout calcul GPU",
+  "contrat": {
+    "chemin": "docs/performance/producteur-v-oracle-contract.md",
+    "sha256": "ff04bead0e1fb99887d9ac1b02e8974de2d026feaaee97c7eb1606396ac02cb2"
+  },
+  "tolerance": {
+    "absolue": 0.001,
+    "relative": 0.00001
+  },
+  "criteres": [
+    "classification : zéro désaccord hit / null",
+    "distance : |d_candidat - d_cpu| <= max(1e-3 m, 1e-5 x d_cpu)",
+    "identifiant : premier occulteur identique",
+    "géométrie publiée : distance relue dans la tolérance de distance",
+    "déterminisme : trois exécutions, même empreinte"
+  ],
+  "precisions": {
+    "grille": "256 / 1024 / 4096 désignent les cellules 32 x 8, 64 x 16 et 128 x 32. Le maillage de production publie (clocks + 1) x (elevations + 1) nœuds : 297 / 1105 / 4257 directions, toutes couvertes sans omission.",
+    "repere": "Les jeux sont exprimés dans un repère tangent local de translation nulle, afin que la tolérance de distance s'applique au maillage Float32 sans artefact ULP ECEF.",
+    "pixelIdentique": "La garantie HIGH pixel-identique reste documentaire : aucun test octet à octet n'est réalisé ici."
+  },
+  "niveaux": {
+    "CPU": {
+      "verdict": "recevable",
+      "parJeu": {
+        "synthetique": {
+          "0": "recevable",
+          "1": "recevable",
+          "2": "recevable"
+        },
+        "carte_reelle_echantillonnee": {
+          "0": "recevable",
+          "1": "recevable",
+          "2": "recevable"
+        },
+        "tiles3d_fixture": {
+          "0": "recevable",
+          "1": "recevable",
+          "2": "recevable"
+        }
+      }
+    },
+    "WebGL2": {
+      "verdict": null,
+      "etat": "en_attente_mesure",
+      "raison": "Aucun calcul GPU n'est lancé avant la qualification de l'oracle CPU."
+    },
+    "WebGPU": {
+      "verdict": null,
+      "etat": "en_attente_mesure",
+      "raison": "Aucun calcul GPU n'est lancé avant la qualification de l'oracle CPU."
+    }
+  }
+}

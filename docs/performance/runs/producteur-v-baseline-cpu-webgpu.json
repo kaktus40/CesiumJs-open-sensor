@@ -1,0 +1,897 @@
+{
+  "phase": "2 — baseline CPU rejouée sur le banc WebGPU (niveau 0)",
+  "source": "scripts/producteur-v-baseline-webgpu.mjs",
+  "decision": {
+    "adr": "ADR-0021",
+    "chemin": "docs/decisions/ADR-0021-backend-calcul-producteur-v.md"
+  },
+  "phase0": {
+    "chemin": "docs/performance/runs/producteur-v-config-webgpu.json",
+    "sha256": "c22bd6f573b72f5482cede1e184f47885cc5f385adbb9f5b1a558936890661da",
+    "niveauDetecte": "webgpu",
+    "rendererWebgl": "ANGLE (Intel, Mesa Intel(R) Graphics (ARL), OpenGL 4.6)",
+    "adaptateurWebgpu": {
+      "vendor": "nvidia",
+      "architecture": "blackwell",
+      "device": "",
+      "description": ""
+    }
+  },
+  "protocole": {
+    "chemin": "docs/performance/protocole-producteur-v-measure-only.md",
+    "sha256": "bbb3bfa64f0f372273cc9d51b79a8103cb560ed3e9ce377ed28089c40b6e512a"
+  },
+  "oracle": {
+    "chemin": "docs/performance/runs/producteur-v-oracle-verdict.json",
+    "verdictCpu": "recevable",
+    "niveauxGpu": {
+      "WebGL2": "en_attente_mesure",
+      "WebGPU": "en_attente_mesure"
+    }
+  },
+  "banc": {
+    "navigateur": "/usr/bin/google-chrome-stable",
+    "arguments": [
+      "--ozone-platform=x11",
+      "--enable-unsafe-webgpu",
+      "--enable-features=Vulkan"
+    ],
+    "environnement": {
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+      "renderer": "ANGLE (Intel, Mesa Intel(R) Graphics (ARL), OpenGL 4.6)",
+      "webgl2": true,
+      "timer": true,
+      "canvas": "1920x1080",
+      "cesiumVersion": "1.147.0",
+      "versionWebgpu": true,
+      "adaptateurWebgpu": {
+        "vendor": "nvidia",
+        "architecture": "blackwell"
+      }
+    },
+    "palette": [1, 100, 400, 500],
+    "lods": [2, 1, 0],
+    "executions": 3,
+    "framesRenduesParScenario": 6,
+    "postes": {
+      "soumissionMs": "SensorManager.update(Infinity) : producteur CPU complet.",
+      "publicationMs": "DetailedSensorVolume.sync() : échange de version et construction du primitive.",
+      "readbackMs": "0 : aucun readback GPU dans le niveau CPU.",
+      "empreinteMs": "0 : aucune empreinte GPU dans le niveau CPU.",
+      "uploadMs": "0 : aucun upload GPU séparé ; la construction du primitive est incluse dans publicationMs.",
+      "cpuParImageMs": "médiane du temps CPU de viewer.render() sur les frames rendues.",
+      "fpsMoyen": "moyenne des intervalles requestAnimationFrame.",
+      "fpsMinimum": "plus faible FPS observé sur les frames rendues.",
+      "senseursRecalcules": "maillages publiés par SensorManager.update().",
+      "tauxRepliCpu": "0 : le niveau CPU est lui-même le chemin de repli final."
+    }
+  },
+  "determinisme": {
+    "empreintes": [
+      "54242846aa854e68041e6c90012d3cb36c29577f17ef38e329742e97ff5313f5",
+      "54242846aa854e68041e6c90012d3cb36c29577f17ef38e329742e97ff5313f5",
+      "54242846aa854e68041e6c90012d3cb36c29577f17ef38e329742e97ff5313f5"
+    ],
+    "stable": true
+  },
+  "recevabilite": {
+    "bancWebgpuQualifie": true,
+    "rendererMateriel": true,
+    "webgl2": true,
+    "timerDisjoint": true,
+    "canvas": "1920x1080",
+    "renderQuality": "HIGH",
+    "troisExecutions": true,
+    "stable": true,
+    "verdict": "recevable"
+  },
+  "resultats": [
+    {
+      "lod": 2,
+      "senseurs": 1,
+      "postes": {
+        "soumissionMs": {
+          "executions": 3,
+          "min": 0.5,
+          "mediane": 0.5,
+          "max": 0.7000000029802322
+        },
+        "publicationMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0.19999999925494194
+        },
+        "readbackMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "empreinteMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "uploadMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "cpuParImageMs": {
+          "executions": 3,
+          "min": 0.7999999970197678,
+          "mediane": 0.8000000007450581,
+          "max": 0.8999999985098839
+        },
+        "fpsMoyen": {
+          "executions": 3,
+          "min": 80.0852865053405,
+          "mediane": 89.24074263695344,
+          "max": 218.26325307215743
+        },
+        "fpsMinimum": {
+          "executions": 3,
+          "min": 2.7609055770065485,
+          "mediane": 5.534034311035546,
+          "max": 43.103448277246315
+        }
+      },
+      "senseursRecalcules": [1, 1, 1],
+      "tauxRepliCpu": [0, 0, 0],
+      "semantique": {
+        "meshVersion": 0,
+        "vertexCount": 594,
+        "triangleCount": 1184
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "lod": 2,
+      "senseurs": 100,
+      "postes": {
+        "soumissionMs": {
+          "executions": 3,
+          "min": 20.699999999254942,
+          "mediane": 23.300000000745058,
+          "max": 27
+        },
+        "publicationMs": {
+          "executions": 3,
+          "min": 1.2999999970197678,
+          "mediane": 1.300000000745058,
+          "max": 2.5
+        },
+        "readbackMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "empreinteMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "uploadMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "cpuParImageMs": {
+          "executions": 3,
+          "min": 0.8000000007450581,
+          "mediane": 1,
+          "max": 2
+        },
+        "fpsMoyen": {
+          "executions": 3,
+          "min": 254.27115430090134,
+          "mediane": 542.0590481845675,
+          "max": 561.9180722044854
+        },
+        "fpsMinimum": {
+          "executions": 3,
+          "min": 32.57328990307065,
+          "mediane": 33.67003367087832,
+          "max": 48.07692308381156
+        }
+      },
+      "senseursRecalcules": [100, 100, 100],
+      "tauxRepliCpu": [0, 0, 0],
+      "semantique": {
+        "meshVersion": 0,
+        "vertexCount": 594,
+        "triangleCount": 1184
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "lod": 2,
+      "senseurs": 400,
+      "postes": {
+        "soumissionMs": {
+          "executions": 3,
+          "min": 73.39999999850988,
+          "mediane": 78.69999999925494,
+          "max": 95
+        },
+        "publicationMs": {
+          "executions": 3,
+          "min": 5.600000001490116,
+          "mediane": 6.100000001490116,
+          "max": 6.800000000745058
+        },
+        "readbackMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "empreinteMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "uploadMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "cpuParImageMs": {
+          "executions": 3,
+          "min": 3.300000000745058,
+          "mediane": 3.300000000745058,
+          "max": 3.899999998509884
+        },
+        "fpsMoyen": {
+          "executions": 3,
+          "min": 77.24937594495346,
+          "mediane": 114.25073974014569,
+          "max": 158.4808343862254
+        },
+        "fpsMinimum": {
+          "executions": 3,
+          "min": 5.122950819691685,
+          "mediane": 9.319664492013572,
+          "max": 9.442870632805203
+        }
+      },
+      "senseursRecalcules": [400, 400, 400],
+      "tauxRepliCpu": [0, 0, 0],
+      "semantique": {
+        "meshVersion": 0,
+        "vertexCount": 594,
+        "triangleCount": 1184
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "lod": 2,
+      "senseurs": 500,
+      "postes": {
+        "soumissionMs": {
+          "executions": 3,
+          "min": 92.5,
+          "mediane": 93.89999999850988,
+          "max": 98.80000000074506
+        },
+        "publicationMs": {
+          "executions": 3,
+          "min": 6.900000002235174,
+          "mediane": 7.700000002980232,
+          "max": 7.900000002235174
+        },
+        "readbackMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "empreinteMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "uploadMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "cpuParImageMs": {
+          "executions": 3,
+          "min": 2.900000002235174,
+          "mediane": 3.899999998509884,
+          "max": 4.199999999254942
+        },
+        "fpsMoyen": {
+          "executions": 3,
+          "min": 74.06233627289996,
+          "mediane": 153.99051225017382,
+          "max": 162.01011171067577
+        },
+        "fpsMinimum": {
+          "executions": 3,
+          "min": 4.242681374642177,
+          "mediane": 7.861635220171835,
+          "max": 8.396305625682345
+        }
+      },
+      "senseursRecalcules": [500, 500, 500],
+      "tauxRepliCpu": [0, 0, 0],
+      "semantique": {
+        "meshVersion": 0,
+        "vertexCount": 594,
+        "triangleCount": 1184
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "lod": 1,
+      "senseurs": 1,
+      "postes": {
+        "soumissionMs": {
+          "executions": 3,
+          "min": 1,
+          "mediane": 1.199999999254942,
+          "max": 2.099999997764826
+        },
+        "publicationMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0.20000000298023224
+        },
+        "readbackMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "empreinteMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "uploadMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "cpuParImageMs": {
+          "executions": 3,
+          "min": 0.6000000014901161,
+          "mediane": 0.9000000022351742,
+          "max": 1
+        },
+        "fpsMoyen": {
+          "executions": 3,
+          "min": 75.74713623165724,
+          "mediane": 79.42519729591609,
+          "max": 81.81046579797308
+        },
+        "fpsMinimum": {
+          "executions": 3,
+          "min": 7.923930269460411,
+          "mediane": 7.9491255963727365,
+          "max": 8.635578583987357
+        }
+      },
+      "senseursRecalcules": [1, 1, 1],
+      "tauxRepliCpu": [0, 0, 0],
+      "semantique": {
+        "meshVersion": 0,
+        "vertexCount": 2210,
+        "triangleCount": 4416
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "lod": 1,
+      "senseurs": 100,
+      "postes": {
+        "soumissionMs": {
+          "executions": 3,
+          "min": 63.100000001490116,
+          "mediane": 63.400000002235174,
+          "max": 68.09999999776483
+        },
+        "publicationMs": {
+          "executions": 3,
+          "min": 5.300000000745058,
+          "mediane": 6.199999999254942,
+          "max": 6.800000000745058
+        },
+        "readbackMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "empreinteMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "uploadMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "cpuParImageMs": {
+          "executions": 3,
+          "min": 1,
+          "mediane": 1,
+          "max": 1
+        },
+        "fpsMoyen": {
+          "executions": 3,
+          "min": 193.5086171422714,
+          "mediane": 300.9453886201785,
+          "max": 500.9712650402613
+        },
+        "fpsMinimum": {
+          "executions": 3,
+          "min": 30.95975232126728,
+          "mediane": 31.152647973631744,
+          "max": 34.96503496321322
+        }
+      },
+      "senseursRecalcules": [100, 100, 100],
+      "tauxRepliCpu": [0, 0, 0],
+      "semantique": {
+        "meshVersion": 0,
+        "vertexCount": 2210,
+        "triangleCount": 4416
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "lod": 1,
+      "senseurs": 400,
+      "postes": {
+        "soumissionMs": {
+          "executions": 3,
+          "min": 191.89999999850988,
+          "mediane": 195.29999999701977,
+          "max": 195.69999999925494
+        },
+        "publicationMs": {
+          "executions": 3,
+          "min": 16.600000001490116,
+          "mediane": 16.800000000745058,
+          "max": 16.800000000745058
+        },
+        "readbackMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "empreinteMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "uploadMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "cpuParImageMs": {
+          "executions": 3,
+          "min": 2.699999999254942,
+          "mediane": 2.800000000745058,
+          "max": 3.5
+        },
+        "fpsMoyen": {
+          "executions": 3,
+          "min": 184.78022421816428,
+          "mediane": 200.89100585435568,
+          "max": 223.54637454881367
+        },
+        "fpsMinimum": {
+          "executions": 3,
+          "min": 3.589375448652733,
+          "mediane": 10.162601626170158,
+          "max": 10.214504596682541
+        }
+      },
+      "senseursRecalcules": [400, 400, 400],
+      "tauxRepliCpu": [0, 0, 0],
+      "semantique": {
+        "meshVersion": 0,
+        "vertexCount": 2210,
+        "triangleCount": 4416
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "lod": 1,
+      "senseurs": 500,
+      "postes": {
+        "soumissionMs": {
+          "executions": 3,
+          "min": 242.69999999925494,
+          "mediane": 251.5,
+          "max": 272.5999999977648
+        },
+        "publicationMs": {
+          "executions": 3,
+          "min": 21.400000002235174,
+          "mediane": 22.199999999254942,
+          "max": 23.900000002235174
+        },
+        "readbackMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "empreinteMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "uploadMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "cpuParImageMs": {
+          "executions": 3,
+          "min": 3.5,
+          "mediane": 3.599999997764826,
+          "max": 4.899999998509884
+        },
+        "fpsMoyen": {
+          "executions": 3,
+          "min": 99.78828865217956,
+          "mediane": 152.53417726519854,
+          "max": 154.69172796866184
+        },
+        "fpsMinimum": {
+          "executions": 3,
+          "min": 2.9010733971632185,
+          "mediane": 3.069367710244669,
+          "max": 9.680542110288359
+        }
+      },
+      "senseursRecalcules": [500, 500, 500],
+      "tauxRepliCpu": [0, 0, 0],
+      "semantique": {
+        "meshVersion": 0,
+        "vertexCount": 2210,
+        "triangleCount": 4416
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "lod": 0,
+      "senseurs": 1,
+      "postes": {
+        "soumissionMs": {
+          "executions": 3,
+          "min": 2.400000002235174,
+          "mediane": 2.900000002235174,
+          "max": 3.699999999254942
+        },
+        "publicationMs": {
+          "executions": 3,
+          "min": 0.09999999776482582,
+          "mediane": 0.19999999925494194,
+          "max": 0.19999999925494194
+        },
+        "readbackMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "empreinteMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "uploadMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "cpuParImageMs": {
+          "executions": 3,
+          "min": 0.6000000014901161,
+          "mediane": 0.6999999992549419,
+          "max": 0.6999999992549419
+        },
+        "fpsMoyen": {
+          "executions": 3,
+          "min": 80.89019925691002,
+          "mediane": 196.2548151781653,
+          "max": 392.1934638478738
+        },
+        "fpsMinimum": {
+          "executions": 3,
+          "min": 4.0338846309238034,
+          "mediane": 7.326007326007326,
+          "max": 8.103727714846642
+        }
+      },
+      "senseursRecalcules": [1, 1, 1],
+      "tauxRepliCpu": [0, 0, 0],
+      "semantique": {
+        "meshVersion": 0,
+        "vertexCount": 8514,
+        "triangleCount": 17024
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "lod": 0,
+      "senseurs": 100,
+      "postes": {
+        "soumissionMs": {
+          "executions": 3,
+          "min": 168.80000000074506,
+          "mediane": 170.59999999776483,
+          "max": 177.60000000149012
+        },
+        "publicationMs": {
+          "executions": 3,
+          "min": 14.600000001490116,
+          "mediane": 14.700000002980232,
+          "max": 14.899999998509884
+        },
+        "readbackMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "empreinteMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "uploadMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "cpuParImageMs": {
+          "executions": 3,
+          "min": 1.300000000745058,
+          "mediane": 1.3999999985098839,
+          "max": 1.3999999985098839
+        },
+        "fpsMoyen": {
+          "executions": 3,
+          "min": 210.6765594389416,
+          "mediane": 325.80803800985126,
+          "max": 362.146378145839
+        },
+        "fpsMinimum": {
+          "executions": 3,
+          "min": 9.082652134300325,
+          "mediane": 21.73913043478261,
+          "max": 22.123893805674417
+        }
+      },
+      "senseursRecalcules": [100, 100, 100],
+      "tauxRepliCpu": [0, 0, 0],
+      "semantique": {
+        "meshVersion": 0,
+        "vertexCount": 8514,
+        "triangleCount": 17024
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "lod": 0,
+      "senseurs": 400,
+      "postes": {
+        "soumissionMs": {
+          "executions": 3,
+          "min": 691.4000000022352,
+          "mediane": 695.3000000007451,
+          "max": 717.3999999985099
+        },
+        "publicationMs": {
+          "executions": 3,
+          "min": 59.5,
+          "mediane": 61.399999998509884,
+          "max": 69.09999999776483
+        },
+        "readbackMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "empreinteMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "uploadMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "cpuParImageMs": {
+          "executions": 3,
+          "min": 3,
+          "mediane": 3.599999997764826,
+          "max": 3.699999999254942
+        },
+        "fpsMoyen": {
+          "executions": 3,
+          "min": 121.3573750549886,
+          "mediane": 156.77269418299198,
+          "max": 182.61845221953095
+        },
+        "fpsMinimum": {
+          "executions": 3,
+          "min": 2.4078979051245026,
+          "mediane": 4.681647940042247,
+          "max": 5.959475566123718
+        }
+      },
+      "senseursRecalcules": [400, 400, 400],
+      "tauxRepliCpu": [0, 0, 0],
+      "semantique": {
+        "meshVersion": 0,
+        "vertexCount": 8514,
+        "triangleCount": 17024
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    },
+    {
+      "lod": 0,
+      "senseurs": 500,
+      "postes": {
+        "soumissionMs": {
+          "executions": 3,
+          "min": 875.6000000014901,
+          "mediane": 898.7000000029802,
+          "max": 899.2000000029802
+        },
+        "publicationMs": {
+          "executions": 3,
+          "min": 77.29999999701977,
+          "mediane": 81.29999999701977,
+          "max": 82.29999999701977
+        },
+        "readbackMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "empreinteMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "uploadMs": {
+          "executions": 3,
+          "min": 0,
+          "mediane": 0,
+          "max": 0
+        },
+        "cpuParImageMs": {
+          "executions": 3,
+          "min": 3.5,
+          "mediane": 3.899999998509884,
+          "max": 4.299999997019768
+        },
+        "fpsMoyen": {
+          "executions": 3,
+          "min": 135.93992428200417,
+          "mediane": 154.89556425400335,
+          "max": 155.5055036299313
+        },
+        "fpsMinimum": {
+          "executions": 3,
+          "min": 2.1003990758342677,
+          "mediane": 5.425935974043248,
+          "max": 5.485463521645162
+        }
+      },
+      "senseursRecalcules": [500, 500, 500],
+      "tauxRepliCpu": [0, 0, 0],
+      "semantique": {
+        "meshVersion": 0,
+        "vertexCount": 8514,
+        "triangleCount": 17024
+      },
+      "rendu": {
+        "frames": 6,
+        "renderQuality": "HIGH",
+        "canvas": "1920x1080",
+        "boucle": "requestAnimationFrame + viewer.render() explicite"
+      }
+    }
+  ],
+  "gainIntegre": null,
+  "etatGain": "en_attente_des_niveaux_gpu",
+  "conclusion": "Baseline CPU rejouée sur le banc requalifié de la Phase 0 WebGPU. Aucun calcul WebGPU, aucun gain publié avant la Phase 5 ; le repli CPU reste la source de vérité."
+}
