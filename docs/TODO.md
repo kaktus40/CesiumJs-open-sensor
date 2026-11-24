@@ -14,7 +14,7 @@ explicite.
   le 22 novembre 2026 par remplacement forcé de la pointe distante (`2b6d6ac`).
   Depuis, les preuves du POC, la réconciliation de cette todo, la revue
   algorithmique, le cadrage du producteur et le protocole measure-only ont été
-  ajoutés. La branche locale est **en avance de 34 commits** sur
+  ajoutés. La branche locale est **en avance de 35 commits** sur
   `origin/open-sensor/bootstrap` au 24 novembre 2026 (à vérifier avec
   `git rev-list --count origin/open-sensor/bootstrap..HEAD`) ; aucun push ni
   merge n'est effectué depuis. Le détail des lots reste dans `docs/work-log/`.
@@ -61,32 +61,33 @@ the volume primitive with its entity` est préexistant et reproduit sur
 
 ## Priorités réévaluées
 
-| Ordre | Travail                                                                        | État               | Raison du rang                                                                                                          |
-| ----- | ------------------------------------------------------------------------------ | ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| 0     | Révision du dessin de V avec GPU compute (producteur, kernels, publication)    | À cadrer           | Point fondamental transverse : ADR-0006 / 0008 / 0012 à rouvrir ; étude algorithmique avant tout prototype              |
-| 1     | Dette documentaire (spec §§ 10–12, ADR-0008, protocole de benchmark)           | Fait               | Cohérence P12 rétablie, matrice incluse ; la dette `window.Cesium` est réglée (ADR-0010)                                |
-| 2     | P12.0 — qualifier le banc de mesure GPU                                        | Fait               | Banc qualifié sur RTX 5060 / Chrome 158 ; 557 ms figés dans l'ADR-0008                                                  |
-| 3     | P12.1 à P12.3 — qualité de rendu, travaux inutiles, benchmark et fuite mémoire | Fait               | Les trois lots sont livrés ; P12.2 reste sans gain mesurable dans le scénario dense                                     |
-| 4     | Validations visuelles et mesures sur GPU matériel                              | G4 KO / clôturé    | Mesures measure-only qualifiées ; revue humaine G4 défavorable conservée, aucune nouvelle campagne visuelle             |
-| 5     | 3D Tiles réels et raffinement des modèles concaves                             | Partiellement fait | b3dm réel qualifié measure-only (209 hits, 0 divergence) ; validation d'intégration et modèle concave encore ouverts    |
-| 6     | Push de la branche locale                                                      | Fait puis dépassé  | Force-push du 22 novembre ; 34 commits locaux depuis, aucun push ni merge ; `origin` en retard                          |
-| 7     | Gestion des collections d’entités (occulteurs et cycle de vie)                 | Fait               | Suivi optionnel, managers distincts par source CZML et collisions d’identifiants rejetées ; ADR-0009 et tests en place  |
-| 8     | Pistes d’optimisation du code et des algorithmes employés                      | Partiellement fait | Profilage P12.0 fait ; P12.2 montre que le surdraw domine et que ses leviers n'apportent rien au scénario de référence  |
-| 9     | Senseur dédié aux lobes d’antennes téléphoniques                               | Cadré              | ADR-0011 ; l’implémentation et la migration du prototype restent à faire                                                |
-| 10    | POC GPU measure-only                                                           | Clos               | G4 KO, G5 négative requalifiée, G6 non ouverte, ADR-0018 cadrée ; backend non adopté, worktree supprimé, branche gardée |
+| Ordre | Travail                                                                        | État               | Raison du rang                                                                                                                 |
+| ----- | ------------------------------------------------------------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| 0     | Révision du dessin de V avec GPU compute (producteur, kernels, publication)    | Clos               | Verdict `non_recevable` et diagnostic distinct du 24 novembre ; aucune adoption ni réouverture d'ADR, production CPU inchangée |
+| 1     | Dette documentaire (spec §§ 10–12, ADR-0008, protocole de benchmark)           | Fait               | Cohérence P12 rétablie, matrice incluse ; la dette `window.Cesium` est réglée (ADR-0010)                                       |
+| 2     | P12.0 — qualifier le banc de mesure GPU                                        | Fait               | Banc qualifié sur RTX 5060 / Chrome 158 ; 557 ms figés dans l'ADR-0008                                                         |
+| 3     | P12.1 à P12.3 — qualité de rendu, travaux inutiles, benchmark et fuite mémoire | Fait               | Les trois lots sont livrés ; P12.2 reste sans gain mesurable dans le scénario dense                                            |
+| 4     | Validations visuelles et mesures sur GPU matériel                              | G4 KO / clôturé    | Mesures measure-only qualifiées ; revue humaine G4 défavorable conservée, aucune nouvelle campagne visuelle                    |
+| 5     | 3D Tiles réels et raffinement des modèles concaves                             | Partiellement fait | b3dm réel qualifié measure-only (209 hits, 0 divergence) ; validation d'intégration et modèle concave encore ouverts           |
+| 6     | Push de la branche locale                                                      | Fait puis dépassé  | Force-push du 22 novembre ; 35 commits locaux depuis, aucun push ni merge ; `origin` en retard                                 |
+| 7     | Gestion des collections d’entités (occulteurs et cycle de vie)                 | Fait               | Suivi optionnel, managers distincts par source CZML et collisions d’identifiants rejetées ; ADR-0009 et tests en place         |
+| 8     | Pistes d’optimisation du code et des algorithmes employés                      | Partiellement fait | Profilage P12.0 fait ; P12.2 montre que le surdraw domine et que ses leviers n'apportent rien au scénario de référence         |
+| 9     | Senseur dédié aux lobes d’antennes téléphoniques                               | Cadré              | ADR-0011 ; l’implémentation et la migration du prototype restent à faire                                                       |
+| 10    | POC GPU measure-only                                                           | Clos               | G4 KO, G5 négative requalifiée, G6 non ouverte, ADR-0018 cadrée ; backend non adopté, worktree supprimé, branche gardée        |
 
 ## Révision du dessin de V avec GPU compute — point fondamental
 
-Ce point est transverse aux lots précédents et n'est pas couvert par la clôture
-du POC measure-only. Aujourd'hui, V est calculé sur CPU puis envoyé comme
+Ce point est transverse aux lots précédents et est désormais clos sur le
+verdict `non_recevable` du banc décisionnel et le diagnostic distinct de la
+non-déterminisme GPU. Aujourd'hui, V reste calculé sur CPU puis envoyé comme
 maillage. L'impact du POC sur l'
-[ADR-0006](decisions/ADR-0006-modele-senseur.md) identifie précisément la
-réouverture nécessaire : redéfinir le producteur de V, ses versions, son cache
-et le moment de publication. L'
+[ADR-0006](decisions/ADR-0006-modele-senseur.md) identifiait la réouverture
+envisagée : redéfinir le producteur de V, ses versions, son cache et le moment
+de publication. L'
 [audit compute WebGL2](technical/audit-compute-webgl2.md) montre que la
 finalisation du maillage n'est pas éligible sans rouvrir le contrat `HIGH`
-pixel-identique. La piste est désormais **cadrée et son protocole de mesure
-figé**, toujours sans prototype ni `src/`.
+pixel-identique. Le cadrage et le protocole de mesure restent figés, sans
+prototype ni `src/` adopté ; aucune réouverture d'ADR n'est engagée.
 
 - [x] Cadrer la révision du producteur de V, notamment le calcul du volume par
       GPU : comparer les deux variantes déjà identifiées — maillage publié après
@@ -154,14 +155,16 @@ figé**, toujours sans prototype ni `src/`.
       lecture et une décision formelle séparée. Le
       [cadrage du banc décisionnel](performance/cadrage-banc-decisionnel-producteur-v.md)
       fige les portes, la recevabilité, les postes, la règle de gain et les trois
-      verdicts avant toute mesure. Campagne et décision formelle restent en
-      attente. G4 reste KO, G5 reste négative, G6 n'est pas ouverte et ADR-0014
+      verdicts avant toute mesure. La campagne a eu lieu sous accord explicite
+      et s'est conclue le 24 novembre 2026 par le verdict `non_recevable`, avec
+      un gain intégré nul et aucune adoption ; la piste est depuis close sans
+      rejeu. G4 reste KO, G5 reste négative, G6 n'est pas ouverte et ADR-0014
       reste brouillon. Le harnais est livré sur la même branche avec
       `scripts/producteur-v-banc-decisionnel-lib.mjs` et
       `scripts/producteur-v-banc-decisionnel.mjs` : vérification par défaut des
       cinq portes, campagne conditionnée à `--executer` et à un accord explicite
-      hors dépôt, coût propre, gain sur médianes et trois verdicts figés. Aucune
-      campagne n'est lancée, aucun rapport n'est écrit et aucun gain n'est publié.
+      hors dépôt, coût propre, gain sur médianes et trois verdicts figés. Les
+      rapports sont archivés et aucun gain n'est publié.
 - [x] Ouvrir un diagnostic technique distinct de la non-déterminisme GPU après le
       verdict `non_recevable`, sans gain ni modification de `src/`. Le
       [cadrage](performance/diagnostic-non-determinisme-gpu-producteur-v.md)
@@ -347,7 +350,7 @@ exige une décision explicite.
 ## 4. Gestion de branche
 
 - [x] Décider du push de `open-sensor/bootstrap` : force-push avec lease effectué
-      le 22 novembre. Depuis, 34 commits locaux ajoutent les preuves et les
+      le 22 novembre. Depuis, 35 commits locaux ajoutent les preuves et les
       décisions du POC ; `origin/open-sensor/bootstrap` est en retard et aucun
       push ni merge n'est effectué.
 - [x] Arbitrer l’ancien stash `stash@{0}: On master: README.md` : il ne contenait
