@@ -103,12 +103,17 @@ export function lireJson(chemin) {
   return JSON.parse(readFileSync(chemin, "utf8"));
 }
 
-export function ecrireRapport(chemin, rapport) {
+export async function ecrireRapport(chemin, rapport) {
   const cible = join(process.cwd(), chemin);
   mkdirSync(dirname(cible), { recursive: true });
-  const contenu = prettier.format(`${JSON.stringify(rapport, null, 2)}\n`, {
-    parser: "json",
-  });
+  // Prettier 3 renvoie une Promise : l'attendre avant l'écriture synchrone,
+  // sinon `writeFileSync` recevrait la Promise au lieu du JSON formaté.
+  const contenu = await prettier.format(
+    `${JSON.stringify(rapport, null, 2)}\n`,
+    {
+      parser: "json",
+    },
+  );
   writeFileSync(cible, contenu, "utf8");
 }
 

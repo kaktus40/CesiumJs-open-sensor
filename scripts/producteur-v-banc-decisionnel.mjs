@@ -1085,9 +1085,9 @@ async function principal() {
   const campagne = await executerCampagne();
   const rapports = assemblerRapports(campagne, portes);
   for (const niveau of NIVEAUX) {
-    ecrireRapport(CHEMINS.rapports[niveau], rapports[niveau]);
+    await ecrireRapport(CHEMINS.rapports[niveau], rapports[niveau]);
   }
-  ecrireRapport(CHEMINS.rapports.verdict, rapports.verdict);
+  await ecrireRapport(CHEMINS.rapports.verdict, rapports.verdict);
   console.log(
     `Verdict : ${rapports.verdict.verdict} | gain intégré : ` +
       `${rapports.verdict.gainIntegre ?? "non calculé"} | ` +
