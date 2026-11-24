@@ -1,0 +1,53 @@
+{
+  "phase": 0,
+  "date": "2026-11-24T14:56:13.199Z",
+  "decision": {
+    "adr": "ADR-0021",
+    "chemin": "docs/decisions/ADR-0021-backend-calcul-producteur-v.md"
+  },
+  "qualification": {
+    "critere": "renderer matériel non logiciel",
+    "exclus": [
+      "SwiftShader",
+      "llvmpipe",
+      "softpipe",
+      "lavapipe",
+      "toute mention software"
+    ],
+    "raison": "Le rapport producteur-v-config.json enregistrait webgpu: false à cause d'une détection hors contexte sécurisé."
+  },
+  "environnement": {
+    "node": "v27.0.0-alpha.0.0.0",
+    "navigateur": "/usr/bin/google-chrome-stable",
+    "arguments": [
+      "--ozone-platform=x11",
+      "--enable-unsafe-webgpu",
+      "--enable-features=Vulkan"
+    ],
+    "headless": false,
+    "origine": "http://127.0.0.1:40573",
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "contexteSur": true,
+    "versionWebgpu": true,
+    "rendererWebgl": "ANGLE (Intel, Mesa Intel(R) Graphics (ARL), OpenGL 4.6)",
+    "webgl2": true,
+    "timerDisjoint": true,
+    "webgpu": true,
+    "adaptateurWebgpu": {
+      "vendor": "nvidia",
+      "architecture": "blackwell",
+      "device": "",
+      "description": ""
+    },
+    "niveauDetecte": "webgpu",
+    "ordreRepli": ["webgpu", "webgl2", "cpu"]
+  },
+  "perimetre": {
+    "producteur": "V uniquement",
+    "resolutionRequete": "256x256, non utilisee par le producteur de V",
+    "seuilGainIntegre": 25,
+    "baseline": "à rejouer sur ce banc avant tout calcul WebGPU"
+  },
+  "etat": "Phase 0 WebGPU qualifiée : détection matérielle, publication CPU obligatoire, aucun gain publié avant la Phase 5.",
+  "sha256": "45501a5321779ec21cff225ceab8a193897011784339ae855edf7c974a14e13f"
+}
