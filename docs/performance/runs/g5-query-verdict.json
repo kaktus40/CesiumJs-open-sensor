@@ -1,0 +1,73 @@
+{
+  "recordedAt": "2026-11-23T16:23:46.413Z",
+  "phase": "G5 — verdict de requalification de la requête",
+  "source": "scripts/consolidate-g5.mjs",
+  "frozenProtocol": "docs/performance/g5-query-protocol.md",
+  "inputs": {
+    "baseline": {
+      "report": "docs/performance/runs/query-benchmark-baseline-hardware.json",
+      "commit": "6543529",
+      "api": "DetailedSensor.viewOf() synchrone, un rayon origine senseur → cible",
+      "medianMs": 0.9000000022351742,
+      "runsMs": {
+        "runs": 3,
+        "minMs": 0.7999999970197678,
+        "medianMs": 0.9000000022351742,
+        "maxMs": 86.19999999925494
+      }
+    },
+    "denominator": {
+      "report": "docs/performance/runs/query-benchmark-hardware.json",
+      "definition": "coût propre de la requête exacte, rendu Cesium actif mais exclu comme poste commun",
+      "medianMs": 5565.300000000745,
+      "runsMs": {
+        "runs": 3,
+        "minMs": 5551.800000000745,
+        "medianMs": 5565.300000000745,
+        "maxMs": 5581.10000000149
+      }
+    },
+    "candidate": {
+      "report": "docs/performance/runs/query-benchmark-gpu-hardware.json",
+      "definition": "rasterisation GPU de la requête exacte (drapeau interne)",
+      "medianMs": 5911.800000000745,
+      "runsMs": {
+        "runs": 3,
+        "minMs": 5872.099999997765,
+        "medianMs": 5911.800000000745,
+        "maxMs": 6006.099999997765
+      },
+      "gpuTimings": {
+        "sensors": 500,
+        "candidates": 30350633,
+        "dispatchMs": 4.899999991059303,
+        "syncMs": 19.30000001192093,
+        "readbackMs": 1042.7999999932945
+      }
+    },
+    "gpuQualification": {
+      "report": "docs/performance/runs/visibility-query-gpu-qualification.json",
+      "accepted": true,
+      "backendIssues": {},
+      "oracleIssues": {}
+    }
+  },
+  "gains": {
+    "baselineToCandidatePercent": -656766.6650354035,
+    "baselineToCpuControlPercent": -618266.6651310192,
+    "gpuBackendDeltaPercent": -6.226079456632232
+  },
+  "verdict": {
+    "thresholdPercent": 25,
+    "criterionMet": false,
+    "gpuExactitudeQualified": true,
+    "backendAdopted": false,
+    "reason": "Gain net négatif : le backend GPU est plus coûteux que le chemin CPU exact et infiniment plus coûteux que l'ancienne requête un-rayon. Conformément à l'ADR-0018, il reste en attente et le chemin CPU demeure la référence."
+  },
+  "e2e": {
+    "visualCriterionPreserved": true,
+    "humanReviewPreserved": true,
+    "noNewTimingAssertion": true,
+    "noFirstFrameAssertion": true
+  }
+}

@@ -1,0 +1,318 @@
+{
+  "recordedAt": "2026-11-23T16:13:28.569Z",
+  "source": "scripts/qualify-visibility-query.mjs",
+  "criterion": "G3 : zéro désaccord hit/null, distance cible → origine dans max(1e-3 m, 1e-5 × distance), angles NED identiques. La convergence 256 × 256 vers la grille fine est qualifiée séparément.",
+  "tolerance": "max(1e-3 m, 1e-5 × distance)",
+  "protocol": {
+    "productionRasterSize": 256,
+    "oracleRasterSize": 512,
+    "scenarios": 12,
+    "renderer": "Node.js sans WebGL",
+    "timing": "aucune mesure"
+  },
+  "totals": {
+    "scenarios": 12,
+    "sensors": 12,
+    "comparisons": 12,
+    "issueCounts": {},
+    "samplingMismatches": 0,
+    "maxDistanceError": 0,
+    "maxBeamDistanceDelta": 0
+  },
+  "verdict": {
+    "implementation": "OK",
+    "convergence": "OK"
+  },
+  "implementation": [
+    {
+      "id": "ponctuel-degage",
+      "oracleSize": 256,
+      "sensors": 1,
+      "actualViews": 1,
+      "oracleViews": 1,
+      "comparisons": [
+        {
+          "id": "ponctuel-degage",
+          "sensorId": "p1",
+          "issues": [],
+          "beamDistanceDelta": 0
+        }
+      ],
+      "issueCounts": {},
+      "maxDistanceError": 0,
+      "maxBeamDistanceDelta": 0
+    },
+    {
+      "id": "ponctuel-ellipsoide",
+      "oracleSize": 256,
+      "sensors": 1,
+      "actualViews": 1,
+      "oracleViews": 1,
+      "comparisons": [
+        {
+          "id": "ponctuel-ellipsoide",
+          "sensorId": "p2",
+          "issues": [],
+          "beamDistanceDelta": null
+        }
+      ],
+      "issueCounts": {},
+      "maxDistanceError": 0,
+      "maxBeamDistanceDelta": null
+    },
+    {
+      "id": "ponctuel-entite",
+      "oracleSize": 256,
+      "sensors": 1,
+      "actualViews": 1,
+      "oracleViews": 1,
+      "comparisons": [
+        {
+          "id": "ponctuel-entite",
+          "sensorId": "p3",
+          "issues": [],
+          "beamDistanceDelta": 0
+        }
+      ],
+      "issueCounts": {},
+      "maxDistanceError": 0,
+      "maxBeamDistanceDelta": 0
+    },
+    {
+      "id": "ponctuel-terrain",
+      "oracleSize": 256,
+      "sensors": 1,
+      "actualViews": 1,
+      "oracleViews": 1,
+      "comparisons": [
+        {
+          "id": "ponctuel-terrain",
+          "sensorId": "p4",
+          "issues": [],
+          "beamDistanceDelta": null
+        }
+      ],
+      "issueCounts": {},
+      "maxDistanceError": 0,
+      "maxBeamDistanceDelta": null
+    },
+    {
+      "id": "ponctuel-tiles3d",
+      "oracleSize": 256,
+      "sensors": 1,
+      "actualViews": 1,
+      "oracleViews": 1,
+      "comparisons": [
+        {
+          "id": "ponctuel-tiles3d",
+          "sensorId": "p5",
+          "issues": [],
+          "beamDistanceDelta": null
+        }
+      ],
+      "issueCounts": {},
+      "maxDistanceError": 0,
+      "maxBeamDistanceDelta": null
+    },
+    {
+      "id": "boite-visible",
+      "oracleSize": 256,
+      "sensors": 1,
+      "actualViews": 1,
+      "oracleViews": 1,
+      "comparisons": [
+        {
+          "id": "boite-visible",
+          "sensorId": "v1",
+          "issues": [],
+          "beamDistanceDelta": 0
+        }
+      ],
+      "issueCounts": {},
+      "maxDistanceError": 0,
+      "maxBeamDistanceDelta": 0
+    },
+    {
+      "id": "boite-occluse",
+      "oracleSize": 256,
+      "sensors": 1,
+      "actualViews": 1,
+      "oracleViews": 1,
+      "comparisons": [
+        {
+          "id": "boite-occluse",
+          "sensorId": "v2",
+          "issues": [],
+          "beamDistanceDelta": null
+        }
+      ],
+      "issueCounts": {},
+      "maxDistanceError": 0,
+      "maxBeamDistanceDelta": null
+    },
+    {
+      "id": "mur-triangule",
+      "oracleSize": 256,
+      "sensors": 1,
+      "actualViews": 1,
+      "oracleViews": 1,
+      "comparisons": [
+        {
+          "id": "mur-triangule",
+          "sensorId": "v3",
+          "issues": [],
+          "beamDistanceDelta": 0
+        }
+      ],
+      "issueCounts": {},
+      "maxDistanceError": 0,
+      "maxBeamDistanceDelta": 0
+    },
+    {
+      "id": "ellipsoide-cible",
+      "oracleSize": 256,
+      "sensors": 1,
+      "actualViews": 1,
+      "oracleViews": 1,
+      "comparisons": [
+        {
+          "id": "ellipsoide-cible",
+          "sensorId": "v4",
+          "issues": [],
+          "beamDistanceDelta": 0
+        }
+      ],
+      "issueCounts": {},
+      "maxDistanceError": 0,
+      "maxBeamDistanceDelta": 0
+    },
+    {
+      "id": "cylindre-cible",
+      "oracleSize": 256,
+      "sensors": 1,
+      "actualViews": 1,
+      "oracleViews": 1,
+      "comparisons": [
+        {
+          "id": "cylindre-cible",
+          "sensorId": "v5",
+          "issues": [],
+          "beamDistanceDelta": 0
+        }
+      ],
+      "issueCounts": {},
+      "maxDistanceError": 0,
+      "maxBeamDistanceDelta": 0
+    },
+    {
+      "id": "plan-cible",
+      "oracleSize": 256,
+      "sensors": 1,
+      "actualViews": 1,
+      "oracleViews": 1,
+      "comparisons": [
+        {
+          "id": "plan-cible",
+          "sensorId": "v6",
+          "issues": [],
+          "beamDistanceDelta": 0
+        }
+      ],
+      "issueCounts": {},
+      "maxDistanceError": 0,
+      "maxBeamDistanceDelta": 0
+    },
+    {
+      "id": "mur-fin-convergence",
+      "oracleSize": 256,
+      "sensors": 1,
+      "actualViews": 1,
+      "oracleViews": 1,
+      "comparisons": [
+        {
+          "id": "mur-fin-convergence",
+          "sensorId": "v7",
+          "issues": [],
+          "beamDistanceDelta": 0
+        }
+      ],
+      "issueCounts": {},
+      "maxDistanceError": 0,
+      "maxBeamDistanceDelta": 0
+    }
+  ],
+  "convergence": [
+    {
+      "id": "ponctuel-degage",
+      "coarseSize": 256,
+      "fineSize": 512,
+      "mismatches": []
+    },
+    {
+      "id": "ponctuel-ellipsoide",
+      "coarseSize": 256,
+      "fineSize": 512,
+      "mismatches": []
+    },
+    {
+      "id": "ponctuel-entite",
+      "coarseSize": 256,
+      "fineSize": 512,
+      "mismatches": []
+    },
+    {
+      "id": "ponctuel-terrain",
+      "coarseSize": 256,
+      "fineSize": 512,
+      "mismatches": []
+    },
+    {
+      "id": "ponctuel-tiles3d",
+      "coarseSize": 256,
+      "fineSize": 512,
+      "mismatches": []
+    },
+    {
+      "id": "boite-visible",
+      "coarseSize": 256,
+      "fineSize": 512,
+      "mismatches": []
+    },
+    {
+      "id": "boite-occluse",
+      "coarseSize": 256,
+      "fineSize": 512,
+      "mismatches": []
+    },
+    {
+      "id": "mur-triangule",
+      "coarseSize": 256,
+      "fineSize": 512,
+      "mismatches": []
+    },
+    {
+      "id": "ellipsoide-cible",
+      "coarseSize": 256,
+      "fineSize": 512,
+      "mismatches": []
+    },
+    {
+      "id": "cylindre-cible",
+      "coarseSize": 256,
+      "fineSize": 512,
+      "mismatches": []
+    },
+    {
+      "id": "plan-cible",
+      "coarseSize": 256,
+      "fineSize": 512,
+      "mismatches": []
+    },
+    {
+      "id": "mur-fin-convergence",
+      "coarseSize": 256,
+      "fineSize": 512,
+      "mismatches": []
+    }
+  ]
+}

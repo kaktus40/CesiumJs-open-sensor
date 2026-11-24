@@ -2,10 +2,22 @@
 
 ## Statut
 
-**Brouillon rédigé le 23 novembre 2026, après cadrage explicite de
-l'utilisateur. Non implémentée dans `src/`.** Deux micro-bancs measure-only ont
-été exécutés hors production (`float32`, puis double-float) ; aucun prototype,
-aucun test de production ni changement de `src/` n'a été ajouté.
+**Rédigée le 23 novembre 2026, révisée le même jour par décision explicite de
+l'utilisateur (option A de l'
+[ADR-0016](ADR-0016-proposition-criteres-gpu-poc.md)).** Deux micro-bancs
+measure-only ont été exécutés hors production (`float32`, puis double-float)
+avant l'adoption. Le composant a depuis été implémenté dans `src/` par les lots 2
+à 5 de la branche `feat/gpu-occlusion-3dtiles` (contexte WebGL2, pipeline 3D
+Tiles, snapshot N-1, empreinte de maillage), sans push ni merge.
+
+La révision 1 ci-dessous reste l’autorité pour la définition de `d_cpu`
+(minimum exhaustif) et la tolérance `max(1e-3 m, 1e-5 × d_cpu)`. En revanche,
+le **contrat de requête `viewOf()` en snapshot N-1 synchrone** décrit aux
+paragraphes « Révision 1 » et « Stratégie asynchrone N-1 » est **remplacé par
+l’[ADR-0017](ADR-0017-requete-visibilite-globale-exacte.md)** : requête globale
+`SensorManager.viewOf()` en `Promise<SensorView[]>`, précise par rasterisation.
+Le snapshot N-1 reste valable pour le maillage V uniquement. Le reste du document
+conserve l’historique du cadrage initial.
 
 Les choix validés lors du cadrage sont :
 
@@ -21,9 +33,43 @@ Les choix validés lors du cadrage sont :
   l'oracle** et **gain net intégré d'au moins 25 %**, readback et rendu Cesium
   actif inclus.
 
-Cette ADR ne vaut pas accord d'implémentation. Toute modification de `src/`
-reste subordonnée à l'acceptation explicite de l'ADR, à la réussite de l'oracle
-et du banc matériel décrits ci-dessous, puis à un nouvel accord explicite.
+Cette ADR ne valait pas accord d'implémentation lors de sa rédaction. L'accord
+explicite, l'oracle révisé et le banc matériel ont été obtenus ensuite et ont
+permis les lots 2 à 5. Toute nouvelle modification de `src/` — en particulier le
+changement de surface publique décidé par l'ADR-0017 — reste subordonnée à un
+accord explicite distinct.
+
+## Révision 1 — 23 novembre 2026
+
+L'utilisateur a adopté l'
+[option A de l'ADR-0016](ADR-0016-proposition-criteres-gpu-poc.md) après la
+qualification matérielle du POC. Cette révision explicite remplace la définition
+initiale de `d_cpu` et fixe le contrat `viewOf()` :
+
+- `d_cpu` désigne le **minimum exhaustif** sur tous les occulteurs candidats, tel
+  que calculé par `computeExhaustiveMin`, et non la distance retournée par le
+  visiteur CPU à arrêt anticipé ;
+- l'arrêt anticipé du visiteur CPU reste autorisé pour le rendu CPU actuel, mais
+  il n'est plus la référence de comparaison pour un moteur qui ne l'implémente
+  pas ;
+- le critère de distance devient
+  `|d_gpu - d_cpu| ≤ max(1e-3 m, 1e-5 × d_cpu)` avec cette définition révisée de
+  `d_cpu` ; zéro désaccord hit/null reste exigé ;
+- les 146 écarts mesurés dans le POC sont archivés comme divergence entre le
+  visiteur CPU et le minimum exhaustif, et non comme échec du noyau GPU ;
+- le contrat `viewOf()` alors retenu était le **snapshot N-1 synchrone** avec
+  fraîcheur explicite (`stale`/`inFlight`), plutôt que la `Promise` explicite —
+  **remplacé depuis par l’ADR-0017** pour les requêtes ;
+- la campagne matérielle P12.0 déjà exécutée sur RTX 5060 confirme le gain net
+  intégré à 99,47 % sur le sampler remplacé, avec rendu Cesium actif et timer
+  GPU. Une nouvelle référence `HIGH` devra néanmoins être archivée avant toute
+  modification de production.
+
+Cette révision n'autorise pas encore d'implémentation dans `src/`, y compris
+l'exigence d'un nouvel accord explicite avant modification de production, de la
+revue humaine, du
+critère visuel automatique et de l'absence d'assertion e2e dépendante du timing
+ou de la première frame. Les autres dispositions de l'ADR restent en vigueur.
 
 ## Contexte
 
@@ -90,7 +136,13 @@ La première cible est le **sampler 3D Tiles** :
 ### Stratégie asynchrone N-1
 
 Le résultat GPU calculé pendant la frame `N` est consommé pendant la frame
-`N+1` par `viewOf()` et par la construction du maillage V.
+`N+1` par la construction du maillage V. La révision 1 avait fixé le contrat de
+requête : `viewOf()` restait **synchrone en snapshot N-1** avec fraîcheur
+explicite, et la `Promise` explicite n’était pas retenue. **Ce contrat de requête
+est remplacé par l’ADR-0017** : la requête devient `SensorManager.viewOf()` en
+`Promise<SensorView[]>`, calculée à la demande par rasterisation exacte. Le
+snapshot N-1 et la latence d’une frame ci-dessous ne s’appliquent plus qu’au
+maillage V.
 
 Conséquences :
 
@@ -135,8 +187,10 @@ GPU doit être arrêté et l'ADR révisée avant implémentation.
 
 ## Oracle CPU
 
-Le CPU reste la référence. L'oracle doit être exécuté avant tout banc matériel
-et avant tout prototype dans `src/`. Le volet measure-only est déjà produit :
+Le CPU reste la référence. Depuis la révision 1, sa distance de référence `d_cpu`
+est le minimum exhaustif, non la distance du visiteur à arrêt anticipé. L'oracle
+doit être exécuté avant tout banc matériel et avant tout prototype dans `src/`.
+Le volet measure-only est déjà produit :
 [tiles3d-cpu-oracle.md](../performance/tiles3d-cpu-oracle.md) archive trois jeux
 déterministes (6 144 rayons, 2 567 hits) et les distances calculées par le
 sampler de production. Le micro-banc GPU consomme ces mêmes jeux.
@@ -154,7 +208,8 @@ Le nombre de directions, de proxies et de nœuds BVH est archivé.
 
 - **Classification** : aucun désaccord hit / pas de hit sur toutes les
   directions comparées. Zéro désaccord toléré.
-- **Distance** : `|d_gpu - d_cpu| ≤ max(1e-3 m, 1e-5 × d_cpu)` pour les hits.
+- **Distance (révision 1)** : `|d_gpu - d_cpu| ≤ max(1e-3 m, 1e-5 × d_cpu)`
+  pour les hits, où `d_cpu` est le minimum exhaustif défini dans la révision 1.
   Le p95 et l'écart maximal sont archivés même si le critère est respecté.
 - **Périmés** : en scène statique, aucun résultat ne doit être marqué périmé ;
   en scène mutée, le repli CPU doit reproduire exactement le résultat CPU de
@@ -219,8 +274,8 @@ tant que non-régression pixel-identique, puisque l'invariant est rouvert.
 
 Le passage GPU n'est adopté que si, sur le scénario `tiles3d` à 500 senseurs :
 
-- l'oracle donne **zéro désaccord de classification** et respecte la tolérance
-  de distance ci-dessus ;
+- l'oracle révisé donne **zéro désaccord de classification** et respecte la
+  tolérance de distance ci-dessus avec `d_cpu` = minimum exhaustif ;
 - le **gain net intégré est d'au moins 25 %** par rapport à la médiane CPU de
   1 615 ms, en incluant création/soumission GPU, synchronisation, readback,
   upload, consommation N-1 et rendu Cesium actif.
@@ -252,8 +307,8 @@ Le gain brut du noyau GPU seul ne suffit pas. Si le gain net est inférieur à
   empreinte trop fine recrée les primitives à chaque frame.
 - **Contextes multiples** : un contexte par manager peut consommer des
   ressources GPU non négligeables si plusieurs managers coexistent.
-- **Précision** : la tolérance de distance proposée reste une hypothèse à
-  vérifier par l'oracle ; si elle échoue, l'ADR doit être révisée.
+- **Précision** : la tolérance de distance est vérifiée par l'oracle révisé ;
+  elle n'est pas assouplie, seule la définition de `d_cpu` a changé.
 - **Activation automatique** : le chemin GPU devient le comportement par défaut
   dès implémentation ; le repli CPU doit être silencieux, testé et sans
   régression fonctionnelle.
@@ -265,7 +320,8 @@ Le gain brut du noyau GPU seul ne suffit pas. Si le gain net est inférieur à
   terrain, de `beginScan` ou de `finalizeMesh`.
 - Pas de modification de la chaîne 3D Tiles CPU hors résultat du sampler.
 - Pas d'exposition publique de `reset()` / `dispose()` CZML.
-- Pas de commit ni push sans accord explicite.
+- Pas de push ni de merge sans accord explicite ; le commit local du POC a été
+  autorisé séparément et ne modifie pas `src/`.
 
 ## Références
 
@@ -275,3 +331,6 @@ Le gain brut du noyau GPU seul ne suffit pas. Si le gain net est inférieur à
 - [ADR-0012 — Réduction globale de résolution](ADR-0012-resolution-globale-performances.md)
 - [ADR-0013 — Précalcul des positions d'horizon](ADR-0013-precalcul-positions-horizon.md)
 - [ADR-0014 — Alignement horizon GPU/CPU](ADR-0014-alignement-horizon-gpu-sur-cpu.md)
+- [ADR-0016 — Critères d’adoption du POC](ADR-0016-proposition-criteres-gpu-poc.md)
+- [Qualification matérielle du POC](../performance/poc-hardware-qualification.md)
+- [Dossier d’implémentation du chemin GPU](../technical/poc-gpu-implementation-dossier.md)

@@ -1,0 +1,111 @@
+{
+  "recordedAt": "2026-11-23T12:18:24.772Z",
+  "phase": "POC phase 6 — critères intégrés et qualification",
+  "source": "scripts/poc-integrated.mjs",
+  "baseline": {
+    "commit": "d12733a",
+    "tag": "reference-pre-poc"
+  },
+  "qualification": "matériel NVIDIA, protocole P12.0 à confirmer",
+  "environment": {
+    "node": "v27.0.0-alpha.0.0.0",
+    "browserMode": "hardware",
+    "browserExecutable": "/home/abdou/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+    "browserArguments": ["--ozone-platform=x11"],
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "canvas": "1280x720",
+    "timer": true,
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)",
+    "cesiumVersion": "1.147.0"
+  },
+  "frozenCriteria": {
+    "classificationMismatchAllowed": 0,
+    "distanceToleranceMeters": 0.001,
+    "distanceToleranceRelative": 0.00001,
+    "netGainPercentRequired": 25,
+    "source": "ADR-0015"
+  },
+  "protocol": [
+    "Le scénario baseline construit 500 DetailedSensor avec le sampler CPU 3D Tiles de production, 200 proxies et un volume Cesium actif, puis appelle viewer.render().",
+    "Le gain porte sur le remplacement du sampler CPU 3D Tiles (582,91 ms à 500 senseurs dans le banc CPU archivé) par le pipeline GPU archivé (passe 1, kernel 3D Tiles, réduction), la publication du snapshot et le readback complet archivés.",
+    "Le coût de construction des volumes et le rendu Cesium sont identiques dans les deux scénarios : ils sont mesurés dans le navigateur mais exclus du gain, qui porte sur l'occlusion remplacée.",
+    "Les mesures de pipeline, publication et readback sont reprises des rapports archivés des phases 3 et 4, non remesurées ici, pour éviter de mélanger les qualifications.",
+    "Le rendu Cesium est actif dans le scénario navigateur : useDefaultRenderLoop=false, requestRenderMode=false et appel explicite à viewer.render().",
+    "Aucune assertion de timing ni dépendance à la première frame n'est introduite dans la suite e2e.",
+    "Les critères d'exactitude sont évalués avant toute lecture de gain."
+  ],
+  "scenario": {
+    "name": "tiles3d",
+    "sensorCount": 500,
+    "proxyCount": 200,
+    "rayCount": 2048,
+    "hitCount": 1095,
+    "inputHash": "7d9d725a050abf4dc9b817b7f68648e6b9f506ed16ad8efe1fe6d907d62a3678"
+  },
+  "timing": {
+    "browser": {
+      "volumeConstructionMs": {
+        "runs": 3,
+        "minMs": 348.9000000022352,
+        "medianMs": 349.80000000074506,
+        "maxMs": 362.19999999925494
+      },
+      "renderMs": {
+        "runs": 3,
+        "minMs": 324.90576,
+        "medianMs": 325.465664,
+        "maxMs": 328.218656
+      },
+      "renderMode": "gpu-timer",
+      "renderActive": true
+    },
+    "occlusion": {
+      "baseline": {
+        "source": "docs/performance/runs/cpu-scenarios.json",
+        "scenario": "tiles3d",
+        "sensorCount": 500,
+        "samplerMs": 582.907,
+        "fullCpuScenarioMs": 1615.350828
+      },
+      "poc": {
+        "pipelineMedianMs": 2.699999999254942,
+        "snapshotPublishMs": 0.10780700000032084,
+        "fullReadbackMs": 0.30000000074505806,
+        "totalMs": 3.107807000000321
+      },
+      "gainPercent": 99.4668434244227
+    }
+  },
+  "accuracy": {
+    "frozenCriteria": {
+      "zeroHitNullMismatch": true,
+      "adrDistanceTolerance": {
+        "meters": 0.001,
+        "relative": 0.00001,
+        "source": "ADR-0015, non révisée"
+      },
+      "adrDistanceRespected": false,
+      "classifiedAndDistanceMismatches": 146,
+      "sourceMismatchNote": "146 divergences de distance/identifiant avec l'oracle sont dues à l'arrêt anticipé non global du visiteur CPU (phase 3), publiées et non corrigées silencieusement."
+    },
+    "coherence": {
+      "meshVsGpuMismatches": 0,
+      "queryVsGpuMismatches": 0,
+      "exhaustiveMismatches": 0,
+      "complete": true
+    },
+    "eligible": false,
+    "hardwareQualified": true
+  },
+  "e2e": {
+    "visualCriterionPreserved": true,
+    "humanReviewPreserved": true,
+    "noNewTimingAssertion": true,
+    "noFirstFrameAssertion": true
+  },
+  "conclusion": {
+    "criterionMet": false,
+    "reason": "Les critères d'exactitude ADR-0015 ne sont pas remplis : le gain calculé reste exploratoire et n'est pas retenu.",
+    "gainPercent": null
+  }
+}

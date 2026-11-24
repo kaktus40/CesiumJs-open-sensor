@@ -1,0 +1,379 @@
+{
+  "recordedAt": "2026-11-24T09:36:59.071Z",
+  "phase": "G3 — exactitude du backend GPU de la requête",
+  "source": "scripts/qualify-query-gpu.mjs",
+  "criterion": "Zéro désaccord GPU/CPU et GPU/oracle sur les douze scénarios G3 : hit/null, occluded, distance max(1e-3 m, 1e-5 × distance), angles NED 1e-9, facette et beamDistance.",
+  "environment": {
+    "node": "v27.0.0-alpha.0.0.0",
+    "browserExecutable": "/home/abdou/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+    "browserArguments": ["--ozone-platform=x11"],
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "webgl2": true,
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)",
+    "cesiumVersion": null
+  },
+  "protocol": {
+    "productionRasterSize": 256,
+    "oracleRasterSize": 256,
+    "render": "aucun viewer : contexte WebGL2 de calcul dédié",
+    "timing": "aucune mesure",
+    "gpuMustBeExercised": true
+  },
+  "scenarios": [
+    {
+      "id": "ponctuel-degage",
+      "volumetric": false,
+      "gpuUsed": false,
+      "gpuTimings": null,
+      "gpuViews": 1,
+      "cpuViews": 1,
+      "oracleViews": 1,
+      "backendIssues": {},
+      "oracleIssues": {},
+      "backendComparisons": [
+        {
+          "sensorId": "p1",
+          "issues": []
+        }
+      ],
+      "oracleComparisons": [
+        {
+          "id": "ponctuel-degage",
+          "sensorId": "p1",
+          "issues": [],
+          "beamDistanceDelta": 0
+        }
+      ]
+    },
+    {
+      "id": "ponctuel-ellipsoide",
+      "volumetric": false,
+      "gpuUsed": false,
+      "gpuTimings": null,
+      "gpuViews": 1,
+      "cpuViews": 1,
+      "oracleViews": 1,
+      "backendIssues": {},
+      "oracleIssues": {},
+      "backendComparisons": [
+        {
+          "sensorId": "p2",
+          "issues": []
+        }
+      ],
+      "oracleComparisons": [
+        {
+          "id": "ponctuel-ellipsoide",
+          "sensorId": "p2",
+          "issues": [],
+          "beamDistanceDelta": null
+        }
+      ]
+    },
+    {
+      "id": "ponctuel-entite",
+      "volumetric": false,
+      "gpuUsed": false,
+      "gpuTimings": null,
+      "gpuViews": 1,
+      "cpuViews": 1,
+      "oracleViews": 1,
+      "backendIssues": {},
+      "oracleIssues": {},
+      "backendComparisons": [
+        {
+          "sensorId": "p3",
+          "issues": []
+        }
+      ],
+      "oracleComparisons": [
+        {
+          "id": "ponctuel-entite",
+          "sensorId": "p3",
+          "issues": [],
+          "beamDistanceDelta": 0
+        }
+      ]
+    },
+    {
+      "id": "ponctuel-terrain",
+      "volumetric": false,
+      "gpuUsed": false,
+      "gpuTimings": null,
+      "gpuViews": 1,
+      "cpuViews": 1,
+      "oracleViews": 1,
+      "backendIssues": {},
+      "oracleIssues": {},
+      "backendComparisons": [
+        {
+          "sensorId": "p4",
+          "issues": []
+        }
+      ],
+      "oracleComparisons": [
+        {
+          "id": "ponctuel-terrain",
+          "sensorId": "p4",
+          "issues": [],
+          "beamDistanceDelta": null
+        }
+      ]
+    },
+    {
+      "id": "ponctuel-tiles3d",
+      "volumetric": false,
+      "gpuUsed": false,
+      "gpuTimings": null,
+      "gpuViews": 1,
+      "cpuViews": 1,
+      "oracleViews": 1,
+      "backendIssues": {},
+      "oracleIssues": {},
+      "backendComparisons": [
+        {
+          "sensorId": "p5",
+          "issues": []
+        }
+      ],
+      "oracleComparisons": [
+        {
+          "id": "ponctuel-tiles3d",
+          "sensorId": "p5",
+          "issues": [],
+          "beamDistanceDelta": null
+        }
+      ]
+    },
+    {
+      "id": "boite-visible",
+      "volumetric": true,
+      "gpuUsed": true,
+      "gpuTimings": {
+        "sensors": 1,
+        "candidates": 49156,
+        "dispatchMs": 0,
+        "syncMs": 0,
+        "readbackMs": 5.5
+      },
+      "gpuViews": 1,
+      "cpuViews": 1,
+      "oracleViews": 1,
+      "backendIssues": {},
+      "oracleIssues": {},
+      "backendComparisons": [
+        {
+          "sensorId": "v1",
+          "issues": []
+        }
+      ],
+      "oracleComparisons": [
+        {
+          "id": "boite-visible",
+          "sensorId": "v1",
+          "issues": [],
+          "beamDistanceDelta": 0
+        }
+      ]
+    },
+    {
+      "id": "boite-occluse",
+      "volumetric": true,
+      "gpuUsed": true,
+      "gpuTimings": {
+        "sensors": 1,
+        "candidates": 49156,
+        "dispatchMs": 0,
+        "syncMs": 0,
+        "readbackMs": 1.1000000005587935
+      },
+      "gpuViews": 1,
+      "cpuViews": 1,
+      "oracleViews": 1,
+      "backendIssues": {},
+      "oracleIssues": {},
+      "backendComparisons": [
+        {
+          "sensorId": "v2",
+          "issues": []
+        }
+      ],
+      "oracleComparisons": [
+        {
+          "id": "boite-occluse",
+          "sensorId": "v2",
+          "issues": [],
+          "beamDistanceDelta": null
+        }
+      ]
+    },
+    {
+      "id": "mur-triangule",
+      "volumetric": true,
+      "gpuUsed": true,
+      "gpuTimings": {
+        "sensors": 1,
+        "candidates": 52094,
+        "dispatchMs": 0,
+        "syncMs": 0.2999999998137355,
+        "readbackMs": 1.2000000001862645
+      },
+      "gpuViews": 1,
+      "cpuViews": 1,
+      "oracleViews": 1,
+      "backendIssues": {},
+      "oracleIssues": {},
+      "backendComparisons": [
+        {
+          "sensorId": "v3",
+          "issues": []
+        }
+      ],
+      "oracleComparisons": [
+        {
+          "id": "mur-triangule",
+          "sensorId": "v3",
+          "issues": [],
+          "beamDistanceDelta": 0
+        }
+      ]
+    },
+    {
+      "id": "ellipsoide-cible",
+      "volumetric": true,
+      "gpuUsed": true,
+      "gpuTimings": {
+        "sensors": 1,
+        "candidates": 49049,
+        "dispatchMs": 0,
+        "syncMs": 0,
+        "readbackMs": 1
+      },
+      "gpuViews": 1,
+      "cpuViews": 1,
+      "oracleViews": 1,
+      "backendIssues": {},
+      "oracleIssues": {},
+      "backendComparisons": [
+        {
+          "sensorId": "v4",
+          "issues": []
+        }
+      ],
+      "oracleComparisons": [
+        {
+          "id": "ellipsoide-cible",
+          "sensorId": "v4",
+          "issues": [],
+          "beamDistanceDelta": 0
+        }
+      ]
+    },
+    {
+      "id": "cylindre-cible",
+      "volumetric": true,
+      "gpuUsed": true,
+      "gpuTimings": {
+        "sensors": 1,
+        "candidates": 49080,
+        "dispatchMs": 0,
+        "syncMs": 0,
+        "readbackMs": 1.400000000372529
+      },
+      "gpuViews": 1,
+      "cpuViews": 1,
+      "oracleViews": 1,
+      "backendIssues": {},
+      "oracleIssues": {},
+      "backendComparisons": [
+        {
+          "sensorId": "v5",
+          "issues": []
+        }
+      ],
+      "oracleComparisons": [
+        {
+          "id": "cylindre-cible",
+          "sensorId": "v5",
+          "issues": [],
+          "beamDistanceDelta": 0
+        }
+      ]
+    },
+    {
+      "id": "plan-cible",
+      "volumetric": true,
+      "gpuUsed": false,
+      "gpuTimings": {
+        "sensors": 0,
+        "candidates": 0,
+        "dispatchMs": 0,
+        "syncMs": 0,
+        "readbackMs": 0
+      },
+      "gpuViews": 1,
+      "cpuViews": 1,
+      "oracleViews": 1,
+      "backendIssues": {},
+      "oracleIssues": {},
+      "backendComparisons": [
+        {
+          "sensorId": "v6",
+          "issues": []
+        }
+      ],
+      "oracleComparisons": [
+        {
+          "id": "plan-cible",
+          "sensorId": "v6",
+          "issues": [],
+          "beamDistanceDelta": 0
+        }
+      ]
+    },
+    {
+      "id": "mur-fin-convergence",
+      "volumetric": true,
+      "gpuUsed": true,
+      "gpuTimings": {
+        "sensors": 1,
+        "candidates": 45996,
+        "dispatchMs": 0,
+        "syncMs": 0,
+        "readbackMs": 1.5
+      },
+      "gpuViews": 1,
+      "cpuViews": 1,
+      "oracleViews": 1,
+      "backendIssues": {},
+      "oracleIssues": {},
+      "backendComparisons": [
+        {
+          "sensorId": "v7",
+          "issues": []
+        }
+      ],
+      "oracleComparisons": [
+        {
+          "id": "mur-fin-convergence",
+          "sensorId": "v7",
+          "issues": [],
+          "beamDistanceDelta": 0
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "scenarios": 12,
+    "volumetricScenarios": 7,
+    "gpuSensors": 6,
+    "backendIssues": {},
+    "oracleIssues": {}
+  },
+  "verdict": {
+    "backend": "OK",
+    "oracle": "OK",
+    "gpuExercised": true
+  },
+  "accepted": true
+}

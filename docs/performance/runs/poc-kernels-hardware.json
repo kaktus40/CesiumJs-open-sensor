@@ -1,0 +1,411 @@
+{
+  "recordedAt": "2026-11-23T12:18:00.526Z",
+  "phase": "POC phase 3 — kernels par type et synthèse min(t)",
+  "source": "scripts/poc-kernels.mjs",
+  "baseline": {
+    "commit": "d12733a",
+    "tag": "reference-pre-poc"
+  },
+  "qualification": "matériel NVIDIA, à enregistrer selon le protocole P12.0",
+  "environment": {
+    "node": "v27.0.0-alpha.0.0.0",
+    "browserMode": "hardware",
+    "browserExecutable": "/home/abdou/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+    "browserArguments": ["--ozone-platform=x11"],
+    "webgl2": true,
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "renderer": "WebKit WebGL",
+    "unmaskedRenderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)"
+  },
+  "contract": {
+    "kernelOutput": "(t, type, id) avec t > 0 pour un hit",
+    "synthesis": "min(t) global, sans arrêt anticipé",
+    "implementedKernels": ["3D Tiles : sphère puis OBB"],
+    "pendingKernels": [
+      "ellipsoïde",
+      "OBB générique",
+      "cylindre",
+      "plan",
+      "triangles de mur",
+      "terrain / horizon"
+    ],
+    "precision": "float32 pour les paramètres de kernel"
+  },
+  "methodology": [
+    "Chaînage réel : la passe 1 WebGL2 produit les masques, le kernel 3D Tiles les consomme, puis la réduction calcule min(t).",
+    "La synthèse ne s'arrête jamais sur le premier hit : elle explore tous les candidats proposés par la passe 1.",
+    "Deux comparaisons sont publiées : contre l'oracle ADR-0015 qui conserve l'arrêt anticipé, et contre un minimum exhaustif CPU sans arrêt.",
+    "Une divergence de distance avec l'oracle est attendue lorsque l'arrêt anticipé n'était pas globalement ordonné ; elle est documentée, pas corrigée.",
+    "Les temps ne couvrent pas la construction de V, le readback vers l'API publique ni le rendu Cesium."
+  ],
+  "runsPerDataset": 3,
+  "warmupRuns": 1,
+  "datasets": [
+    {
+      "name": "synthetique-200",
+      "inputHash": "7d9d725a050abf4dc9b817b7f68648e6b9f506ed16ad8efe1fe6d907d62a3678",
+      "rayCount": 2048,
+      "proxyCount": 200,
+      "gpuType": 2,
+      "kernelCount": 1,
+      "uploadMs": 0.30000000074505806,
+      "uploadedBytes": 103936,
+      "timings": {
+        "broadPhase": {
+          "runs": 3,
+          "minMs": 0.19999999925494194,
+          "medianMs": 0.19999999925494194,
+          "maxMs": 0.4000000022351742
+        },
+        "kernel": {
+          "runs": 3,
+          "minMs": 0.5999999977648258,
+          "medianMs": 1.8999999985098839,
+          "maxMs": 2
+        },
+        "reduction": {
+          "runs": 3,
+          "minMs": 0.29999999701976776,
+          "medianMs": 0.6000000014901161,
+          "maxMs": 1.9000000022351742
+        },
+        "total": {
+          "runs": 3,
+          "minMs": 1.3999999985098839,
+          "medianMs": 2.699999999254942,
+          "maxMs": 4
+        }
+      },
+      "oracleComparison": {
+        "raysCompared": 2048,
+        "classificationMismatches": 0,
+        "distanceMismatches": 12,
+        "idMismatches": 12,
+        "maxAbsoluteErrorMeters": 3510.7551396289546,
+        "examples": [
+          {
+            "ray": 663,
+            "referenceDistance": 10547.375548631557,
+            "actualDistance": 9802.232421875,
+            "delta": 745.1431267565567,
+            "tolerance": 0.10547375548631557
+          },
+          {
+            "ray": 954,
+            "referenceDistance": 9365.250146707695,
+            "actualDistance": 7829.13916015625,
+            "delta": 1536.1109865514445,
+            "tolerance": 0.09365250146707696
+          },
+          {
+            "ray": 989,
+            "referenceDistance": 9922.740979472705,
+            "actualDistance": 6411.98583984375,
+            "delta": 3510.7551396289546,
+            "tolerance": 0.09922740979472705
+          },
+          {
+            "ray": 1026,
+            "referenceDistance": 8255.019269498047,
+            "actualDistance": 5916.75537109375,
+            "delta": 2338.263898404297,
+            "tolerance": 0.08255019269498047
+          },
+          {
+            "ray": 1170,
+            "referenceDistance": 8220.343171991228,
+            "actualDistance": 5888.56005859375,
+            "delta": 2331.783113397478,
+            "tolerance": 0.08220343171991229
+          },
+          {
+            "ray": 1242,
+            "referenceDistance": 9429.215640311015,
+            "actualDistance": 7883.44677734375,
+            "delta": 1545.7688629672648,
+            "tolerance": 0.09429215640311016
+          },
+          {
+            "ray": 1509,
+            "referenceDistance": 9337.906833255056,
+            "actualDistance": 7801.22802734375,
+            "delta": 1536.678805911306,
+            "tolerance": 0.09337906833255057
+          },
+          {
+            "ray": 1574,
+            "referenceDistance": 10449.990701314417,
+            "actualDistance": 8758.8681640625,
+            "delta": 1691.1225372519166,
+            "tolerance": 0.10449990701314417
+          },
+          {
+            "ray": 1688,
+            "referenceDistance": 9722.545165175996,
+            "actualDistance": 6375.669921875,
+            "delta": 3346.875243300996,
+            "tolerance": 0.09722545165175997
+          },
+          {
+            "ray": 1938,
+            "referenceDistance": 10511.807552824273,
+            "actualDistance": 9765.9580078125,
+            "delta": 745.8495450117734,
+            "tolerance": 0.10511807552824275
+          },
+          {
+            "ray": 1996,
+            "referenceDistance": 9374.718292112342,
+            "actualDistance": 7833.99755859375,
+            "delta": 1540.7207335185922,
+            "tolerance": 0.09374718292112343
+          },
+          {
+            "ray": 2024,
+            "referenceDistance": 6025.885638134659,
+            "actualDistance": 4556.5751953125,
+            "delta": 1469.3104428221586,
+            "tolerance": 0.06025885638134659
+          }
+        ],
+        "pass": false
+      },
+      "exhaustiveComparison": {
+        "raysCompared": 2048,
+        "classificationMismatches": 0,
+        "distanceMismatches": 0,
+        "idMismatches": 0,
+        "maxAbsoluteErrorMeters": 0.002421304987365147,
+        "examples": [],
+        "pass": true
+      }
+    },
+    {
+      "name": "synthetique-400-dense",
+      "inputHash": "cb19d9473c8665361772eba14b90c75b369dd0559b802e5b0c6706fe375ba806",
+      "rayCount": 2048,
+      "proxyCount": 400,
+      "gpuType": 2,
+      "kernelCount": 1,
+      "uploadMs": 0.09999999776482582,
+      "uploadedBytes": 142336,
+      "timings": {
+        "broadPhase": {
+          "runs": 3,
+          "minMs": 0.9000000022351742,
+          "medianMs": 1.199999999254942,
+          "maxMs": 2.5
+        },
+        "kernel": {
+          "runs": 3,
+          "minMs": 0.30000000074505806,
+          "medianMs": 0.3999999985098839,
+          "maxMs": 2.800000000745058
+        },
+        "reduction": {
+          "runs": 3,
+          "minMs": 0.30000000074505806,
+          "medianMs": 1.199999999254942,
+          "maxMs": 1.699999999254942
+        },
+        "total": {
+          "runs": 3,
+          "minMs": 2.5,
+          "medianMs": 3.199999999254942,
+          "maxMs": 5.600000001490116
+        }
+      },
+      "oracleComparison": {
+        "raysCompared": 2048,
+        "classificationMismatches": 0,
+        "distanceMismatches": 131,
+        "idMismatches": 131,
+        "maxAbsoluteErrorMeters": 2606.3709936802143,
+        "examples": [
+          {
+            "ray": 4,
+            "referenceDistance": 5009.591789663089,
+            "actualDistance": 4442.361328125,
+            "delta": 567.230461538089,
+            "tolerance": 0.05009591789663089
+          },
+          {
+            "ray": 6,
+            "referenceDistance": 4769.641325823907,
+            "actualDistance": 3116.65283203125,
+            "delta": 1652.9884937926572,
+            "tolerance": 0.047696413258239076
+          },
+          {
+            "ray": 9,
+            "referenceDistance": 5362.51810881094,
+            "actualDistance": 4788.33349609375,
+            "delta": 574.1846127171902,
+            "tolerance": 0.05362518108810941
+          },
+          {
+            "ray": 21,
+            "referenceDistance": 4007.9493327680616,
+            "actualDistance": 3331.38232421875,
+            "delta": 676.5670085493116,
+            "tolerance": 0.04007949332768062
+          },
+          {
+            "ray": 48,
+            "referenceDistance": 4988.394636465541,
+            "actualDistance": 3467.316162109375,
+            "delta": 1521.0784743561662,
+            "tolerance": 0.049883946364655415
+          },
+          {
+            "ray": 51,
+            "referenceDistance": 4800.295744239106,
+            "actualDistance": 3496.875,
+            "delta": 1303.4207442391062,
+            "tolerance": 0.04800295744239107
+          },
+          {
+            "ray": 55,
+            "referenceDistance": 3906.4610909768007,
+            "actualDistance": 3197.47509765625,
+            "delta": 708.9859933205507,
+            "tolerance": 0.03906461090976801
+          },
+          {
+            "ray": 61,
+            "referenceDistance": 4756.700358187664,
+            "actualDistance": 3105.51025390625,
+            "delta": 1651.1901042814143,
+            "tolerance": 0.04756700358187665
+          },
+          {
+            "ray": 78,
+            "referenceDistance": 4299.269856109892,
+            "actualDistance": 3878.727783203125,
+            "delta": 420.5420729067673,
+            "tolerance": 0.04299269856109893
+          },
+          {
+            "ray": 91,
+            "referenceDistance": 4773.577700025861,
+            "actualDistance": 3893.304443359375,
+            "delta": 880.2732566664863,
+            "tolerance": 0.04773577700025862
+          },
+          {
+            "ray": 96,
+            "referenceDistance": 5563.27750364061,
+            "actualDistance": 3745.616943359375,
+            "delta": 1817.6605602812351,
+            "tolerance": 0.0556327750364061
+          },
+          {
+            "ray": 116,
+            "referenceDistance": 4508.558180738051,
+            "actualDistance": 2942.7109375,
+            "delta": 1565.8472432380513,
+            "tolerance": 0.045085581807380516
+          }
+        ],
+        "pass": false
+      },
+      "exhaustiveComparison": {
+        "raysCompared": 2048,
+        "classificationMismatches": 0,
+        "distanceMismatches": 0,
+        "idMismatches": 0,
+        "maxAbsoluteErrorMeters": 0.0013094769210511004,
+        "examples": [],
+        "pass": true
+      }
+    },
+    {
+      "name": "fixture-derivee-72",
+      "inputHash": "55ed1750a79f498f589759ba120560ce3f8dc4a8b6e062927f7067447a4b637d",
+      "rayCount": 2048,
+      "proxyCount": 72,
+      "gpuType": 2,
+      "kernelCount": 1,
+      "uploadMs": 0.10000000149011612,
+      "uploadedBytes": 79360,
+      "timings": {
+        "broadPhase": {
+          "runs": 3,
+          "minMs": 0.19999999925494194,
+          "medianMs": 0.8000000007450581,
+          "maxMs": 0.8000000007450581
+        },
+        "kernel": {
+          "runs": 3,
+          "minMs": 0.19999999925494194,
+          "medianMs": 0.19999999925494194,
+          "maxMs": 0.6999999992549419
+        },
+        "reduction": {
+          "runs": 3,
+          "minMs": 0.19999999925494194,
+          "medianMs": 0.30000000074505806,
+          "maxMs": 0.8000000007450581
+        },
+        "total": {
+          "runs": 3,
+          "minMs": 1.199999999254942,
+          "medianMs": 1.300000000745058,
+          "maxMs": 1.699999999254942
+        }
+      },
+      "oracleComparison": {
+        "raysCompared": 2048,
+        "classificationMismatches": 0,
+        "distanceMismatches": 3,
+        "idMismatches": 3,
+        "maxAbsoluteErrorMeters": 1074.481521139467,
+        "examples": [
+          {
+            "ray": 752,
+            "referenceDistance": 10459.196911265324,
+            "actualDistance": 10394.85546875,
+            "delta": 64.34144251532416,
+            "tolerance": 0.10459196911265325
+          },
+          {
+            "ray": 1346,
+            "referenceDistance": 12610.029372701967,
+            "actualDistance": 11535.5478515625,
+            "delta": 1074.481521139467,
+            "tolerance": 0.12610029372701967
+          },
+          {
+            "ray": 1943,
+            "referenceDistance": 11391.355007768298,
+            "actualDistance": 10772.40625,
+            "delta": 618.9487577682976,
+            "tolerance": 0.11391355007768299
+          }
+        ],
+        "pass": false
+      },
+      "exhaustiveComparison": {
+        "raysCompared": 2048,
+        "classificationMismatches": 0,
+        "distanceMismatches": 0,
+        "idMismatches": 0,
+        "maxAbsoluteErrorMeters": 0.002282865923916688,
+        "examples": [],
+        "pass": true
+      }
+    }
+  ],
+  "summary": {
+    "datasetCount": 3,
+    "rayCount": 6144,
+    "oracleClassificationMismatches": 0,
+    "oracleDistanceMismatches": 146,
+    "oracleIdMismatches": 146,
+    "exhaustiveClassificationMismatches": 0,
+    "exhaustiveDistanceMismatches": 0,
+    "pipelineMedianMs": 2.699999999254942,
+    "criterionMet": true,
+    "integratedCriterionEvaluated": false
+  }
+}

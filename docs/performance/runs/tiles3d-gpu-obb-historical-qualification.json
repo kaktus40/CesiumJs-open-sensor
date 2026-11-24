@@ -1,0 +1,150 @@
+{
+  "recordedAt": "2026-11-24T09:21:00.998Z",
+  "phase": "G4 — qualification GPU 3D Tiles sur OBB orientés et multi-proxies",
+  "source": "scripts/qualify-tiles3d-gpu-obb.mjs",
+  "status": "measure-only, non décisionnel pour G4 et G5",
+  "datasetSource": "historical",
+  "methodology": "Le noyau 3D Tiles est exécuté directement avec les payloads des jeux d'oracle, sans SensorManager, sans snapshot N-1 et sans rendu Cesium. La référence est le minimum exhaustif ADR-0015 révision 1. Le même pipeline est rejoué 3 fois dans le même contexte ; les critères sont figés avant lecture et les sorties doivent être bit-identiques entre exécutions. Périmètre historical : les trois jeux archivés ADR-0015 (OBB axis-alignés), sans modification des jeux ni des seuils.",
+  "tolerance": {
+    "classification": "aucun désaccord hit / pas de hit toléré",
+    "absoluteMeters": 0.001,
+    "relative": 0.00001,
+    "formula": "max(1e-3 m, 1e-5 x distance CPU)"
+  },
+  "environment": {
+    "node": "v27.0.0-alpha.0.0.0",
+    "browserExecutable": "/home/abdou/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+    "browserArguments": ["--ozone-platform=x11"],
+    "browserMode": "hardware",
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)",
+    "webgl2": true,
+    "timer": true,
+    "contextInfo": {
+      "webgl2": true,
+      "timer": true,
+      "debugRendererInfo": true,
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)",
+      "maxTextureSize": 32768,
+      "maxDrawBuffers": 8,
+      "colorBufferFloat": true,
+      "available": true,
+      "lost": false
+    }
+  },
+  "datasets": [
+    {
+      "name": "synthetique-200",
+      "proxyCount": 200,
+      "rayCount": 2048,
+      "summary": {
+        "rayCount": 2048,
+        "cpuHits": 1095,
+        "gpuHits": 1095,
+        "classificationMismatches": 0,
+        "distanceMismatches": 0,
+        "idMismatches": 0,
+        "broadPhaseFalseNegatives": 0,
+        "differencesAboveTolerance": 0,
+        "maxAbsoluteErrorMeters": 0.002421304987365147,
+        "examples": []
+      },
+      "timings": {
+        "buildMs": 0,
+        "uploadMs": 0.10000000055879354,
+        "dispatchMs": 0.09999999962747097,
+        "syncMs": 0,
+        "readbackMs": 3,
+        "repackMs": 0.2999999998137355
+      }
+    },
+    {
+      "name": "synthetique-400-dense",
+      "proxyCount": 400,
+      "rayCount": 2048,
+      "summary": {
+        "rayCount": 2048,
+        "cpuHits": 1296,
+        "gpuHits": 1296,
+        "classificationMismatches": 0,
+        "distanceMismatches": 0,
+        "idMismatches": 0,
+        "broadPhaseFalseNegatives": 0,
+        "differencesAboveTolerance": 0,
+        "maxAbsoluteErrorMeters": 0.0013094769210511004,
+        "examples": []
+      },
+      "timings": {
+        "buildMs": 0,
+        "uploadMs": 0.10000000055879354,
+        "dispatchMs": 0,
+        "syncMs": 0,
+        "readbackMs": 1.700000001117587,
+        "repackMs": 0.2999999998137355
+      }
+    },
+    {
+      "name": "fixture-derivee-72",
+      "proxyCount": 72,
+      "rayCount": 2048,
+      "summary": {
+        "rayCount": 2048,
+        "cpuHits": 176,
+        "gpuHits": 176,
+        "classificationMismatches": 0,
+        "distanceMismatches": 0,
+        "idMismatches": 0,
+        "broadPhaseFalseNegatives": 0,
+        "differencesAboveTolerance": 0,
+        "maxAbsoluteErrorMeters": 0.002282865923916688,
+        "examples": []
+      },
+      "timings": {
+        "buildMs": 0,
+        "uploadMs": 0.09999999962747097,
+        "dispatchMs": 0,
+        "syncMs": 0,
+        "readbackMs": 3.699999999254942,
+        "repackMs": 0.10000000055879354
+      }
+    }
+  ],
+  "summary": {
+    "datasetCount": 3,
+    "rayCount": 6144,
+    "cpuHits": 2567,
+    "gpuHits": 2567,
+    "classificationMismatches": 0,
+    "distanceMismatches": 0,
+    "idMismatches": 0,
+    "broadPhaseFalseNegatives": 0,
+    "maxAbsoluteErrorMeters": 0.002421304987365147,
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)",
+    "pass": true
+  },
+  "repeatability": {
+    "runCount": 3,
+    "pass": true,
+    "digests": [
+      {
+        "run": 1,
+        "digest": "71fa07dfdd7646401ca879cd6daf0dbeac8f507188b6edab3773ea47ae4d5714"
+      },
+      {
+        "run": 2,
+        "digest": "71fa07dfdd7646401ca879cd6daf0dbeac8f507188b6edab3773ea47ae4d5714"
+      },
+      {
+        "run": 3,
+        "digest": "71fa07dfdd7646401ca879cd6daf0dbeac8f507188b6edab3773ea47ae4d5714"
+      }
+    ],
+    "maxAbsoluteErrorMeters": 0.002421304987365147,
+    "mismatches": 0
+  },
+  "scope": {
+    "productionFilesModified": 0,
+    "thresholdsModified": false,
+    "campaignLaunched": false,
+    "backendAdopted": false
+  }
+}

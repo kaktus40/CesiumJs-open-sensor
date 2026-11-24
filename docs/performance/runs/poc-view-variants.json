@@ -1,0 +1,128 @@
+{
+  "recordedAt": "2026-11-23T11:58:21.540Z",
+  "phase": "POC phase 5 — variantes ViewOf",
+  "source": "scripts/poc-view-variants.mjs",
+  "baseline": {
+    "commit": "d12733a",
+    "tag": "reference-pre-poc"
+  },
+  "qualification": "exploratoire SwiftShader, non qualificatif pour le matériel",
+  "inputs": {
+    "contracts": "docs/performance/runs/poc-view-contracts.json",
+    "cpuScenarios": "docs/performance/runs/cpu-scenarios.json",
+    "visibility": "docs/performance/runs/visibility.json",
+    "oracle": "docs/performance/runs/poc-oracle.json"
+  },
+  "methodology": [
+    "Les trois scénarios CPU sont repris du banc de référence à 500 senseurs : reference, terrain et tiles3d.",
+    "Le scénario tiles3d à 500 senseurs sert uniquement de contexte : aucune mesure intégrée avec rendu Cesium n'est revendiquée ici.",
+    "La latence jusqu'à la réponse est mesurée sur 500 snapshots indépendants et 12 requêtes par senseur, sans navigateur et sans assertion de timing.",
+    "Le nombre de synchronisations est modélisé : trois gl.finish() par passe GPU, un readback complet par publication pour le snapshot, un readback groupé pour la variante Promise.",
+    "La complexité d'intégration est mesurée par le nombre de sites d'appel synchrones existants dans Specs/ et src/.",
+    "Aucune variante n'est imposée : la recommandation est conditionnelle et publie ses inconvénients."
+  ],
+  "repetitions": 3,
+  "sensorCount": 500,
+  "queriesPerSensor": 12,
+  "cpuScenarios": [
+    {
+      "id": "reference",
+      "sensorCount": 500,
+      "medianMs": 1012.433591,
+      "rays": 148500,
+      "tiles3DSamplerCalls": 0,
+      "tiles3DSamplerMs": 0
+    },
+    {
+      "id": "terrain",
+      "sensorCount": 500,
+      "medianMs": 1090.015753,
+      "rays": 148500,
+      "tiles3DSamplerCalls": 0,
+      "tiles3DSamplerMs": 0
+    },
+    {
+      "id": "tiles3d",
+      "sensorCount": 500,
+      "medianMs": 1615.350828,
+      "rays": 148500,
+      "tiles3DSamplerCalls": 148500,
+      "tiles3DSamplerMs": 582.907
+    }
+  ],
+  "visibility500": [
+    {
+      "medianMs": 0.09,
+      "perSensorUs": 0.18,
+      "sensorsIgnored": 0
+    }
+  ],
+  "variants": [
+    {
+      "strategy": "snapshot",
+      "medianResponseMs": 2.3628400000000056,
+      "runsMs": {
+        "runs": 3,
+        "minMs": 1.3160329999999476,
+        "medianMs": 2.3628400000000056,
+        "maxMs": 4.076359000000025
+      },
+      "synchronousCallSites": 34,
+      "synchronizations": {
+        "strategy": "snapshot",
+        "sensorCount": 500,
+        "pipelineFinishes": 1500,
+        "readbacks": 500,
+        "total": 2000
+      },
+      "coherenceMismatches": 0,
+      "freshness": "version de fraîcheur explicite sur chaque résultat",
+      "integration": "API synchrone conservée ; ajout d'un champ de fraîcheur"
+    },
+    {
+      "strategy": "promise",
+      "medianResponseMs": 8.789475999999922,
+      "runsMs": {
+        "runs": 3,
+        "minMs": 7.6828160000000025,
+        "medianMs": 8.789475999999922,
+        "maxMs": 10.207055999999966
+      },
+      "synchronousCallSites": 0,
+      "synchronizations": {
+        "strategy": "promise",
+        "sensorCount": 500,
+        "pipelineFinishes": 1500,
+        "readbacks": 1,
+        "total": 1501
+      },
+      "coherenceMismatches": 0,
+      "freshness": "getFreshness() synchrone + résolution après publication",
+      "integration": "migration des appelants synchrones, visualizers et getSensorsSeeing()"
+    }
+  ],
+  "existingCallSites": {
+    "total": 34,
+    "byDirectory": {
+      "Specs": 34,
+      "src": 0
+    }
+  },
+  "recommendation": {
+    "strategy": "snapshot",
+    "conditional": true,
+    "reasons": [
+      "snapshot : 2.363 ms médianes contre 8.789 ms.",
+      "snapshot : 34 sites d'appel synchrones à conserver contre 0.",
+      "snapshot : 2000 synchronisations modélisées contre 1501.",
+      "Les deux variantes ont une cohérence V/viewOf() sans écart dans le POC."
+    ],
+    "drawbacks": [
+      "viewOf() peut lire une version N-1 pendant une mise à jour ; la fraîcheur doit être examinée par l'appelant.",
+      "La désynchronisation entre V rendu et viewOf() reste possible pendant la fenêtre de publication.",
+      "Le gain intégré avec rendu Cesium actif n'est pas mesuré."
+    ],
+    "adoption": "non décidée : arbitrage ADR et banc matériel requis"
+  },
+  "integratedCriterionEvaluated": false
+}

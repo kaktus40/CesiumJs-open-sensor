@@ -1,0 +1,725 @@
+{
+  "recordedAt": "2026-11-23T16:19:38.047Z",
+  "phase": "G5 — baseline ancienne requête synchrone avec rendu Cesium actif",
+  "source": "scripts/benchmark-g5-baseline-hardware.mjs",
+  "baseline": {
+    "commit": "6543529",
+    "api": "DetailedSensor.viewOf() synchrone, un rayon origine senseur → cible",
+    "snapshot": "N-1 / nearestGridCell pour les 3D Tiles (désactivé ici)"
+  },
+  "environment": {
+    "node": "v27.0.0-alpha.0.0.0",
+    "browserExecutable": "/home/abdou/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+    "browserArguments": ["--ozone-platform=x11"],
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "canvas": "1920x1080",
+    "webgl2": true,
+    "timer": true,
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)",
+    "renderLoop": "explicit-viewer-render"
+  },
+  "frozenProtocol": {
+    "target": "entité ellipsoïde de rayon 25 km",
+    "occluder": "entité ellipsoïde opaque de rayon 4 km interposée",
+    "sensorCounts": [1, 100, 400, 500],
+    "iterations": 3,
+    "renderActive": true,
+    "resolution": "1920x1080"
+  },
+  "scenarios": [
+    {
+      "sensorCount": 1,
+      "sensorsEvaluated": 1,
+      "visible": 1,
+      "probe": {
+        "localZ": 0.9968017063026192,
+        "elevation": 1.4907963267948945,
+        "elevationMin": 1.2507963267948965,
+        "elevationMax": 1.5707953267948966,
+        "contains": true,
+        "viewOf": {
+          "sensor": {
+            "id": "query-sensor-0",
+            "pattern": {
+              "contours": [
+                [
+                  {
+                    "clock": 0,
+                    "elevation": 1.2507963267948965
+                  },
+                  {
+                    "clock": 6.283185307179586,
+                    "elevation": 1.2507963267948965
+                  },
+                  {
+                    "clock": 6.283185307179586,
+                    "elevation": 1.5707953267948966
+                  },
+                  {
+                    "clock": 0,
+                    "elevation": 1.5707953267948966
+                  }
+                ]
+              ],
+              "clockMin": 0,
+              "clockMax": 6.283185307179586,
+              "elevationMin": 1.2507963267948965,
+              "elevationMax": 1.5707953267948966
+            },
+            "zMin": 0,
+            "zMax": 200000,
+            "modelMatrix": {
+              "0": 0.9337392398312867,
+              "1": 0.3579539523448388,
+              "2": 0,
+              "3": 0,
+              "4": -0.22935247523667276,
+              "5": 0.598276410912781,
+              "6": 0.7677647935716595,
+              "7": 0,
+              "8": 0.2748244423301947,
+              "9": -0.7168921147188259,
+              "10": 0.6407317861257293,
+              "11": 0,
+              "12": 1504246.1785456357,
+              "13": -5613923.165423637,
+              "14": 4849330.703824223,
+              "15": 1
+            },
+            "inverseModelMatrix": {
+              "0": 0.9337392398312865,
+              "1": -0.2293524752366727,
+              "2": 0.27482444233019476,
+              "3": 0,
+              "4": 0.3579539523448388,
+              "5": 0.5982764109127809,
+              "6": -0.716892114718826,
+              "7": 0,
+              "8": 2.7755575615628907e-17,
+              "9": 0.7677647935716593,
+              "10": 0.6407317861257293,
+              "11": 0,
+              "12": 604952.3019493192,
+              "13": -19464.99981779465,
+              "14": -7545101.190451321,
+              "15": 1.0000000000000002
+            },
+            "origin": {
+              "x": 1504246.1785456357,
+              "y": -5613923.165423637,
+              "z": 4849330.703824223
+            },
+            "axis": {
+              "x": 0.2748244423301947,
+              "y": -0.7168921147188259,
+              "z": 0.6407317861257293,
+              "w": 0
+            },
+            "bounds": {
+              "radius": 66277.88104484694,
+              "zMin": 0,
+              "zMax": 200000,
+              "centerZ": 100000,
+              "halfHeight": 100000,
+              "elevationMin": 1.2507963267948965,
+              "maximumRadiusReached": false,
+              "minimum": {
+                "x": -66277.88104484694,
+                "y": -66277.88104484694,
+                "z": 0
+              },
+              "maximum": {
+                "x": 66277.88104484694,
+                "y": 66277.88104484694,
+                "z": 200000
+              }
+            },
+            "timeBudgetMs": 2,
+            "tangencyEpsilon": 0.001,
+            "show": true,
+            "showVolume": true,
+            "showIntersection": false,
+            "color": {
+              "red": 1,
+              "green": 1,
+              "blue": 1,
+              "alpha": 0.35
+            },
+            "intersectionColor": {
+              "red": 1,
+              "green": 1,
+              "blue": 1,
+              "alpha": 1
+            },
+            "intersectionWidth": 5,
+            "_lod": 2,
+            "_descriptors": [],
+            "_occlusionOptions": {
+              "ellipsoid": false,
+              "terrain": false,
+              "tiles3D": false
+            },
+            "_versions": {},
+            "_version": 0,
+            "_meshVersion": -1,
+            "_tiles3DBackend": "cpu",
+            "_tiles3DFingerprint": null,
+            "_contentVersions": {},
+            "_nextContentVersion": 0,
+            "_dirty": true,
+            "_mesh": {
+              "positions": {},
+              "indices": {}
+            },
+            "_stats": {
+              "rays": 0,
+              "candidates": 1,
+              "computeMs": 0
+            },
+            "_destroyed": true,
+            "outerHalfAngle": 0.32,
+            "innerHalfAngle": 0,
+            "maximumRadius": 200000
+          },
+          "distance": 45999.99999999744,
+          "inVolume": true,
+          "occluded": true,
+          "occludedBy": {
+            "kind": "entity",
+            "id": "query-occluder",
+            "distance": 45999.99999999744
+          },
+          "freshness": null
+        }
+      },
+      "timing": {
+        "runs": 3,
+        "minMs": 0.09999999776482582,
+        "medianMs": 0.10000000149011612,
+        "maxMs": 1.199999999254942
+      }
+    },
+    {
+      "sensorCount": 100,
+      "sensorsEvaluated": 100,
+      "visible": 100,
+      "probe": {
+        "localZ": 0.9968017063026192,
+        "elevation": 1.4907963267948945,
+        "elevationMin": 1.2507963267948965,
+        "elevationMax": 1.5707953267948966,
+        "contains": true,
+        "viewOf": {
+          "sensor": {
+            "id": "query-sensor-0",
+            "pattern": {
+              "contours": [
+                [
+                  {
+                    "clock": 0,
+                    "elevation": 1.2507963267948965
+                  },
+                  {
+                    "clock": 6.283185307179586,
+                    "elevation": 1.2507963267948965
+                  },
+                  {
+                    "clock": 6.283185307179586,
+                    "elevation": 1.5707953267948966
+                  },
+                  {
+                    "clock": 0,
+                    "elevation": 1.5707953267948966
+                  }
+                ]
+              ],
+              "clockMin": 0,
+              "clockMax": 6.283185307179586,
+              "elevationMin": 1.2507963267948965,
+              "elevationMax": 1.5707953267948966
+            },
+            "zMin": 0,
+            "zMax": 200000,
+            "modelMatrix": {
+              "0": 0.9337392398312867,
+              "1": 0.3579539523448388,
+              "2": 0,
+              "3": 0,
+              "4": -0.22935247523667276,
+              "5": 0.598276410912781,
+              "6": 0.7677647935716595,
+              "7": 0,
+              "8": 0.2748244423301947,
+              "9": -0.7168921147188259,
+              "10": 0.6407317861257293,
+              "11": 0,
+              "12": 1504246.1785456357,
+              "13": -5613923.165423637,
+              "14": 4849330.703824223,
+              "15": 1
+            },
+            "inverseModelMatrix": {
+              "0": 0.9337392398312865,
+              "1": -0.2293524752366727,
+              "2": 0.27482444233019476,
+              "3": 0,
+              "4": 0.3579539523448388,
+              "5": 0.5982764109127809,
+              "6": -0.716892114718826,
+              "7": 0,
+              "8": 2.7755575615628907e-17,
+              "9": 0.7677647935716593,
+              "10": 0.6407317861257293,
+              "11": 0,
+              "12": 604952.3019493192,
+              "13": -19464.99981779465,
+              "14": -7545101.190451321,
+              "15": 1.0000000000000002
+            },
+            "origin": {
+              "x": 1504246.1785456357,
+              "y": -5613923.165423637,
+              "z": 4849330.703824223
+            },
+            "axis": {
+              "x": 0.2748244423301947,
+              "y": -0.7168921147188259,
+              "z": 0.6407317861257293,
+              "w": 0
+            },
+            "bounds": {
+              "radius": 66277.88104484694,
+              "zMin": 0,
+              "zMax": 200000,
+              "centerZ": 100000,
+              "halfHeight": 100000,
+              "elevationMin": 1.2507963267948965,
+              "maximumRadiusReached": false,
+              "minimum": {
+                "x": -66277.88104484694,
+                "y": -66277.88104484694,
+                "z": 0
+              },
+              "maximum": {
+                "x": 66277.88104484694,
+                "y": 66277.88104484694,
+                "z": 200000
+              }
+            },
+            "timeBudgetMs": 2,
+            "tangencyEpsilon": 0.001,
+            "show": true,
+            "showVolume": true,
+            "showIntersection": false,
+            "color": {
+              "red": 1,
+              "green": 1,
+              "blue": 1,
+              "alpha": 0.35
+            },
+            "intersectionColor": {
+              "red": 1,
+              "green": 1,
+              "blue": 1,
+              "alpha": 1
+            },
+            "intersectionWidth": 5,
+            "_lod": 2,
+            "_descriptors": [],
+            "_occlusionOptions": {
+              "ellipsoid": false,
+              "terrain": false,
+              "tiles3D": false
+            },
+            "_versions": {},
+            "_version": 0,
+            "_meshVersion": -1,
+            "_tiles3DBackend": "cpu",
+            "_tiles3DFingerprint": null,
+            "_contentVersions": {},
+            "_nextContentVersion": 0,
+            "_dirty": true,
+            "_mesh": {
+              "positions": {},
+              "indices": {}
+            },
+            "_stats": {
+              "rays": 0,
+              "candidates": 1,
+              "computeMs": 0
+            },
+            "_destroyed": true,
+            "outerHalfAngle": 0.32,
+            "innerHalfAngle": 0,
+            "maximumRadius": 200000
+          },
+          "distance": 45999.99999999744,
+          "inVolume": true,
+          "occluded": true,
+          "occludedBy": {
+            "kind": "entity",
+            "id": "query-occluder",
+            "distance": 45999.99999999744
+          },
+          "freshness": null
+        }
+      },
+      "timing": {
+        "runs": 3,
+        "minMs": 0.5,
+        "medianMs": 0.7999999970197678,
+        "maxMs": 23.300000000745058
+      }
+    },
+    {
+      "sensorCount": 400,
+      "sensorsEvaluated": 400,
+      "visible": 400,
+      "probe": {
+        "localZ": 0.9968017063026192,
+        "elevation": 1.4907963267948945,
+        "elevationMin": 1.2507963267948965,
+        "elevationMax": 1.5707953267948966,
+        "contains": true,
+        "viewOf": {
+          "sensor": {
+            "id": "query-sensor-0",
+            "pattern": {
+              "contours": [
+                [
+                  {
+                    "clock": 0,
+                    "elevation": 1.2507963267948965
+                  },
+                  {
+                    "clock": 6.283185307179586,
+                    "elevation": 1.2507963267948965
+                  },
+                  {
+                    "clock": 6.283185307179586,
+                    "elevation": 1.5707953267948966
+                  },
+                  {
+                    "clock": 0,
+                    "elevation": 1.5707953267948966
+                  }
+                ]
+              ],
+              "clockMin": 0,
+              "clockMax": 6.283185307179586,
+              "elevationMin": 1.2507963267948965,
+              "elevationMax": 1.5707953267948966
+            },
+            "zMin": 0,
+            "zMax": 200000,
+            "modelMatrix": {
+              "0": 0.9337392398312867,
+              "1": 0.3579539523448388,
+              "2": 0,
+              "3": 0,
+              "4": -0.22935247523667276,
+              "5": 0.598276410912781,
+              "6": 0.7677647935716595,
+              "7": 0,
+              "8": 0.2748244423301947,
+              "9": -0.7168921147188259,
+              "10": 0.6407317861257293,
+              "11": 0,
+              "12": 1504246.1785456357,
+              "13": -5613923.165423637,
+              "14": 4849330.703824223,
+              "15": 1
+            },
+            "inverseModelMatrix": {
+              "0": 0.9337392398312865,
+              "1": -0.2293524752366727,
+              "2": 0.27482444233019476,
+              "3": 0,
+              "4": 0.3579539523448388,
+              "5": 0.5982764109127809,
+              "6": -0.716892114718826,
+              "7": 0,
+              "8": 2.7755575615628907e-17,
+              "9": 0.7677647935716593,
+              "10": 0.6407317861257293,
+              "11": 0,
+              "12": 604952.3019493192,
+              "13": -19464.99981779465,
+              "14": -7545101.190451321,
+              "15": 1.0000000000000002
+            },
+            "origin": {
+              "x": 1504246.1785456357,
+              "y": -5613923.165423637,
+              "z": 4849330.703824223
+            },
+            "axis": {
+              "x": 0.2748244423301947,
+              "y": -0.7168921147188259,
+              "z": 0.6407317861257293,
+              "w": 0
+            },
+            "bounds": {
+              "radius": 66277.88104484694,
+              "zMin": 0,
+              "zMax": 200000,
+              "centerZ": 100000,
+              "halfHeight": 100000,
+              "elevationMin": 1.2507963267948965,
+              "maximumRadiusReached": false,
+              "minimum": {
+                "x": -66277.88104484694,
+                "y": -66277.88104484694,
+                "z": 0
+              },
+              "maximum": {
+                "x": 66277.88104484694,
+                "y": 66277.88104484694,
+                "z": 200000
+              }
+            },
+            "timeBudgetMs": 2,
+            "tangencyEpsilon": 0.001,
+            "show": true,
+            "showVolume": true,
+            "showIntersection": false,
+            "color": {
+              "red": 1,
+              "green": 1,
+              "blue": 1,
+              "alpha": 0.35
+            },
+            "intersectionColor": {
+              "red": 1,
+              "green": 1,
+              "blue": 1,
+              "alpha": 1
+            },
+            "intersectionWidth": 5,
+            "_lod": 2,
+            "_descriptors": [],
+            "_occlusionOptions": {
+              "ellipsoid": false,
+              "terrain": false,
+              "tiles3D": false
+            },
+            "_versions": {},
+            "_version": 0,
+            "_meshVersion": -1,
+            "_tiles3DBackend": "cpu",
+            "_tiles3DFingerprint": null,
+            "_contentVersions": {},
+            "_nextContentVersion": 0,
+            "_dirty": true,
+            "_mesh": {
+              "positions": {},
+              "indices": {}
+            },
+            "_stats": {
+              "rays": 0,
+              "candidates": 1,
+              "computeMs": 0
+            },
+            "_destroyed": true,
+            "outerHalfAngle": 0.32,
+            "innerHalfAngle": 0,
+            "maximumRadius": 200000
+          },
+          "distance": 45999.99999999744,
+          "inVolume": true,
+          "occluded": true,
+          "occludedBy": {
+            "kind": "entity",
+            "id": "query-occluder",
+            "distance": 45999.99999999744
+          },
+          "freshness": null
+        }
+      },
+      "timing": {
+        "runs": 3,
+        "minMs": 0.3999999985098839,
+        "medianMs": 0.6999999992549419,
+        "maxMs": 68.29999999701977
+      }
+    },
+    {
+      "sensorCount": 500,
+      "sensorsEvaluated": 500,
+      "visible": 500,
+      "probe": {
+        "localZ": 0.9968017063026192,
+        "elevation": 1.4907963267948945,
+        "elevationMin": 1.2507963267948965,
+        "elevationMax": 1.5707953267948966,
+        "contains": true,
+        "viewOf": {
+          "sensor": {
+            "id": "query-sensor-0",
+            "pattern": {
+              "contours": [
+                [
+                  {
+                    "clock": 0,
+                    "elevation": 1.2507963267948965
+                  },
+                  {
+                    "clock": 6.283185307179586,
+                    "elevation": 1.2507963267948965
+                  },
+                  {
+                    "clock": 6.283185307179586,
+                    "elevation": 1.5707953267948966
+                  },
+                  {
+                    "clock": 0,
+                    "elevation": 1.5707953267948966
+                  }
+                ]
+              ],
+              "clockMin": 0,
+              "clockMax": 6.283185307179586,
+              "elevationMin": 1.2507963267948965,
+              "elevationMax": 1.5707953267948966
+            },
+            "zMin": 0,
+            "zMax": 200000,
+            "modelMatrix": {
+              "0": 0.9337392398312867,
+              "1": 0.3579539523448388,
+              "2": 0,
+              "3": 0,
+              "4": -0.22935247523667276,
+              "5": 0.598276410912781,
+              "6": 0.7677647935716595,
+              "7": 0,
+              "8": 0.2748244423301947,
+              "9": -0.7168921147188259,
+              "10": 0.6407317861257293,
+              "11": 0,
+              "12": 1504246.1785456357,
+              "13": -5613923.165423637,
+              "14": 4849330.703824223,
+              "15": 1
+            },
+            "inverseModelMatrix": {
+              "0": 0.9337392398312865,
+              "1": -0.2293524752366727,
+              "2": 0.27482444233019476,
+              "3": 0,
+              "4": 0.3579539523448388,
+              "5": 0.5982764109127809,
+              "6": -0.716892114718826,
+              "7": 0,
+              "8": 2.7755575615628907e-17,
+              "9": 0.7677647935716593,
+              "10": 0.6407317861257293,
+              "11": 0,
+              "12": 604952.3019493192,
+              "13": -19464.99981779465,
+              "14": -7545101.190451321,
+              "15": 1.0000000000000002
+            },
+            "origin": {
+              "x": 1504246.1785456357,
+              "y": -5613923.165423637,
+              "z": 4849330.703824223
+            },
+            "axis": {
+              "x": 0.2748244423301947,
+              "y": -0.7168921147188259,
+              "z": 0.6407317861257293,
+              "w": 0
+            },
+            "bounds": {
+              "radius": 66277.88104484694,
+              "zMin": 0,
+              "zMax": 200000,
+              "centerZ": 100000,
+              "halfHeight": 100000,
+              "elevationMin": 1.2507963267948965,
+              "maximumRadiusReached": false,
+              "minimum": {
+                "x": -66277.88104484694,
+                "y": -66277.88104484694,
+                "z": 0
+              },
+              "maximum": {
+                "x": 66277.88104484694,
+                "y": 66277.88104484694,
+                "z": 200000
+              }
+            },
+            "timeBudgetMs": 2,
+            "tangencyEpsilon": 0.001,
+            "show": true,
+            "showVolume": true,
+            "showIntersection": false,
+            "color": {
+              "red": 1,
+              "green": 1,
+              "blue": 1,
+              "alpha": 0.35
+            },
+            "intersectionColor": {
+              "red": 1,
+              "green": 1,
+              "blue": 1,
+              "alpha": 1
+            },
+            "intersectionWidth": 5,
+            "_lod": 2,
+            "_descriptors": [],
+            "_occlusionOptions": {
+              "ellipsoid": false,
+              "terrain": false,
+              "tiles3D": false
+            },
+            "_versions": {},
+            "_version": 0,
+            "_meshVersion": -1,
+            "_tiles3DBackend": "cpu",
+            "_tiles3DFingerprint": null,
+            "_contentVersions": {},
+            "_nextContentVersion": 0,
+            "_dirty": true,
+            "_mesh": {
+              "positions": {},
+              "indices": {}
+            },
+            "_stats": {
+              "rays": 0,
+              "candidates": 1,
+              "computeMs": 0
+            },
+            "_destroyed": true,
+            "outerHalfAngle": 0.32,
+            "innerHalfAngle": 0,
+            "maximumRadius": 200000
+          },
+          "distance": 45999.99999999744,
+          "inVolume": true,
+          "occluded": true,
+          "occludedBy": {
+            "kind": "entity",
+            "id": "query-occluder",
+            "distance": 45999.99999999744
+          },
+          "freshness": null
+        }
+      },
+      "timing": {
+        "runs": 3,
+        "minMs": 0.7999999970197678,
+        "medianMs": 0.9000000022351742,
+        "maxMs": 86.19999999925494
+      }
+    }
+  ],
+  "e2e": {
+    "visualCriterionPreserved": true,
+    "humanReviewPreserved": true,
+    "noNewTimingAssertion": true,
+    "noFirstFrameAssertion": true
+  }
+}

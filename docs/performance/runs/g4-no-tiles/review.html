@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>G4 — revue visuelle HIGH</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 2rem;
+        color: #222;
+      }
+      .images {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+      }
+      img {
+        width: 100%;
+        border: 1px solid #ccc;
+      }
+      table {
+        border-collapse: collapse;
+        margin: 1rem 0;
+      }
+      th,
+      td {
+        border: 1px solid #ccc;
+        padding: 0.4rem 0.8rem;
+        text-align: left;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>G4 — revue visuelle de la référence <code>HIGH</code></h1>
+    <p>
+      <strong>Témoin de stabilité du banc, sans 3D Tiles</strong> : ce jeu
+      d'images ne constitue pas la campagne G4 et ne décide pas de la porte.
+      critères automatiques satisfaits à titre indicatif.
+    </p>
+    <table>
+      <tr>
+        <th>Métrique</th>
+        <th>Mesure</th>
+        <th>Seuil arrêté avant lecture</th>
+      </tr>
+      <tr>
+        <td>PSNR</td>
+        <td>107.62 dB</td>
+        <td>≥ 30 dB</td>
+      </tr>
+      <tr>
+        <td>SSIM</td>
+        <td>1.0000</td>
+        <td>≥ 0,95</td>
+      </tr>
+      <tr>
+        <td>Pixels éloignés</td>
+        <td>0.00 %</td>
+        <td>≤ 5 %</td>
+      </tr>
+    </table>
+    <div class="images">
+      <figure>
+        <figcaption>Référence CPU</figcaption>
+        <img src="reference-cpu.png" />
+      </figure>
+      <figure>
+        <figcaption>Candidat GPU</figcaption>
+        <img src="candidate-gpu.png" />
+      </figure>
+    </div>
+    <h2>Revue humaine à renseigner</h2>
+    <ul>
+      <li>[ ] Aucune rupture de liseré ni de contour de volume.</li>
+      <li>[ ] Aucun artefact d'horizon ou de masque de terrain.</li>
+      <li>[ ] Aucune différence d'occlusion 3D Tiles visible.</li>
+      <li>
+        [ ] La scène avec 3D Tiles reste acceptable en rendu <code>HIGH</code>.
+      </li>
+    </ul>
+  </body>
+</html>

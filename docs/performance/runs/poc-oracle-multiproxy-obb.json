@@ -1,0 +1,392 @@
+{
+  "recordedAt": "2026-11-24T08:40:27.048Z",
+  "phase": "Oracle multi-proxies et OBB orientés — extension measure-only",
+  "source": "scripts/poc-oracle-multiproxy-obb.mjs",
+  "revision": "ADR-0015 révision 1",
+  "tolerance": {
+    "classification": "aucun désaccord hit / pas de hit toléré",
+    "absoluteMeters": 0.001,
+    "relative": 0.00001,
+    "formula": "max(1e-3 m, 1e-5 x distance CPU)"
+  },
+  "methodology": "Les OBB sont construits avec des matrices non diagonales. La référence reste le minimum exhaustif computeExhaustiveTrace. L'instrumentation CPU est d'abord vérifiée dans l'ordre d'insertion d'origine, puis rejouée dans l'ordre sérialisé pour mesurer la sensibilité du visiteur à l'ordre du BVH. Les identifiants d'occulteur et l'encodage Float32 du payload GPU sont vérifiés sans exécuter le pipeline. Aucun seuil, aucune résolution, aucune API publique et aucun fichier de production ne sont modifiés.",
+  "datasets": [
+    {
+      "name": "obb-rotatifs-48",
+      "description": "48 OBB non axis-alignés, matrices de rotation combinées Y/X/Z et sphères englobantes conservées.",
+      "seed": 71,
+      "proxyCount": 48,
+      "rotatedObbCount": 48,
+      "rayCount": 2048,
+      "summary": {
+        "rayCount": 2048,
+        "hitCount": 690,
+        "classificationChanges": 236,
+        "distanceChanges": 819,
+        "occluderIdChanges": 286,
+        "maxDivergenceMeters": 3730.217867675258
+      },
+      "legacyMatches": 2048,
+      "orderSensitive": 819,
+      "orderExamples": [
+        {
+          "rayIndex": 0,
+          "originalDistance": null,
+          "reorderedDistance": 5819.527709360582
+        },
+        {
+          "rayIndex": 1,
+          "originalDistance": 5812.195590923423,
+          "reorderedDistance": 5650.661074484591
+        },
+        {
+          "rayIndex": 3,
+          "originalDistance": 5615.433678389901,
+          "reorderedDistance": 5616.137338741248
+        },
+        {
+          "rayIndex": 4,
+          "originalDistance": 5637.417412657068,
+          "reorderedDistance": 5950.496900620508
+        },
+        {
+          "rayIndex": 5,
+          "originalDistance": 5950.600642259851,
+          "reorderedDistance": 5955.638694019575
+        },
+        {
+          "rayIndex": 6,
+          "originalDistance": 6219.934863491848,
+          "reorderedDistance": 6236.677518112073
+        },
+        {
+          "rayIndex": 12,
+          "originalDistance": null,
+          "reorderedDistance": 6304.1312030942645
+        },
+        {
+          "rayIndex": 14,
+          "originalDistance": 3902.2721205091248,
+          "reorderedDistance": 3497.6335204761795
+        }
+      ],
+      "exhaustiveMatches": 2048,
+      "occluderIdMatches": 2048,
+      "revisedEvaluation": {
+        "rayCount": 2048,
+        "classificationMismatches": 0,
+        "distanceMismatches": 0,
+        "idMismatches": 0,
+        "maxAbsoluteErrorMeters": 0,
+        "examples": [],
+        "pass": true
+      },
+      "divergenceExamples": [
+        {
+          "rayIndex": 0,
+          "legacyDistance": null,
+          "legacyOccluderId": null,
+          "exhaustiveDistance": 5819.527709360582,
+          "exhaustiveOccluderId": "obb-rot-27",
+          "deltaMeters": null
+        },
+        {
+          "rayIndex": 1,
+          "legacyDistance": 5812.195590923423,
+          "legacyOccluderId": "obb-rot-28",
+          "exhaustiveDistance": 5650.661074484591,
+          "exhaustiveOccluderId": "obb-rot-28",
+          "deltaMeters": 161.53451643883182
+        },
+        {
+          "rayIndex": 3,
+          "legacyDistance": 5615.433678389901,
+          "legacyOccluderId": "obb-rot-30",
+          "exhaustiveDistance": 5616.137338741248,
+          "exhaustiveOccluderId": "obb-rot-30",
+          "deltaMeters": 0.7036603513470254
+        },
+        {
+          "rayIndex": 4,
+          "legacyDistance": 5637.417412657068,
+          "legacyOccluderId": "obb-rot-31",
+          "exhaustiveDistance": 5950.496900620508,
+          "exhaustiveOccluderId": "obb-rot-31",
+          "deltaMeters": 313.07948796344044
+        },
+        {
+          "rayIndex": 5,
+          "legacyDistance": 5950.600642259851,
+          "legacyOccluderId": "obb-rot-32",
+          "exhaustiveDistance": 5955.638694019575,
+          "exhaustiveOccluderId": "obb-rot-32",
+          "deltaMeters": 5.038051759724112
+        },
+        {
+          "rayIndex": 6,
+          "legacyDistance": 6219.934863491848,
+          "legacyOccluderId": "obb-rot-33",
+          "exhaustiveDistance": 6236.677518112073,
+          "exhaustiveOccluderId": "obb-rot-33",
+          "deltaMeters": 16.74265462022504
+        },
+        {
+          "rayIndex": 12,
+          "legacyDistance": null,
+          "legacyOccluderId": null,
+          "exhaustiveDistance": 6304.1312030942645,
+          "exhaustiveOccluderId": "obb-rot-39",
+          "deltaMeters": null
+        },
+        {
+          "rayIndex": 14,
+          "legacyDistance": 3902.2721205091248,
+          "legacyOccluderId": "obb-rot-7",
+          "exhaustiveDistance": 3497.6335204761795,
+          "exhaustiveOccluderId": "obb-rot-7",
+          "deltaMeters": 404.6386000329453
+        },
+        {
+          "rayIndex": 15,
+          "legacyDistance": 6255.099597290067,
+          "legacyOccluderId": "obb-rot-42",
+          "exhaustiveDistance": 6259.741707040242,
+          "exhaustiveOccluderId": "obb-rot-42",
+          "deltaMeters": 4.642109750174313
+        },
+        {
+          "rayIndex": 16,
+          "legacyDistance": 6760.137864313508,
+          "legacyOccluderId": "obb-rot-43",
+          "exhaustiveDistance": 6718.093476182286,
+          "exhaustiveOccluderId": "obb-rot-43",
+          "deltaMeters": 42.04438813122124
+        },
+        {
+          "rayIndex": 18,
+          "legacyDistance": 4400.63961943603,
+          "legacyOccluderId": "obb-rot-11",
+          "exhaustiveDistance": 4245.349044442892,
+          "exhaustiveOccluderId": "obb-rot-11",
+          "deltaMeters": 155.29057499313876
+        },
+        {
+          "rayIndex": 21,
+          "legacyDistance": null,
+          "legacyOccluderId": null,
+          "exhaustiveDistance": 5111.408504732693,
+          "exhaustiveOccluderId": "obb-rot-14",
+          "deltaMeters": null
+        }
+      ],
+      "payload": {
+        "proxyCount": 48,
+        "inverseCellsChecked": 432,
+        "flagCellsChecked": 48,
+        "mismatches": 0,
+        "examples": [],
+        "proxyIdsMatch": true,
+        "rayCount": 2048
+      }
+    },
+    {
+      "name": "obb-rotatifs-recouvrants-16",
+      "description": "16 proxies en quatre groupes recouvrants avec OBB orientés distincts, pour départager arrêt anticipé CPU et minimum exhaustif.",
+      "seed": 97,
+      "proxyCount": 16,
+      "rotatedObbCount": 16,
+      "rayCount": 2048,
+      "summary": {
+        "rayCount": 2048,
+        "hitCount": 62,
+        "classificationChanges": 9,
+        "distanceChanges": 63,
+        "occluderIdChanges": 14,
+        "maxDivergenceMeters": 685.8155524229637
+      },
+      "legacyMatches": 2048,
+      "orderSensitive": 63,
+      "orderExamples": [
+        {
+          "rayIndex": 26,
+          "originalDistance": 4579.281987246799,
+          "reorderedDistance": 5046.8691571484205
+        },
+        {
+          "rayIndex": 52,
+          "originalDistance": null,
+          "reorderedDistance": 2905.9720688524617
+        },
+        {
+          "rayIndex": 60,
+          "originalDistance": 3476.891618932655,
+          "reorderedDistance": 3302.10437110961
+        },
+        {
+          "rayIndex": 73,
+          "originalDistance": null,
+          "reorderedDistance": 3611.3803418240464
+        },
+        {
+          "rayIndex": 81,
+          "originalDistance": 4608.494189761987,
+          "reorderedDistance": 5109.822616923755
+        },
+        {
+          "rayIndex": 102,
+          "originalDistance": null,
+          "reorderedDistance": 3883.2944174875347
+        },
+        {
+          "rayIndex": 136,
+          "originalDistance": 3215.751663138761,
+          "reorderedDistance": 3565.211281424848
+        },
+        {
+          "rayIndex": 157,
+          "originalDistance": 5274.265342419055,
+          "reorderedDistance": null
+        }
+      ],
+      "exhaustiveMatches": 2048,
+      "occluderIdMatches": 2048,
+      "revisedEvaluation": {
+        "rayCount": 2048,
+        "classificationMismatches": 0,
+        "distanceMismatches": 0,
+        "idMismatches": 0,
+        "maxAbsoluteErrorMeters": 0,
+        "examples": [],
+        "pass": true
+      },
+      "divergenceExamples": [
+        {
+          "rayIndex": 26,
+          "legacyDistance": 4579.281987246799,
+          "legacyOccluderId": "recouvrant-3-0",
+          "exhaustiveDistance": 5046.8691571484205,
+          "exhaustiveOccluderId": "recouvrant-3-0",
+          "deltaMeters": 467.58716990162156
+        },
+        {
+          "rayIndex": 52,
+          "legacyDistance": null,
+          "legacyOccluderId": null,
+          "exhaustiveDistance": 2905.9720688524617,
+          "exhaustiveOccluderId": "recouvrant-1-0",
+          "deltaMeters": null
+        },
+        {
+          "rayIndex": 60,
+          "legacyDistance": 3476.891618932655,
+          "legacyOccluderId": "recouvrant-2-1",
+          "exhaustiveDistance": 3302.10437110961,
+          "exhaustiveOccluderId": "recouvrant-1-0",
+          "deltaMeters": 174.78724782304516
+        },
+        {
+          "rayIndex": 73,
+          "legacyDistance": null,
+          "legacyOccluderId": null,
+          "exhaustiveDistance": 3611.3803418240464,
+          "exhaustiveOccluderId": "recouvrant-1-0",
+          "deltaMeters": null
+        },
+        {
+          "rayIndex": 81,
+          "legacyDistance": 4608.494189761987,
+          "legacyOccluderId": "recouvrant-3-0",
+          "exhaustiveDistance": 5109.822616923755,
+          "exhaustiveOccluderId": "recouvrant-3-0",
+          "deltaMeters": 501.32842716176765
+        },
+        {
+          "rayIndex": 102,
+          "legacyDistance": null,
+          "legacyOccluderId": null,
+          "exhaustiveDistance": 3883.2944174875347,
+          "exhaustiveOccluderId": "recouvrant-2-0",
+          "deltaMeters": null
+        },
+        {
+          "rayIndex": 136,
+          "legacyDistance": 3215.751663138761,
+          "legacyOccluderId": "recouvrant-2-0",
+          "exhaustiveDistance": 3565.211281424848,
+          "exhaustiveOccluderId": "recouvrant-2-0",
+          "deltaMeters": 349.4596182860869
+        },
+        {
+          "rayIndex": 157,
+          "legacyDistance": 5274.265342419055,
+          "legacyOccluderId": "recouvrant-3-1",
+          "exhaustiveDistance": null,
+          "exhaustiveOccluderId": null,
+          "deltaMeters": null
+        },
+        {
+          "rayIndex": 238,
+          "legacyDistance": null,
+          "legacyOccluderId": null,
+          "exhaustiveDistance": 3747.8128728288293,
+          "exhaustiveOccluderId": "recouvrant-2-0",
+          "deltaMeters": null
+        },
+        {
+          "rayIndex": 259,
+          "legacyDistance": 3212.395211721026,
+          "legacyOccluderId": "recouvrant-2-0",
+          "exhaustiveDistance": 3300.919006737191,
+          "exhaustiveOccluderId": "recouvrant-2-0",
+          "deltaMeters": 88.52379501616497
+        },
+        {
+          "rayIndex": 335,
+          "legacyDistance": 5114.984881023491,
+          "legacyOccluderId": "recouvrant-3-2",
+          "exhaustiveDistance": 4515.984680383907,
+          "exhaustiveOccluderId": "recouvrant-3-2",
+          "deltaMeters": 599.0002006395835
+        },
+        {
+          "rayIndex": 492,
+          "legacyDistance": 3238.087096872274,
+          "legacyOccluderId": "recouvrant-2-0",
+          "exhaustiveDistance": 3386.1754010500404,
+          "exhaustiveOccluderId": "recouvrant-2-0",
+          "deltaMeters": 148.08830417776653
+        }
+      ],
+      "payload": {
+        "proxyCount": 16,
+        "inverseCellsChecked": 144,
+        "flagCellsChecked": 16,
+        "mismatches": 0,
+        "examples": [],
+        "proxyIdsMatch": true,
+        "rayCount": 2048
+      }
+    }
+  ],
+  "summary": {
+    "datasetCount": 2,
+    "rayCount": 4096,
+    "hitCount": 752,
+    "distanceChanges": 882,
+    "classificationChanges": 245,
+    "occluderIdChanges": 300,
+    "maxDivergenceMeters": 3730.217867675258,
+    "legacyMatches": 4096,
+    "orderSensitive": 882,
+    "exhaustiveMatches": 4096,
+    "occluderIdMatches": 4096,
+    "payloadMismatches": 0,
+    "pass": true
+  },
+  "scope": {
+    "gpu": false,
+    "productionFilesModified": 0,
+    "thresholdsModified": false,
+    "campaignLaunched": false
+  }
+}

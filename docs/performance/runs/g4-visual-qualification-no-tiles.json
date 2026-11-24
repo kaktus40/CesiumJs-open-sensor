@@ -1,0 +1,124 @@
+{
+  "recordedAt": "2026-11-23T16:51:51.267Z",
+  "phase": "G4 — témoin de stabilité du banc — sans 3D Tiles",
+  "source": "scripts/qualify-visual-g4.mjs",
+  "scope": "témoin non décisionnel",
+  "criterion": "Témoin de stabilité du banc : mêmes résolution, stabilisation et métriques que la campagne G4, mais fixture 3D Tiles désactivée. Les seuils sont enregistrés à titre indicatif et ne décident pas de la porte G4.",
+  "threshold": {
+    "psnrDb": 30,
+    "ssim": 0.95,
+    "changedPixelPercent": 5
+  },
+  "thresholdFrozenOn": "2026-11-23",
+  "environment": {
+    "node": "v27.0.0-alpha.0.0.0",
+    "browserExecutable": "/home/abdou/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+    "browserArguments": ["--ozone-platform=x11"],
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)",
+    "webgl2": true,
+    "timer": true,
+    "canvas": "1920x1080",
+    "devicePixelRatio": 1,
+    "resolutionScale": 1,
+    "renderQuality": "HIGH"
+  },
+  "protocol": {
+    "render": "Cesium actif, boucle pilotée explicitement",
+    "tiles": "fixture 3D Tiles désactivée (?tiles3d=0), aucun proxy attendu",
+    "stabilization": "tiles3dReady, globe.tilesLoaded, immobilité de la caméra et deux observations consécutives de la même version de maillage",
+    "cpuReference": "module interne GpuComputeContext intercepté par le banc : aucun WebGL2 pour le sampler 3D Tiles",
+    "gpuCandidate": "chemin production avec contexte WebGL2 disponible ; aucun snapshot GPU attendu sans tuiles",
+    "expectedBackendStates": {
+      "reference": "idle",
+      "candidate": "idle"
+    },
+    "images": [
+      "docs/performance/runs/g4-no-tiles/reference-cpu.png",
+      "docs/performance/runs/g4-no-tiles/candidate-gpu.png",
+      "docs/performance/runs/g4-no-tiles/review.html"
+    ],
+    "timingAssertion": false,
+    "firstFrameAssertion": false
+  },
+  "captures": {
+    "reference": {
+      "backend": "cpu",
+      "environment": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+        "canvas": "1920x1080",
+        "devicePixelRatio": 1,
+        "resolutionScale": 1,
+        "renderQuality": "HIGH",
+        "webgl2": true,
+        "timer": true,
+        "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)",
+        "gpuStatus": {
+          "state": "idle",
+          "reason": null,
+          "generation": 0
+        },
+        "occlusionOptions": {
+          "ellipsoid": true,
+          "terrain": true,
+          "tiles3D": false
+        },
+        "tiles3DProxyCount": 0,
+        "sensorCount": 100,
+        "meshKey": "1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1"
+      },
+      "errors": []
+    },
+    "candidate": {
+      "backend": "gpu",
+      "environment": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+        "canvas": "1920x1080",
+        "devicePixelRatio": 1,
+        "resolutionScale": 1,
+        "renderQuality": "HIGH",
+        "webgl2": true,
+        "timer": true,
+        "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)",
+        "gpuStatus": {
+          "state": "idle",
+          "reason": null,
+          "generation": 0
+        },
+        "occlusionOptions": {
+          "ellipsoid": true,
+          "terrain": true,
+          "tiles3D": false
+        },
+        "tiles3DProxyCount": 0,
+        "sensorCount": 100,
+        "meshKey": "1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1"
+      },
+      "errors": []
+    }
+  },
+  "metrics": {
+    "width": 1920,
+    "height": 1080,
+    "pixels": 2073600,
+    "psnrDb": 107.61828559763815,
+    "ssim": 0.9999999997291782,
+    "changedPixelPercent": 0
+  },
+  "checks": {
+    "hardwareRenderer": true,
+    "webgl2": true,
+    "timer": true,
+    "cpuReferenceForced": true,
+    "referenceStateConform": true,
+    "gpuCandidateActive": false,
+    "candidateStateConform": true,
+    "tiles3DProxyCount": true,
+    "noPageError": true,
+    "automaticThresholds": true
+  },
+  "verdict": {
+    "automatic": "OK",
+    "humanReview": "en attente",
+    "gateG4": "non applicable — témoin sans 3D Tiles"
+  }
+}

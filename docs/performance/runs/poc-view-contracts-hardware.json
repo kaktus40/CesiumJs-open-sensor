@@ -1,0 +1,218 @@
+{
+  "recordedAt": "2026-11-23T12:18:12.650Z",
+  "phase": "POC phase 4 — publication de V et contrats ViewOf",
+  "source": "scripts/poc-view-contracts.mjs",
+  "baseline": {
+    "commit": "d12733a",
+    "tag": "reference-pre-poc"
+  },
+  "qualification": "matériel NVIDIA, à enregistrer selon le protocole P12.0",
+  "environment": {
+    "node": "v27.0.0-alpha.0.0.0",
+    "browserMode": "hardware",
+    "browserExecutable": "/home/abdou/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+    "browserArguments": ["--ozone-platform=x11"]
+  },
+  "contract": {
+    "strategyA": "readback complet, construction CPU de V, snapshot versionné N-1",
+    "strategyB": "données maintenues côté GPU, readback limité aux requêtes viewOf(), Promise explicite",
+    "noPartialPublication": "une mise à jour reste invisible jusqu'à la publication de son snapshot complet",
+    "freshness": "chaque résultat porte currentVersion, snapshotVersion, stale et inFlight",
+    "contractsTested": ["snapshot synchrone N-1", "Promise explicite"],
+    "integratedCriterionEvaluated": false
+  },
+  "methodology": [
+    "Les directions de rayons sont remplacées par une grille locale de 24 azimuts × 8 élévations ; les proxies et les shaders restent ceux de la phase 3.",
+    "V est construit en reproduisant la topologie de DetailedSensor._finalizeMesh, puis ses distances externes sont relues depuis les positions publiées ; un rayon sans hit attend tMax et la tolérance de 1 m couvre le ULP float32 à 900 km.",
+    "La cohérence est mesurée contre le résultat GPU, le minimum exhaustif CPU et les réponses du readback limité.",
+    "Le coût de publication, d'upload du maillage, de readback complet et de readback limité est mesuré séparément ; la construction de V est chronométrée à chaque publication.",
+    "Les contrats sont éprouvés avec des mises à jour contrôlées, sans assertion de timing ni dépendance à la première frame."
+  ],
+  "runsPerDataset": 2,
+  "warmupRuns": 1,
+  "datasets": [
+    {
+      "name": "synthetique-200",
+      "rayCount": 192,
+      "proxyCount": 200,
+      "grid": {
+        "clockCount": 24,
+        "elevationCount": 8,
+        "rayCount": 192
+      },
+      "gpu": {
+        "hits": 94,
+        "exhaustiveMismatches": 0,
+        "exhaustiveMaxError": 0.0012883430645160843
+      },
+      "publication": {
+        "meshVertexCount": 384,
+        "meshTriangleCount": 764,
+        "firstPublishMs": 0.10780700000032084,
+        "snapshotPublishMs": 0.017052000000148837,
+        "meshUploadMs": 0.19999999925494194,
+        "meshUploadBytes": 13776,
+        "fullReadbackMs": 0.30000000074505806,
+        "fullReadbackBytes": 3072,
+        "limitedReadbackMs": 0.10000000149011612,
+        "limitedQueryMs": 0.19999999925494194,
+        "limitedReadbackBytes": 144,
+        "queryCount": 12
+      },
+      "coherence": {
+        "meshVsGpuMismatches": 0,
+        "meshVsGpuMaxError": 0.27834795136004686,
+        "queryVsGpuMismatches": 0,
+        "queryVsGpuMaxError": 0
+      },
+      "contracts": {
+        "snapshot": {
+          "versionDuringUpdate": 1,
+          "currentVersionDuringUpdate": 2,
+          "staleDuringUpdate": true,
+          "inFlightDuringUpdate": true,
+          "partialRead": false,
+          "versionAfterPublish": 2,
+          "publishedVersion": 2,
+          "distanceStable": true
+        },
+        "promise": {
+          "freshnessBefore": {
+            "stale": true,
+            "inFlight": true
+          },
+          "publishedVersion": 2,
+          "resolvedVersion": 2,
+          "resolvedStale": false,
+          "getFreshnessAfter": 2
+        }
+      }
+    },
+    {
+      "name": "synthetique-400-dense",
+      "rayCount": 192,
+      "proxyCount": 400,
+      "grid": {
+        "clockCount": 24,
+        "elevationCount": 8,
+        "rayCount": 192
+      },
+      "gpu": {
+        "hits": 136,
+        "exhaustiveMismatches": 0,
+        "exhaustiveMaxError": 0.0012053235709572618
+      },
+      "publication": {
+        "meshVertexCount": 384,
+        "meshTriangleCount": 764,
+        "firstPublishMs": 0.04104699999970762,
+        "snapshotPublishMs": 0.011872999999923195,
+        "meshUploadMs": 0,
+        "meshUploadBytes": 13776,
+        "fullReadbackMs": 0.6999999992549419,
+        "fullReadbackBytes": 3072,
+        "limitedReadbackMs": 0.5,
+        "limitedQueryMs": 0.5999999977648258,
+        "limitedReadbackBytes": 144,
+        "queryCount": 12
+      },
+      "coherence": {
+        "meshVsGpuMismatches": 0,
+        "meshVsGpuMaxError": 0.24154515843838453,
+        "queryVsGpuMismatches": 0,
+        "queryVsGpuMaxError": 0
+      },
+      "contracts": {
+        "snapshot": {
+          "versionDuringUpdate": 1,
+          "currentVersionDuringUpdate": 2,
+          "staleDuringUpdate": true,
+          "inFlightDuringUpdate": true,
+          "partialRead": false,
+          "versionAfterPublish": 2,
+          "publishedVersion": 2,
+          "distanceStable": true
+        },
+        "promise": {
+          "freshnessBefore": {
+            "stale": true,
+            "inFlight": true
+          },
+          "publishedVersion": 2,
+          "resolvedVersion": 2,
+          "resolvedStale": false,
+          "getFreshnessAfter": 2
+        }
+      }
+    },
+    {
+      "name": "fixture-derivee-72",
+      "rayCount": 192,
+      "proxyCount": 72,
+      "grid": {
+        "clockCount": 24,
+        "elevationCount": 8,
+        "rayCount": 192
+      },
+      "gpu": {
+        "hits": 12,
+        "exhaustiveMismatches": 0,
+        "exhaustiveMaxError": 0.001990861044760095
+      },
+      "publication": {
+        "meshVertexCount": 384,
+        "meshTriangleCount": 764,
+        "firstPublishMs": 0.04456300000038027,
+        "snapshotPublishMs": 0.019751999999698455,
+        "meshUploadMs": 0.10000000149011612,
+        "meshUploadBytes": 13776,
+        "fullReadbackMs": 0.10000000149011612,
+        "fullReadbackBytes": 3072,
+        "limitedReadbackMs": 0.8000000007450581,
+        "limitedQueryMs": 0.8000000007450581,
+        "limitedReadbackBytes": 144,
+        "queryCount": 12
+      },
+      "coherence": {
+        "meshVsGpuMismatches": 0,
+        "meshVsGpuMaxError": 0.24270763527601957,
+        "queryVsGpuMismatches": 0,
+        "queryVsGpuMaxError": 0
+      },
+      "contracts": {
+        "snapshot": {
+          "versionDuringUpdate": 1,
+          "currentVersionDuringUpdate": 2,
+          "staleDuringUpdate": true,
+          "inFlightDuringUpdate": true,
+          "partialRead": false,
+          "versionAfterPublish": 2,
+          "publishedVersion": 2,
+          "distanceStable": true
+        },
+        "promise": {
+          "freshnessBefore": {
+            "stale": true,
+            "inFlight": true
+          },
+          "publishedVersion": 2,
+          "resolvedVersion": 2,
+          "resolvedStale": false,
+          "getFreshnessAfter": 2
+        }
+      }
+    }
+  ],
+  "summary": {
+    "datasetCount": 3,
+    "rayCount": 576,
+    "meshVsGpuMismatches": 0,
+    "queryVsGpuMismatches": 0,
+    "exhaustiveMismatches": 0,
+    "fullReadbackMedianMs": 0.30000000074505806,
+    "limitedReadbackMedianMs": 0.5,
+    "meshUploadMedianMs": 0.10000000149011612,
+    "criterionMet": true,
+    "integratedCriterionEvaluated": false
+  }
+}

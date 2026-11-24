@@ -1,0 +1,191 @@
+{
+  "recordedAt": "2026-11-24T10:16:05.534Z",
+  "phase": "G4 — qualification GPU 3D Tiles sur OBB extraits d'un b3dm réel",
+  "source": "scripts/qualify-tiles3d-gpu-obb.mjs",
+  "status": "measure-only, non décisionnel pour G4 et G5",
+  "datasetSource": "b3dm",
+  "b3dmExtraction": {
+    "source": "terrain/3dtiles/buildings.b3dm",
+    "batchCount": 10,
+    "extractedObbCount": 10,
+    "geometryCheck": {
+      "expectedBatches": 10,
+      "extractedBatches": 10,
+      "vertices": 360,
+      "maxCenterErrorMeters": 0.00008169787579471473,
+      "halfExtents": 500,
+      "halfDepth": 500,
+      "halfHeight": 2000
+    },
+    "consistency": {
+      "firstHitSamplerHits": 209,
+      "serializedProxies": 10,
+      "obbColumnsReencoded": true
+    },
+    "dimensions": {
+      "BATIMENT_FICTIF_01": {
+        "centerEnu": [
+          -5399.999934867712, 6199.999950681363, 1999.9999770199297
+        ],
+        "halfExtents": [
+          500.0001615390661, 500.00002445992413, 2000.0001013511237
+        ]
+      },
+      "BATIMENT_FICTIF_02": {
+        "centerEnu": [
+          -4200.000026822422, 6200.000074162602, 1999.9999099104116
+        ],
+        "halfExtents": [
+          500.00016153906654, 500.0000045807474, 2000.0001442292341
+        ]
+      },
+      "BATIMENT_FICTIF_03": {
+        "centerEnu": [
+          -2999.9999921434282, 6200.000040444966, 1999.9999188312893
+        ],
+        "halfExtents": [
+          500.0001152607276, 500.00002936026976, 2000.0001442292344
+        ]
+      },
+      "BATIMENT_FICTIF_04": {
+        "centerEnu": [
+          -1800.0000084173819, 6199.999973900928, 1999.9999719635352
+        ],
+        "halfExtents": [
+          500.000062259023, 500.00002445992413, 2000.0001013511237
+        ]
+      },
+      "BATIMENT_FICTIF_05": {
+        "centerEnu": [
+          -600.0000123210145, 6200.000014425332, 1999.9999789529284
+        ],
+        "halfExtents": [
+          500.00005137319795, 499.99997366157186, 2000.0001039492372
+        ]
+      },
+      "BATIMENT_FICTIF_06": {
+        "centerEnu": [600.0000048332925, 6200.000046645718, 1999.9999284195526],
+        "halfExtents": [500.000022619546, 500.0000373023822, 2000.0001679330887]
+      },
+      "BATIMENT_FICTIF_07": {
+        "centerEnu": [
+          1799.9999871911332, 6199.9999711297005, 1999.9999575146296
+        ],
+        "halfExtents": [
+          500.00003532727817, 500.00001662253226, 2000.0001010178091
+        ]
+      },
+      "BATIMENT_FICTIF_08": {
+        "centerEnu": [
+          3000.0000202750707, 6199.999986637149, 1999.9999716317345
+        ],
+        "halfExtents": [500.000108848717, 500.000041068095, 2000.00009715484]
+      },
+      "BATIMENT_FICTIF_09": {
+        "centerEnu": [4200.000030790516, 6200.000053876336, 1999.9999301575556],
+        "halfExtents": [
+          500.0001437875294, 500.00002606122735, 2000.0001656682896
+        ]
+      },
+      "BATIMENT_FICTIF_10": {
+        "centerEnu": [5400.000036631353, 6199.999980734216, 1999.9999651714088],
+        "halfExtents": [
+          500.0001932559808, 500.00002116088217, 2000.000122790179
+        ]
+      }
+    }
+  },
+  "methodology": "Le noyau 3D Tiles est exécuté directement avec les payloads des jeux d'oracle, sans SensorManager, sans snapshot N-1 et sans rendu Cesium. La référence est le minimum exhaustif ADR-0015 révision 1. Le même pipeline est rejoué 3 fois dans le même contexte ; les critères sont figés avant lecture et les sorties doivent être bit-identiques entre exécutions. Périmètre b3dm : les dix OBB sont extraits des accesseurs POSITION et _BATCHID de terrain/3dtiles/buildings.b3dm et vérifiés contre manifest.json. La référence reste le minimum exhaustif ADR-0015 révision 1, avec les mêmes critères figés avant lecture.",
+  "tolerance": {
+    "classification": "aucun désaccord hit / pas de hit toléré",
+    "absoluteMeters": 0.001,
+    "relative": 0.00001,
+    "formula": "max(1e-3 m, 1e-5 x distance CPU)"
+  },
+  "environment": {
+    "node": "v27.0.0-alpha.0.0.0",
+    "browserExecutable": "/home/abdou/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+    "browserArguments": ["--ozone-platform=x11"],
+    "browserMode": "hardware",
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)",
+    "webgl2": true,
+    "timer": true,
+    "contextInfo": {
+      "webgl2": true,
+      "timer": true,
+      "debugRendererInfo": true,
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)",
+      "maxTextureSize": 32768,
+      "maxDrawBuffers": 8,
+      "colorBufferFloat": true,
+      "available": true,
+      "lost": false
+    }
+  },
+  "datasets": [
+    {
+      "name": "b3dm-reel-10",
+      "proxyCount": 10,
+      "rayCount": 2048,
+      "summary": {
+        "rayCount": 2048,
+        "cpuHits": 209,
+        "gpuHits": 209,
+        "classificationMismatches": 0,
+        "distanceMismatches": 0,
+        "idMismatches": 0,
+        "broadPhaseFalseNegatives": 0,
+        "differencesAboveTolerance": 0,
+        "maxAbsoluteErrorMeters": 0.002751338168309303,
+        "examples": []
+      },
+      "timings": {
+        "buildMs": 0,
+        "uploadMs": 0.19999999925494194,
+        "dispatchMs": 0.2000000011175871,
+        "syncMs": 0,
+        "readbackMs": 7.400000000372529,
+        "repackMs": 0.40000000037252903
+      }
+    }
+  ],
+  "summary": {
+    "datasetCount": 1,
+    "rayCount": 2048,
+    "cpuHits": 209,
+    "gpuHits": 209,
+    "classificationMismatches": 0,
+    "distanceMismatches": 0,
+    "idMismatches": 0,
+    "broadPhaseFalseNegatives": 0,
+    "maxAbsoluteErrorMeters": 0.002751338168309303,
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)",
+    "pass": true
+  },
+  "repeatability": {
+    "runCount": 3,
+    "pass": true,
+    "digests": [
+      {
+        "run": 1,
+        "digest": "9dc2dac3a7c2b2fb64f095b295606a0dd5253482a4a18c811115bc99c0504bb6"
+      },
+      {
+        "run": 2,
+        "digest": "9dc2dac3a7c2b2fb64f095b295606a0dd5253482a4a18c811115bc99c0504bb6"
+      },
+      {
+        "run": 3,
+        "digest": "9dc2dac3a7c2b2fb64f095b295606a0dd5253482a4a18c811115bc99c0504bb6"
+      }
+    ],
+    "maxAbsoluteErrorMeters": 0.002751338168309303,
+    "mismatches": 0
+  },
+  "scope": {
+    "productionFilesModified": 0,
+    "thresholdsModified": false,
+    "campaignLaunched": false,
+    "backendAdopted": false
+  }
+}

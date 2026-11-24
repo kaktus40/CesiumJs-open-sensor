@@ -1,0 +1,134 @@
+{
+  "recordedAt": "2026-11-23T17:09:25.419Z",
+  "phase": "G4 — revue complémentaire — 12 senseurs opaques",
+  "source": "scripts/qualify-visual-g4.mjs",
+  "scope": "revue complémentaire non décisionnelle",
+  "criterion": "Aide à la revue humaine : 12 senseurs, volumes opaques et palette contrastée, 3D Tiles actifs, mêmes résolution et stabilisation que la campagne G4. Les seuils sont enregistrés à titre indicatif et ne décident pas de la porte G4.",
+  "threshold": {
+    "psnrDb": 30,
+    "ssim": 0.95,
+    "changedPixelPercent": 5
+  },
+  "thresholdFrozenOn": "2026-11-23",
+  "environment": {
+    "node": "v27.0.0-alpha.0.0.0",
+    "browserExecutable": "/home/abdou/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+    "browserArguments": ["--ozone-platform=x11"],
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)",
+    "webgl2": true,
+    "timer": true,
+    "canvas": "1920x1080",
+    "devicePixelRatio": 1,
+    "resolutionScale": 1,
+    "renderQuality": "HIGH"
+  },
+  "protocol": {
+    "render": "Cesium actif, boucle pilotée explicitement",
+    "tiles": "fixture 3D Tiles locale active (un proxy attendu sur chaque page)",
+    "stabilization": "tiles3dReady, globe.tilesLoaded, immobilité de la caméra et deux observations consécutives de la même version de maillage",
+    "cpuReference": "module interne GpuComputeContext intercepté par le banc : aucun WebGL2 pour le sampler 3D Tiles",
+    "gpuCandidate": "chemin production avec contexte WebGL2 disponible et snapshot GPU actif",
+    "visualAid": {
+      "pylons": 12,
+      "expectedSensors": 12,
+      "volumes": "opaques et contrastés",
+      "palette": "Okabe-Ito",
+      "productionChange": false,
+      "decision": "non décisionnel"
+    },
+    "expectedBackendStates": {
+      "reference": "unavailable",
+      "candidate": "available"
+    },
+    "images": [
+      "docs/performance/runs/g4-review-12-opaque/reference-cpu.png",
+      "docs/performance/runs/g4-review-12-opaque/candidate-gpu.png",
+      "docs/performance/runs/g4-review-12-opaque/review.html"
+    ],
+    "timingAssertion": false,
+    "firstFrameAssertion": false
+  },
+  "captures": {
+    "reference": {
+      "backend": "cpu",
+      "environment": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+        "canvas": "1920x1080",
+        "devicePixelRatio": 1,
+        "resolutionScale": 1,
+        "renderQuality": "HIGH",
+        "webgl2": true,
+        "timer": true,
+        "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)",
+        "gpuStatus": {
+          "state": "unavailable",
+          "reason": "WebGL2 indisponible : repli CPU.",
+          "generation": 762
+        },
+        "occlusionOptions": {
+          "ellipsoid": true,
+          "terrain": true,
+          "tiles3D": true
+        },
+        "tiles3DProxyCount": 1,
+        "sensorCount": 12,
+        "meshKey": "2,1,3,2,2,2,1,2,2,2,1,2"
+      },
+      "errors": []
+    },
+    "candidate": {
+      "backend": "gpu",
+      "environment": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+        "canvas": "1920x1080",
+        "devicePixelRatio": 1,
+        "resolutionScale": 1,
+        "renderQuality": "HIGH",
+        "webgl2": true,
+        "timer": true,
+        "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)",
+        "gpuStatus": {
+          "state": "available",
+          "reason": null,
+          "generation": 1
+        },
+        "occlusionOptions": {
+          "ellipsoid": true,
+          "terrain": true,
+          "tiles3D": true
+        },
+        "tiles3DProxyCount": 1,
+        "sensorCount": 12,
+        "meshKey": "1,1,1,2,2,2,1,2,2,2,0,2"
+      },
+      "errors": []
+    }
+  },
+  "metrics": {
+    "width": 1920,
+    "height": 1080,
+    "pixels": 2073600,
+    "psnrDb": 17.875760690820155,
+    "ssim": 0.23681288267578587,
+    "changedPixelPercent": 89.86641589506172
+  },
+  "checks": {
+    "hardwareRenderer": true,
+    "webgl2": true,
+    "timer": true,
+    "cpuReferenceForced": true,
+    "referenceStateConform": true,
+    "gpuCandidateActive": true,
+    "candidateStateConform": true,
+    "tiles3DProxyCount": true,
+    "sensorCountConform": true,
+    "opaqueVolumesConform": true,
+    "noPageError": true,
+    "automaticThresholds": false
+  },
+  "verdict": {
+    "automatic": "KO",
+    "humanReview": "en attente",
+    "gateG4": "non applicable — revue complémentaire"
+  }
+}
