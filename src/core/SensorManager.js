@@ -7,6 +7,7 @@ import {
   prepareComputeBackend,
   restreindreDescripteur,
 } from "./SensorComputeBackend.js";
+import { createComputeSnapshotCache } from "./SensorComputeCache.js";
 import { isOccluderEntity, OccluderRegistry } from "./OccluderRegistry.js";
 import { cylinderIntersectsSphere, descriptorToLocal } from "./SensorBounds.js";
 import {
@@ -124,6 +125,7 @@ export function SensorManager(options = {}) {
   this._computeBackend = createCpuComputeBackend();
   this._computeInstance = null;
   this._computeNiveau = null;
+  this._computeCache = createComputeSnapshotCache();
   this._computeDetection =
     typeof options._computeDetection === "function"
       ? options._computeDetection
@@ -162,6 +164,7 @@ export function SensorManager(options = {}) {
         this._sensors.forEach((_etat, senseur) => {
           senseur._setComputeBackend?.(instance);
           senseur._setComputeFailure?.(manager._signalComputeFailure);
+          senseur._setComputeCache?.(manager._computeCache);
         });
       } else {
         detruireDeviceWebgpu(prepare.webgpu?.device);
@@ -234,6 +237,7 @@ SensorManager.prototype.addSensor = function (sensor, options = {}) {
   if (this._computeInstance) {
     sensor._setComputeBackend?.(this._computeInstance);
     sensor._setComputeFailure?.(this._signalComputeFailure);
+    sensor._setComputeCache?.(this._computeCache);
   }
   this._refreshSensor(sensor);
   return true;
@@ -255,6 +259,10 @@ SensorManager.prototype.removeSensor = function (sensor) {
   }
   sensor._setComputeBackend?.(undefined);
   sensor._setComputeFailure?.(undefined);
+  sensor._setComputeCache?.(undefined);
+  for (const lod of [0, 1, 2]) {
+    this._computeCache.clear(sensor, lod);
+  }
   return true;
 };
 
@@ -654,6 +662,9 @@ SensorManager.prototype._appliquerNiveauCompute = function (niveau) {
     detruireDeviceWebgpu(this._computeBackend?.webgpu?.device);
   }
 
+  // Un niveau différent produit des snapshots de clés distinctes : les anciennes
+  // entrées ne sont pas réutilisées après un repli.
+  this._computeCache.clear(undefined, undefined);
   const effectif = restreindreDescripteur(this._computeBackend, niveau);
   this._computeBackend = effectif;
   this._computeNiveau = niveau;
@@ -674,6 +685,7 @@ SensorManager.prototype._appliquerNiveauCompute = function (niveau) {
     senseur._setComputeFailure?.(
       instance ? this._signalComputeFailure : undefined,
     );
+    senseur._setComputeCache?.(instance ? this._computeCache : undefined);
   });
 };
 
@@ -768,7 +780,9 @@ SensorManager.prototype.destroy = function () {
     }
     sensor._setComputeBackend?.(undefined);
     sensor._setComputeFailure?.(undefined);
+    sensor._setComputeCache?.(undefined);
   });
+  this._computeCache.clear(undefined, undefined);
   this._sensors.clear();
   this._tiles3D.clear();
   this._registry.destroy();

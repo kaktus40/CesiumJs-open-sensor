@@ -129,8 +129,11 @@ figé**, toujours sans prototype ni `src/`.
       l'[ADR-0021](decisions/ADR-0021-backend-calcul-producteur-v.md) : le
       manager détecte une seule fois, possède l'instance et applique un repli
       effectif `WebGPU → WebGL2 → CPU` lorsqu'un senseur signale un échec de
-      calcul, en libérant le device WebGPU. Aucun gain intégré ni adoption
-      supplémentaire n'en découle.
+      calcul, en libérant le device WebGPU. Le cache de cadrage est livré avec
+      le même propriétaire : snapshots complets par `(senseur, LOD)`, double
+      tampon, clé incluant identifiant, LOD, versions consommées, empreinte et
+      niveau, sans option publique ni croissance au-delà des senseurs présents.
+      Aucun gain intégré ni adoption supplémentaire n'en découle.
 - [ ] Paralléliser au maximum les tests d'occlusion identifiés comme
       indépendants (rayons, candidats, kernels par type) dans un prototype
       measure-only, avec un contexte GPU propriété du manager, le double chemin

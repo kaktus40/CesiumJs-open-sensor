@@ -102,6 +102,7 @@ await import("./Specs/DetailedSensorSpec.js");
 await import("./Specs/RayTangencySpec.js");
 await import("./Specs/SensorManagerSpec.js");
 await import("./Specs/SensorComputeBackendSpec.js");
+await import("./Specs/SensorComputeCacheSpec.js");
 await import("./Specs/SensorComputeWebGL2Spec.js");
 await import("./Specs/SensorComputeWebGPUSpec.js");
 await import("./Specs/SensorTypesSpec.js");

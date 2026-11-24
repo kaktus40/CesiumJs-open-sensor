@@ -189,6 +189,7 @@ export function DetailedSensor(options = {}) {
   // intégralement CPU.
   this._computeBackend = undefined;
   this._computeFailure = undefined;
+  this._computeCache = undefined;
   this._gpuPending = undefined;
   this._gpuFallbacks = 0;
   this._mesh = { positions: new Float32Array(0), indices: new Uint32Array(0) };
@@ -276,6 +277,8 @@ DetailedSensor.prototype._invalidate = function () {
     this._computeBackend?.cancel?.(this._gpuPending.jeton);
     this._gpuPending = undefined;
   }
+  this._computeCache?.clear(this, this._lod);
+  this._computeCache = undefined;
 };
 
 /**
@@ -753,6 +756,30 @@ DetailedSensor.prototype._setComputeFailure = function (callback) {
 };
 
 /**
+ * Injecte le magasin de snapshots possédé par le manager. Méthode interne :
+ * aucun contrat de cache n'est exposé dans l'API du senseur.
+ *
+ * @param {object|undefined} cache Cache `{ begin, publish, get, ... }`.
+ * @private
+ */
+DetailedSensor.prototype._setComputeCache = function (cache) {
+  this._computeCache = cache;
+};
+
+/**
+ * Obtient le snapshot publié pour le LOD courant. Pendant une mise à jour,
+ * l'ancien snapshot complet reste lisible avec `stale`/`inFlight` à true.
+ *
+ * @returns {object|undefined} Snapshot interne ou undefined.
+ * @private
+ */
+DetailedSensor.prototype._computeSnapshotPublie = function () {
+  return this._destroyed || !this._computeCache
+    ? undefined
+    : this._computeCache.get(this, this._lod);
+};
+
+/**
  * Prévient le manager que l'instance courante a échoué. L'instance est transmise
  * pour qu'un repli déjà appliqué par un autre senseur ne soit pas rejoué.
  *
@@ -852,9 +879,12 @@ DetailedSensor.prototype._gpuUpdate = function () {
       this._signalerEchecCompute();
       return "divergent";
     }
-    const empreinte = snapshotFingerprint(
-      buildComputeSnapshot(this, this._scan, attente.snapshot.grid),
+    const snapshotCourant = buildComputeSnapshot(
+      this,
+      this._scan,
+      attente.snapshot.grid,
     );
+    const empreinte = snapshotFingerprint(snapshotCourant);
     if (
       empreinte !== attente.snapshot.fingerprint ||
       !this._oracleGpuConforme(attente.snapshot, distances)
@@ -871,6 +901,7 @@ DetailedSensor.prototype._gpuUpdate = function () {
       const distance = distances[index];
       outer[index] = distance > 0.0 ? Math.min(tMax, distance) : tMax;
     }
+    this._computeCache?.publish(this, attente.lod, attente.cacheAttente, outer);
     this._publierMaillage(attente.snapshot.grid, (index) => outer[index]);
     return "publie";
   }
@@ -891,7 +922,22 @@ DetailedSensor.prototype._gpuUpdate = function () {
     this._signalerEchecCompute();
     return "divergent";
   }
-  this._gpuPending = { jeton, snapshot, version: this._version, frames: 0 };
+  const lod = this._lod;
+  const cacheAttente = this._computeCache?.begin(
+    this,
+    lod,
+    snapshot,
+    backend.niveau,
+    this._versions,
+  );
+  this._gpuPending = {
+    jeton,
+    snapshot,
+    version: this._version,
+    frames: 0,
+    lod,
+    cacheAttente,
+  };
   return "en_attente";
 };
 

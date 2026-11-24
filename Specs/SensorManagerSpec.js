@@ -370,6 +370,8 @@ describe("SensorManager", function () {
     expect(banc.journal.devicesDetruits).toBe(1);
     expect(premier._computeBackend).toBe(manager._computeInstance);
     expect(second._computeBackend).toBe(manager._computeInstance);
+    expect(premier._computeCache).toBe(manager._computeCache);
+    expect(second._computeCache).toBe(manager._computeCache);
 
     second._computeFailure(instanceWebgpu);
     expect(manager._computeInstance.niveau).toBe("webgl2");
@@ -395,6 +397,7 @@ describe("SensorManager", function () {
     expect(manager._computeBackend.niveau).toBe("cpu");
     expect(senseur._computeBackend).toBe(undefined);
     expect(senseur._computeFailure).toBe(undefined);
+    expect(senseur._computeCache).toBe(undefined);
     manager.destroy();
   });
 
@@ -408,6 +411,20 @@ describe("SensorManager", function () {
     expect(banc.journal.devicesDetruits).toBe(1);
     manager.destroy();
     expect(banc.journal.devicesDetruits).toBe(1);
+  });
+
+  it("libère le cache à la destruction du manager", async function () {
+    const banc = makeComputeDescriptor();
+    const manager = new SensorManager({
+      _computeDetection: () => banc.descripteur,
+    });
+    const senseur = makeSensor("s");
+    manager.addSensor(senseur);
+    await manager._computeBackendReady;
+    expect(senseur._computeCache).toBe(manager._computeCache);
+    manager.destroy();
+    expect(manager._computeCache.size()).toBe(0);
+    expect(senseur._computeCache).toBe(undefined);
   });
 
   it("détruit un device acquis même si le niveau CPU est retenu", async function () {
