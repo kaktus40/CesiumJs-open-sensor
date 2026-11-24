@@ -1,5 +1,9 @@
 import { getCesium } from "../cesium.js";
 
+import {
+  buildComputeSnapshot,
+  snapshotFingerprint,
+} from "./SensorComputeSnapshot.js";
 import { createConicPattern, samplePattern } from "./SensorPattern.js";
 import {
   computeSensorBounds,
@@ -25,6 +29,10 @@ const {
 
 const TWO_PI = 2.0 * Math.PI;
 const EPSILON = 1e-9;
+
+// Nombre maximal de frames où un snapshot GPU peut rester en attente avant
+// le repli CPU définitif. Le calcul doit toujours publier un maillage.
+const GPU_ATTENTE_MAX_FRAMES = 12;
 
 /** Niveaux de détail du maillage de V (spec § 5.3). */
 export const SENSOR_LOD = Object.freeze({
@@ -176,6 +184,12 @@ export function DetailedSensor(options = {}) {
   this._meshVersion = -1;
   this._dirty = true;
   this._scan = undefined;
+  // Backend de calcul possédé par le SensorManager : aucune option publique,
+  // aucun contexte GPU créé ici. Tant qu'il est absent, le producteur reste
+  // intégralement CPU.
+  this._computeBackend = undefined;
+  this._gpuPending = undefined;
+  this._gpuFallbacks = 0;
   this._mesh = { positions: new Float32Array(0), indices: new Uint32Array(0) };
   this._stats = {
     rays: 0,
@@ -256,6 +270,11 @@ DetailedSensor.prototype._invalidate = function () {
   }
   this._dirty = true;
   this._scan = undefined;
+  // Une entrée a changé : le snapshot GPU en vol n'est plus publiable.
+  if (this._gpuPending) {
+    this._computeBackend?.cancel?.(this._gpuPending.jeton);
+    this._gpuPending = undefined;
+  }
 };
 
 /**
@@ -597,9 +616,10 @@ DetailedSensor.prototype._firstHit = function (direction, maxT, skipId) {
   return info === null ? null : info.distance;
 };
 
-DetailedSensor.prototype._finalizeMesh = function () {
-  const scan = this._scan;
-  const grid = scan.grid;
+// Assemblage unique du maillage : les distances viennent soit du balayage
+// CPU, soit du snapshot GPU publié au CPU. Le même chemin garantit une
+// sémantique de publication et une version identiques dans les deux cas.
+DetailedSensor.prototype._publierMaillage = function (grid, obtenirDistance) {
   const clockCount = grid.clocks.length;
   const elevationCount = grid.elevations.length;
   const positions = [];
@@ -630,7 +650,7 @@ DetailedSensor.prototype._finalizeMesh = function () {
     for (let column = 0; column < clockCount; column++) {
       directionAt(grid.clocks[column], elevation, scratchLocalDirection);
       const tMax = this.zMax / sinElevation;
-      const hit = scan.outerDistances[row * clockCount + column];
+      const hit = obtenirDistance(row * clockCount + column);
       const tOuter = Math.min(tMax, hit);
       outerIndex[row * clockCount + column] = pushPosition(
         scratchLocalDirection,
@@ -695,7 +715,153 @@ DetailedSensor.prototype._finalizeMesh = function () {
   };
   this._meshVersion = this._version;
   this._dirty = false;
+};
+
+DetailedSensor.prototype._finalizeMesh = function () {
+  const scan = this._scan;
+  const distances = scan.outerDistances;
+  this._publierMaillage(scan.grid, (index) => distances[index]);
   this._scan = undefined;
+};
+
+/**
+ * Injecte le backend de calcul choisi par le manager. Méthode interne : aucun
+ * senseur n'expose d'option de backend.
+ *
+ * @param {object|undefined} backend Backend possédé par le manager.
+ * @private
+ */
+DetailedSensor.prototype._setComputeBackend = function (backend) {
+  if (this._computeBackend !== backend && this._gpuPending) {
+    this._computeBackend?.cancel?.(this._gpuPending.jeton);
+    this._gpuPending = undefined;
+  }
+  this._computeBackend = backend;
+};
+
+/**
+ * Contrôle d'oracle avant publication : un échantillon de directions est
+ * rejoué sur le producteur CPU avec la tolérance figée
+ * `max(1e-3 m, 1e-5 × d_cpu)`. Toute divergence déclenche le repli CPU.
+ *
+ * @param {object} snapshot Snapshot soumis au GPU.
+ * @param {Float32Array} distances Distances lues depuis le GPU.
+ * @returns {boolean} true si l'échantillon est conforme.
+ * @private
+ */
+DetailedSensor.prototype._oracleGpuConforme = function (snapshot, distances) {
+  const directions = snapshot.directions;
+  const pas = Math.max(1, Math.floor(snapshot.n / 8));
+  for (let index = 0; index < snapshot.n; index += pas) {
+    const base = index * 4;
+    const direction = new Cartesian3(
+      directions[base],
+      directions[base + 1],
+      directions[base + 2],
+    );
+    const tMax = directions[base + 3];
+    const cpu = this._firstHit(direction, tMax);
+    const gpu = distances[index];
+    if (cpu === null || !Number.isFinite(cpu)) {
+      if (gpu > 0.0) {
+        return false;
+      }
+      continue;
+    }
+    if (!(gpu > 0.0)) {
+      return false;
+    }
+    const tolerance = Math.max(1e-3, 1e-5 * cpu);
+    if (Math.abs(gpu - cpu) > tolerance) {
+      return false;
+    }
+  }
+  return true;
+};
+
+/**
+ * Tente une étape du chemin GPU. Le calcul est soumis sans attente, puis lu à
+ * une frame ultérieure (publication N-1). Une version ou une empreinte
+ * différente, une divergence d'oracle ou une erreur GPU ramènent au CPU.
+ *
+ * @returns {string} `indisponible`, `ineligible`, `en_attente`, `publie` ou `divergent`.
+ * @private
+ */
+DetailedSensor.prototype._gpuUpdate = function () {
+  const backend = this._computeBackend;
+  if (
+    !backend ||
+    typeof backend.submit !== "function" ||
+    typeof backend.read !== "function"
+  ) {
+    return "indisponible";
+  }
+
+  if (this._gpuPending) {
+    const attente = this._gpuPending;
+    let distances;
+    try {
+      distances = backend.read(attente.jeton);
+    } catch {
+      this._gpuPending = undefined;
+      this._gpuFallbacks++;
+      return "divergent";
+    }
+    if (!distances) {
+      attente.frames++;
+      if (attente.frames > GPU_ATTENTE_MAX_FRAMES) {
+        this._gpuPending = undefined;
+        backend.cancel?.(attente.jeton);
+        this._gpuFallbacks++;
+        return "divergent";
+      }
+      return "en_attente";
+    }
+    this._gpuPending = undefined;
+    if (attente.version !== this._version || this._destroyed) {
+      backend.cancel?.(attente.jeton);
+      this._gpuFallbacks++;
+      return "divergent";
+    }
+    const empreinte = snapshotFingerprint(
+      buildComputeSnapshot(this, this._scan, attente.snapshot.grid),
+    );
+    if (
+      empreinte !== attente.snapshot.fingerprint ||
+      !this._oracleGpuConforme(attente.snapshot, distances)
+    ) {
+      this._gpuFallbacks++;
+      return "divergent";
+    }
+
+    const directions = attente.snapshot.directions;
+    const outer = new Float64Array(attente.snapshot.n);
+    for (let index = 0; index < outer.length; index++) {
+      const tMax = directions[index * 4 + 3];
+      const distance = distances[index];
+      outer[index] = distance > 0.0 ? Math.min(tMax, distance) : tMax;
+    }
+    this._publierMaillage(attente.snapshot.grid, (index) => outer[index]);
+    return "publie";
+  }
+
+  const scan = this._ensureScan();
+  if (!scan) {
+    return "indisponible";
+  }
+  const snapshot = buildComputeSnapshot(this, scan, scan.grid);
+  if (!snapshot.eligible) {
+    return "ineligible";
+  }
+  let jeton;
+  try {
+    jeton = backend.submit(snapshot);
+  } catch {
+    this._gpuFallbacks++;
+    return "divergent";
+  }
+  this._gpuPending = { jeton, snapshot, version: this._version, frames: 0 };
+  return "en_attente";
 };
 
 /**
@@ -712,6 +878,16 @@ DetailedSensor.prototype.update = function (budgetMs) {
     return false;
   }
   const started = performance.now();
+  const etatGpu = this._gpuUpdate();
+  if (etatGpu === "publie") {
+    this._stats.computeMs = performance.now() - started;
+    return true;
+  }
+  if (etatGpu === "en_attente") {
+    this._stats.computeMs = performance.now() - started;
+    return false;
+  }
+
   const limit = defined(budgetMs) ? budgetMs : this.timeBudgetMs;
   if (!this._scan) {
     this._beginScan();
@@ -896,6 +1072,11 @@ DetailedSensor.prototype.destroy = function () {
     return;
   }
   this._destroyed = true;
+  if (this._gpuPending) {
+    this._computeBackend?.cancel?.(this._gpuPending.jeton);
+    this._gpuPending = undefined;
+  }
+  this._computeBackend = undefined;
   this._descriptors = [];
   this._terrainSampler = undefined;
   this._tiles3DSampler = undefined;

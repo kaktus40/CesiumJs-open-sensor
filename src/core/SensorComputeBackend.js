@@ -4,6 +4,8 @@
 // publient des snapshots complets au CPU avant tout upload dans le renderer
 // WebGL2 de Cesium ; aucun buffer n'est partagé entre les API.
 
+import { createWebGL2ComputeBackend } from "./SensorComputeWebGL2.js";
+
 const RENDERER_LOGICIEL = /swiftshader|llvmpipe|softpipe|lavapipe|software/i;
 
 /**
@@ -17,11 +19,17 @@ function estLogiciel(valeur) {
 }
 
 /**
+ * Firefox expose un adaptateur WebGPU fonctionnel avec des champs `info`
+ * vides. Le critère reste « matériel non logiciel » : on exclut explicitement
+ * les implémenteurs logiciels et les adaptateurs de repli, puis on vérifie
+ * l'obtention effective d'un device quand l'adaptateur ne fournit aucune
+ * information d'identification.
+ *
  * @param {object} adaptateur Adaptateur WebGPU candidat.
- * @returns {boolean} true si l'adaptateur est matériel.
+ * @returns {Promise<boolean>} true si l'adaptateur est matériel.
  */
-function adaptateurEstMateriel(adaptateur) {
-  if (!adaptateur) {
+async function adaptateurEstMateriel(adaptateur) {
+  if (!adaptateur || adaptateur.isFallbackAdapter === true) {
     return false;
   }
   const info = adaptateur.info || {};
@@ -34,7 +42,24 @@ function adaptateurEstMateriel(adaptateur) {
   if (champs.some(estLogiciel)) {
     return false;
   }
-  return typeof info.vendor === "string" && info.vendor.length > 0;
+  if (
+    champs.some((valeur) => typeof valeur === "string" && valeur.length > 0)
+  ) {
+    return true;
+  }
+  if (typeof adaptateur.requestDevice !== "function") {
+    return false;
+  }
+  try {
+    const device = await adaptateur.requestDevice();
+    if (!device) {
+      return false;
+    }
+    device.destroy?.();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -92,7 +117,7 @@ export async function detectComputeBackend(environment = {}) {
       });
       if (!adaptateur) {
         webgpu.raison = "aucun adaptateur";
-      } else if (!adaptateurEstMateriel(adaptateur)) {
+      } else if (!(await adaptateurEstMateriel(adaptateur))) {
         webgpu.raison = "adaptateur logiciel";
       } else {
         webgpu.disponible = true;
@@ -191,4 +216,24 @@ export function createCpuComputeBackend() {
     },
     ordre: ["webgpu", "webgl2", "cpu"],
   };
+}
+
+/**
+ * Instancie le backend de calcul à partir de la détection interne. Le noyau
+ * WGSL WebGPU n'est pas encore livré : quand WebGPU est détecté, le manager
+ * utilise le backend WebGL2 disponible, puis le CPU. Ce repli est interne et
+ * n'ajoute aucune option publique.
+ *
+ * @param {object} descripteur Résultat de {@link detectComputeBackend}.
+ * @param {object} [environment] Injection du document pour les tests.
+ * @returns {object|null} Backend instancié, ou null pour le producteur CPU.
+ */
+export function createComputeBackend(descripteur, environment = {}) {
+  if (!descripteur) {
+    return null;
+  }
+  if (descripteur.webgl2?.disponible) {
+    return createWebGL2ComputeBackend(environment);
+  }
+  return null;
 }

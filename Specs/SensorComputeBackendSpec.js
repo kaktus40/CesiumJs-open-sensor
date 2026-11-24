@@ -63,6 +63,44 @@ describe("SensorComputeBackend", function () {
     expect(descripteur.webgl2.timer).toBe(true);
   });
 
+  it("accepte un adaptateur Firefox sans info mais avec un device fonctionnel", async function () {
+    const descripteur = await detectComputeBackend({
+      isSecureContext: true,
+      navigator: navigateurWebgpu({
+        info: { vendor: "", architecture: "", device: "", description: "" },
+        requestDevice: () => Promise.resolve({ destroy() {} }),
+      }),
+      document: documentWebgl2("Intel(R) HD Graphics, or similar", false),
+    });
+    expect(descripteur.niveau).toBe("webgpu");
+    expect(descripteur.webgpu.disponible).toBe(true);
+  });
+
+  it("rejette un adaptateur sans info dont le device échoue", async function () {
+    const descripteur = await detectComputeBackend({
+      isSecureContext: true,
+      navigator: navigateurWebgpu({
+        info: {},
+        requestDevice: () => Promise.reject(new Error("device indisponible")),
+      }),
+      document: documentWebgl2("Intel(R) HD Graphics, or similar", false),
+    });
+    expect(descripteur.niveau).toBe("webgl2");
+    expect(descripteur.webgpu.raison).toBe("adaptateur logiciel");
+  });
+
+  it("rejette un adaptateur de repli même sans marqueur logiciel", async function () {
+    const descripteur = await detectComputeBackend({
+      isSecureContext: true,
+      navigator: navigateurWebgpu({
+        isFallbackAdapter: true,
+        info: { vendor: "nvidia" },
+      }),
+      document: documentWebgl2("ANGLE (Intel)", false),
+    });
+    expect(descripteur.niveau).toBe("webgl2");
+  });
+
   it("rejette un adaptateur logiciel et choisit WebGL2", async function () {
     const descripteur = await detectComputeBackend({
       isSecureContext: true,
@@ -125,15 +163,16 @@ describe("SensorManager — backend de calcul", function () {
     manager.destroy();
   });
 
-  it("détruit le backend avec le manager", function () {
+  it("détruit l'instance de calcul avec le manager", function () {
     let detruit = false;
     const manager = new SensorManager();
-    manager._computeBackend = {
+    manager._computeInstance = {
       destroy() {
         detruit = true;
       },
     };
     manager.destroy();
     expect(detruit).toBe(true);
+    expect(manager._computeInstance).toBeNull();
   });
 });

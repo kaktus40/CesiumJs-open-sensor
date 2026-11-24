@@ -1,6 +1,7 @@
 import { getCesium } from "../cesium.js";
 
 import {
+  createComputeBackend,
   createCpuComputeBackend,
   detectComputeBackend,
 } from "./SensorComputeBackend.js";
@@ -107,10 +108,19 @@ export function SensorManager(options = {}) {
   // Le producteur reste sur CPU jusqu'à la résolution ; aucun choix n'est
   // exposé en option publique.
   this._computeBackend = createCpuComputeBackend();
+  this._computeInstance = null;
   this._computeBackendReady = detectComputeBackend()
     .then((backend) => {
-      if (!this._destroyed) {
-        this._computeBackend = backend;
+      if (this._destroyed) {
+        return backend;
+      }
+      this._computeBackend = backend;
+      const instance = createComputeBackend(backend);
+      if (instance) {
+        this._computeInstance = instance;
+        this._sensors.forEach(function (_etat, senseur) {
+          senseur._setComputeBackend?.(instance);
+        });
       }
       return backend;
     })
@@ -172,6 +182,9 @@ SensorManager.prototype.addSensor = function (sensor, options = {}) {
     ellipsoidVersion: -1,
   });
   ownership.set(sensor, this);
+  if (this._computeInstance) {
+    sensor._setComputeBackend?.(this._computeInstance);
+  }
   this._refreshSensor(sensor);
   return true;
 };
@@ -633,9 +646,13 @@ SensorManager.prototype.destroy = function () {
   this._sensors.clear();
   this._tiles3D.clear();
   this._registry.destroy();
-  if (typeof this._computeBackend?.destroy === "function") {
-    this._computeBackend.destroy();
+  if (
+    this._computeInstance &&
+    typeof this._computeInstance.destroy === "function"
+  ) {
+    this._computeInstance.destroy();
   }
+  this._computeInstance = null;
 };
 
 SensorManager.prototype.isDestroyed = function () {
