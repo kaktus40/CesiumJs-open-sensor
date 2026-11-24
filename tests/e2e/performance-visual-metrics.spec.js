@@ -68,7 +68,10 @@ test(
         // comparer des états de chargement différents rendrait les métriques
         // ininterprétables.
         const globe = viewer.scene.globe;
-        const deadline = Date.now() + 10000;
+        // Sous la suite complète, SwiftShader met plus longtemps à stabiliser
+        // les tuiles qu'en exécution isolée : 30 s garde l'échéance explicite
+        // sans comparer des états de chargement différents.
+        const deadline = Date.now() + 30000;
         while (globe && !globe.tilesLoaded && Date.now() < deadline) {
           viewer.render();
           await new Promise((resolve) => window.requestAnimationFrame(resolve));

@@ -1,10 +1,10 @@
 # open-sensor
 
-Volumes de senseurs pour CesiumJS : cônes, rectangles et motifs arbitraires,
-rendus sous forme de maillages translucides, avec occlusion par l’ellipsoïde, le
-terrain, les 3D Tiles et les entités de la scène. Chaque senseur expose aussi une
-requête de visibilité `viewOf()`, calculée à partir du **même volume** que celui
-qui est affiché.
+Volumes de senseurs pour CesiumJS : cônes, rectangles, motifs arbitraires, lobes
+d’antenne et émetteurs omnidirectionnels, rendus sous forme de maillages
+translucides, avec occlusion par l’ellipsoïde, le terrain, les 3D Tiles et les
+entités de la scène. Chaque senseur expose aussi une requête de visibilité
+`viewOf()`, calculée à partir du **même volume** que celui qui est affiché.
 
 La version `1.0.0` rompt avec l’ancien plugin `cesium-sensors`. L’ancienne
 implémentation reste consultable sur la branche `legacy/cesium-sensors-legacy` et
@@ -49,8 +49,10 @@ window.Cesium = Cesium;
 const { DetailedSensor, SensorManager } = await import("open-sensor");
 ```
 
-Cet accès implicite au global est une dette technique connue : voir
-[le TODO](docs/TODO.md).
+Ce repli sur `window.Cesium` est conservé pour les pages historiques. Un point
+d’injection explicite, `configureCesium()`, est disponible pour les environnements
+sans global (tests Node, scripts) ; il doit être appelé avant l’évaluation des
+modules de la bibliothèque — voir [l’ADR-0010](docs/decisions/ADR-0010-injection-cesium.md).
 
 ## Premier senseur
 
@@ -147,6 +149,8 @@ interface SensorView {
 | ---------------------------------------------------- | ---------------------------------------------------------- |
 | `DetailedSensor.conic(options)`                      | Fabrique d’un senseur conique                              |
 | `DetailedSensor.rectangular(options)`                | Fabrique d’un senseur rectangulaire                        |
+| `DetailedSensor.antenna(options)`                    | Fabrique d’un lobe principal, secondaires et arrière       |
+| `DetailedSensor.omni(options)`                       | Fabrique d’un émetteur omnidirectionnel                    |
 | `new DetailedSensor(options)`                        | Motif arbitraire `(clock, élévation)`                      |
 | `SensorManager`                                      | Registre des occulteurs, invalidations et budget de calcul |
 | `DetailedSensorVolume`                               | Rendu du maillage et du liseré                             |
@@ -154,11 +158,12 @@ interface SensorView {
 | `initialize()`                                       | Installation des updaters et visualizers CZML              |
 | `OccluderRegistry`, samplers terrain/3D Tiles        | Briques d’occlusion avancées                               |
 
-Les types spécialisés conique et rectangulaire sont internes : utilisez les
-fabriques statiques. La référence complète se trouve dans
-[l’API publique](docs/api/open-sensor-api.md).
+Les types spécialisés (conique, rectangulaire, antenne, omni) sont internes :
+utilisez les fabriques statiques. La référence complète se trouve dans
+[l’API publique](docs/api/open-sensor-api.md) et des extraits pour **tous les
+exports** dans [les exemples d’API](docs/api/exemples-api.md).
 
-### Créer les trois formes
+### Créer les cinq formes
 
 ```js
 import { createSensorPattern, DetailedSensor } from "open-sensor";
@@ -189,12 +194,74 @@ const arbitraire = new DetailedSensor({
   zMin: 0.0,
   zMax: 90000.0,
 });
+
+const antenne = DetailedSensor.antenna({
+  id: "site-secteur-a",
+  modelMatrix,
+  horizontalHalfAngle: Math.PI / 3.0,
+  verticalHalfAngle: (32.5 * Math.PI) / 180.0,
+  sideLobeCount: 1,
+  sideLobeRatio: 0.35, // facteur angulaire, pas un gain en dB
+  frontToBackRatio: 0.25,
+  zMax: 25000.0,
+});
+
+const radio = DetailedSensor.omni({
+  id: "emetteur-radio",
+  modelMatrix,
+  verticalHalfAngle: Math.PI / 6.0, // bande d’horizon, jamais déduite du tilt
+  zMax: 25000.0,
+});
 ```
 
 `clock` est mesuré dans le plan X-Y depuis +X vers +Y ; l’élévation est mesurée
 depuis ce plan vers +Z. Pour les fabriques, les demi-angles sont fournis depuis
 +Z et convertis en élévation. `zMax` ou `maximumRadius` est obligatoire. Les LOD
 `0`, `1` et `2` correspondent à des grilles de `128×32`, `64×16` et `32×8`.
+
+Le volume d’une `antenna` est l’union d’un lobe principal, de lobes secondaires
+disjoints et d’un lobe arrière ; `omni` couvre tout l’azimut dans une bande
+d’élévation. `modelMatrix` est prioritaire sur `azimuth` / `tilt`, qui ne sont
+alors que des métadonnées.
+
+### Occulteurs et `viewOf()` pour tous les senseurs
+
+Le registre du manager alimente le maillage CPU **et** `viewOf()` de toutes les
+familles, y compris `antenna` et `omni` :
+
+```js
+const manager = new SensorManager();
+
+for (const s of [conique, rectangulaire, arbitraire, antenne, radio]) {
+  manager.addSensor(s);
+}
+manager.addOccluder(wall); // entité opaque, déclarée explicitement
+manager.update(Number.POSITIVE_INFINITY, viewer.clock.currentTime);
+
+for (const s of manager.getSensors()) {
+  const vue = s.viewOf(Cartesian3.fromDegrees(2.3522, 48.8566, 1300.0), {
+    time: viewer.clock.currentTime,
+    inverseRadii: Ellipsoid.WGS84.oneOverRadii,
+    includeOccludedVolume: true,
+  });
+  console.log(
+    s.id,
+    vue && { visible: !vue.occluded, occludedBy: vue.occludedBy },
+  );
+}
+```
+
+`manager.removeOccluder(wall)` invalide les volumes concernés : la vue revient
+à l’état dégagé au prochain `update()`, sans API spécifique par type de senseur.
+
+### Matériau d’antenne (prototype isolé)
+
+La page [prototype/antennes.html](prototype/antennes.html) illustre une atténuation
+visuelle `alpha(r) = alpha₀ / (1 + (r / r0)²)`, calculée dans un shader **local au
+prototype**. Elle ne modifie ni le shader de production, ni `viewOf()`, ni la
+géométrie publiée : l’alpha ne change aucune décision de visibilité. Le code
+complet du matériau et de la `Primitive` Cesium est dans
+[les exemples d’API, section 12](docs/api/exemples-api.md#12-matériau-dantenne).
 
 ## Fonctionnement interne
 
@@ -323,6 +390,11 @@ Paquet minimal :
 }
 ```
 
+Le même paquet accepte `"type": "antenna"` avec `horizontalHalfAngle`,
+`verticalHalfAngle`, `sideLobeCount`, `sideLobeRatio` et `frontToBackRatio`, ou
+`"type": "omni"` avec `verticalHalfAngle`. Le type `omni` doit rester explicite :
+il n’est jamais inféré depuis `azimuth` / `tilt`.
+
 Un paquet `openSensor_manager` configure les trois booléens globaux :
 `{ "id": "manager-config", "openSensor_manager": { "ellipsoid": true, "terrain": false, "tiles3D": false } }`.
 `openSensor_model` est un alias de `openSensor_sensor`. Voir
@@ -381,8 +453,13 @@ ON/OFF » pour explorer ce comportement.
 
 ## Limites actuelles
 
-- `window.Cesium` doit être défini avant l’import de la bibliothèque.
-- WebGPU n’est pas pris en charge.
+- Avec la balise `<script>`, `window.Cesium` doit être défini avant l’import de
+  la bibliothèque ; avec un bundler, utilisez le point d’injection décrit plus
+  haut.
+- Le producteur de V détecte en interne WebGPU → WebGL2 → CPU, avec publication
+  CPU obligatoire et aucun buffer partagé avec Cesium. Le banc décisionnel est
+  `non_recevable` (`gainIntegre: null`) et aucun backend GPU n’est adopté comme
+  optimisation ; `viewOf()` et le rendu restent sur le chemin CPU synchrone.
 - Le shader teste au plus 8 occulteurs analytiques par senseur.
 - Les proxies 3D Tiles sont conservatifs ; le comportement avec un vrai jeu de
   tuiles reste à valider au-delà de la fixture locale.
@@ -396,8 +473,8 @@ ON/OFF » pour explorer ce comportement.
 
 ```bash
 npm run build        # bundle esbuild -> dist/open-sensor.js
-npm test             # runner Node : 208 tests unitaires
-npm run test:e2e     # Playwright : 35 tests, environ 3 minutes
+npm test             # runner Node : 313 tests unitaires
+npm run test:e2e     # Playwright : 43 tests, environ 3 minutes
 npm run lint         # ESLint
 npm run docs         # JSDoc -> dist/docs
 npm run preflight    # contrôle de l’environnement
@@ -405,8 +482,15 @@ npm run preflight    # contrôle de l’environnement
 
 ```bash
 npm run start:prototype
-# http://127.0.0.1:5173/prototype/index.html
+# Accueil :  http://127.0.0.1:5173/
+# Pylônes :  http://127.0.0.1:5173/prototype/pylones.html
+# Antennes : http://127.0.0.1:5173/prototype/antennes.html
 ```
+
+L’accueil ne répertorie que ces deux scènes. Les anciennes URL à la racine
+(`/pylones.html`, `/antennes.html`, …) redirigent vers `/prototype/...`. Si le
+port est déjà occupé, le serveur échoue explicitement plutôt que de laisser un
+ancien serveur répondre.
 
 Le prototype simule un réseau de pylônes sur 100 km, avec terrain, occlusion
 3D Tiles et requête `viewOf()`. Mesures CPU :
@@ -416,15 +500,16 @@ npm run benchmark         # visibilité : 1, 100, 400 et 500 senseurs
 npm run benchmark:shader  # lot d’occulteurs analytiques
 ```
 
-La suite complète avant modification est documentée dans
-[le TODO](docs/TODO.md) : build, tests unitaires, lint, e2e, docs, pré-vol et
-`git diff --check`. Le formatage global reste une dette connue
-(`npm run format:check` échoue sur des fichiers non touchés par la reprise).
+Les validations de référence sont consignées dans [le TODO](docs/TODO.md) :
+`npm test`, `npm run lint`, `npm run preflight` (qui inclut
+`npx prettier --check .`), la suite e2e et `git diff --check`. Le formatage
+global est vert ; il n’y a plus de dette `format:check`.
 
 ## Aller plus loin
 
 - [Spécification du modèle de senseur](docs/technical/spec-modele-senseur.md)
 - [Référence de l’API publique](docs/api/open-sensor-api.md)
+- [Exemples complets de l’API](docs/api/exemples-api.md)
 - [Schéma CZML](docs/api/czml-schema.md)
 - [Requête de visibilité](docs/queries/visibility-query.md)
 - [Protocole de benchmark](docs/performance/benchmark-protocol.md)

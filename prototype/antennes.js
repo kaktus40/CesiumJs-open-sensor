@@ -1,4 +1,5 @@
 import { DetailedSensor } from "../src/core/DetailedSensor.js";
+import { SensorManager } from "../src/core/SensorManager.js";
 
 const Cesium = window.Cesium;
 const statusEl = document.getElementById("status");
@@ -17,6 +18,7 @@ if (!Cesium) {
     Cartesian3,
     Color,
     ColorGeometryInstanceAttribute,
+    ConstantPositionProperty,
     ComponentDatatype,
     Geometry,
     GeometryAttribute,
@@ -111,11 +113,28 @@ if (!Cesium) {
     sideLobeCount: 1,
     r0: 10000.0,
     attenuation: true,
+    occluderEnabled: false,
     sensor: null,
     primitive: null,
+    manager: null,
+    occluder: null,
     targetEntities: [],
     queryResult: null,
   };
+
+  // Le manager possède le registre d'occulteurs et fournit les descripteurs
+  // au senseur. Le même chemin alimente le maillage CPU et viewOf().
+  const manager = new SensorManager({ ellipsoid: false });
+  state.manager = manager;
+  const occluderPosition = new ConstantPositionProperty(Cartesian3.ZERO);
+  state.occluder = viewer.entities.add({
+    id: "antennes-wall",
+    position: occluderPosition,
+    ellipsoid: {
+      radii: new Cartesian3(1500.0, 1500.0, 1500.0),
+      material: Color.fromCssColorString("#ff9f1c").withAlpha(0.35),
+    },
+  });
 
   const errors = [];
   window.addEventListener("error", (event) => {
@@ -204,7 +223,6 @@ if (!Cesium) {
   }
 
   function createAttenuationPrimitive(sensor) {
-    sensor.update(Number.POSITIVE_INFINITY);
     const mesh = sensor.getMesh();
     if (!(mesh.positions.length > 0) || !(mesh.indices.length > 0)) {
       throw new Error("Maillage du senseur vide.");
@@ -382,6 +400,22 @@ if (!Cesium) {
     const attenuationBtn = document.getElementById("btn-attenuation");
     attenuationBtn.textContent = `Atténuation r² : ${state.attenuation ? "ON" : "OFF"}`;
     attenuationBtn.classList.toggle("active", !state.attenuation);
+    const occluderBtn = document.getElementById("btn-occluder");
+    occluderBtn.textContent = `Occulteur manager : ${state.occluderEnabled ? "ON" : "OFF"}`;
+    occluderBtn.classList.toggle("active", state.occluderEnabled);
+  }
+
+  /** Place l'occulteur entre le senseur et la cible, sur le même axe. */
+  function syncOccluder() {
+    if (!state.sensor) {
+      return;
+    }
+    occluderPosition.setValue(targetPosition(state.r0 * 0.45));
+  }
+
+  function setOccluder(enabled) {
+    state.occluderEnabled = Boolean(enabled);
+    rebuild();
   }
 
   function setCameraView(distance) {
@@ -403,10 +437,21 @@ if (!Cesium) {
     try {
       removePrimitive();
       removeTargets();
-      if (state.sensor && typeof state.sensor.destroy === "function") {
-        state.sensor.destroy();
+      if (state.sensor) {
+        state.manager.removeSensor(state.sensor);
+        if (typeof state.sensor.destroy === "function") {
+          state.sensor.destroy();
+        }
       }
       state.sensor = createSensor();
+      state.manager.addSensor(state.sensor);
+      syncOccluder();
+      if (state.occluderEnabled) {
+        state.manager.addOccluder(state.occluder);
+      } else {
+        state.manager.removeOccluder(state.occluder);
+      }
+      state.manager.update(Number.POSITIVE_INFINITY, viewer.clock.currentTime);
       state.primitive = createAttenuationPrimitive(state.sensor);
       viewer.scene.primitives.add(state.primitive);
       updateTargets();
@@ -417,7 +462,8 @@ if (!Cesium) {
       statusEl.textContent =
         `Prêt — ${state.type}, ${triangles} triangles, ` +
         `r0 = ${(state.r0 / 1000).toFixed(1).replace(".", ",")} km, ` +
-        `atténuation ${state.attenuation ? "ON" : "OFF"}`;
+        `atténuation ${state.attenuation ? "ON" : "OFF"}, ` +
+        `occulteur ${state.occluderEnabled ? "ON" : "OFF"}`;
       viewer.scene.requestRender();
       return state.sensor;
     } catch (error) {
@@ -434,12 +480,15 @@ if (!Cesium) {
     const position = targetPosition(state.r0);
     const view = state.sensor.viewOf(position, {
       targetId: "antennes-cible-1",
+      includeOccludedVolume: true,
     });
     const attenuation = attenuationAt(state.r0);
     const result = {
       type: state.type,
       inVolume: Boolean(view && view.inVolume),
       occluded: Boolean(view && view.occluded),
+      occludedBy:
+        view && view.occludedBy ? Object.assign({}, view.occludedBy) : null,
       distanceM: view ? view.distance : null,
       r0: state.r0,
       attenuation: attenuation,
@@ -450,6 +499,7 @@ if (!Cesium) {
       `<div>Dans V : <strong>${result.inVolume ? "oui" : "non"}</strong>` +
       ` · occulte : ${result.occluded ? "oui" : "non"}</div>` +
       `<div>Distance : ${result.distanceM === null ? "—" : `${(result.distanceM / 1000).toFixed(2)} km`}</div>` +
+      `<div>Occulteur : ${result.occludedBy ? `${result.occludedBy.kind} / ${result.occludedBy.id}` : "aucun"}</div>` +
       `<div>Atténuation visuelle : ${attenuation.toFixed(3)}</div>`;
     viewer.scene.requestRender();
     return result;
@@ -511,6 +561,9 @@ if (!Cesium) {
     updateControls();
     viewer.scene.requestRender();
   });
+  document.getElementById("btn-occluder").addEventListener("click", () => {
+    setOccluder(!state.occluderEnabled);
+  });
   document.getElementById("btn-query").addEventListener("click", query);
   document
     .getElementById("btn-view-sensor")
@@ -528,6 +581,12 @@ if (!Cesium) {
     get primitive() {
       return state.primitive;
     },
+    get manager() {
+      return state.manager;
+    },
+    get occluder() {
+      return state.occluder;
+    },
     get state() {
       return {
         type: state.type,
@@ -538,12 +597,14 @@ if (!Cesium) {
         sideLobeCount: state.sideLobeCount,
         r0: state.r0,
         attenuation: state.attenuation,
+        occluderEnabled: state.occluderEnabled,
         queryResult: state.queryResult,
       };
     },
     attenuationAt: attenuationAt,
     rebuild: rebuild,
     query: query,
+    setOccluder: setOccluder,
     shaderSources: {
       vertex: MATERIAL_VERTEX_SHADER,
       fragment: MATERIAL_FRAGMENT_SHADER,

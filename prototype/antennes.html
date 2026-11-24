@@ -12,14 +12,40 @@
     <script src="/node_modules/cesium/Build/Cesium/Cesium.js"></script>
   </head>
   <body>
+    <header class="scene-header">
+      <a class="scene-brand" href="/">
+        <span aria-hidden="true">◈</span> open-sensor
+      </a>
+      <nav aria-label="Navigation des scènes">
+        <a href="/">Accueil</a>
+        <a href="/prototype/pylones.html">Pylônes</a>
+        <a href="/prototype/antennes.html" aria-current="page">Antennes</a>
+      </nav>
+    </header>
     <div id="cesiumContainer"></div>
     <div id="toolbar">
       <div id="title">Antennes — matériau d’atténuation r²</div>
       <div id="legend">
         Prototype isolé : types <code>antenna</code> / <code>omni</code> issus
         de <code>DetailedSensor</code>. Le matériau de rendu applique
-        <code>alpha(r) = alpha₀ / (1 + (r / r0)²)</code> au volume. Ni
-        <code>viewOf()</code>, ni le shader de production ne sont modifiés.
+        <code>alpha(r) = alpha₀ / (1 + (r / r0)²)</code> au volume. Le
+        <code>SensorManager</code> fournit un occulteur explicite au maillage
+        CPU et à <code>viewOf()</code>. Le shader de production n'est pas
+        modifié.
+      </div>
+      <div class="scene-guide">
+        <strong>Que regarder ?</strong>
+        <p>
+          Le volume translucide est le lobe principal ; les lobes secondaires et
+          le lobe arrière apparaissent avec les réglages. Les trois repères à
+          <code>r0</code>, <code>2·r0</code> et <code>3·r0</code> montrent
+          l’atténuation <code>1/(1+(r/r0)²)</code>. « Occulteur manager » doit
+          couper le volume derrière le mur et <code>viewOf()</code> doit nommer
+          l’obstacle dans <code>occludedBy</code>.
+          <span class="guide-status">
+            Lisibilité des lobes et des repères à finaliser (TODO R2).
+          </span>
+        </p>
       </div>
       <div class="button-row">
         <label>Type</label>
@@ -100,6 +126,7 @@
       </div>
       <div class="button-row">
         <button id="btn-attenuation">Atténuation r² : ON</button>
+        <button id="btn-occluder">Occulteur manager : OFF</button>
         <button id="btn-query">Query cible (viewOf)</button>
       </div>
       <div class="button-row">

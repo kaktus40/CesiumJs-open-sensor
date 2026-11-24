@@ -1,3 +1,7 @@
+:root {
+  --scene-header-height: 48px;
+}
+
 html,
 body {
   width: 100%;
@@ -6,6 +10,55 @@ body {
   padding: 0;
   overflow: hidden;
   background: #0b1118;
+}
+
+.scene-header {
+  position: fixed;
+  z-index: 20;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  height: var(--scene-header-height);
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 16px;
+  border-bottom: 1px solid rgb(159 211 255 / 22%);
+  background: rgb(7 16 28 / 88%);
+  color: #d8ecff;
+  font: 14px sans-serif;
+}
+
+.scene-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #9fd3ff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.scene-header nav {
+  display: flex;
+  gap: 6px 18px;
+  align-items: center;
+}
+
+.scene-header nav a {
+  padding: 4px 2px;
+  color: #aebfd0;
+  text-decoration: none;
+}
+
+.scene-header nav a:hover,
+.scene-header nav a:focus-visible {
+  color: #7fd4ff;
+}
+
+.scene-header nav a[aria-current="page"] {
+  border-bottom: 2px solid #7fd4ff;
+  color: #d8ecff;
 }
 
 #cesiumContainer {
@@ -25,14 +78,14 @@ body {
 
 #toolbar {
   position: absolute;
-  top: 12px;
+  top: calc(var(--scene-header-height) + 12px);
   left: 12px;
   z-index: 10;
   display: flex;
   flex-direction: column;
   gap: 8px;
   width: 380px;
-  max-height: calc(100vh - 24px);
+  max-height: calc(100vh - var(--scene-header-height) - 24px);
   overflow-y: auto;
   padding-right: 4px;
   font: 14px sans-serif;
@@ -53,6 +106,35 @@ body {
   border-radius: 4px;
   font-size: 12px;
   line-height: 1.4;
+}
+
+.scene-guide {
+  padding: 9px 11px;
+  border: 1px solid rgb(159 211 255 / 20%);
+  border-left: 3px solid rgb(127 212 255 / 65%);
+  border-radius: 4px;
+  background: rgb(0 0 0 / 68%);
+  color: #d8ecff;
+  font: 12px/1.5 sans-serif;
+}
+
+.scene-guide strong {
+  color: #9fd3ff;
+}
+
+.scene-guide p {
+  margin: 4px 0 0;
+  color: #c3d3e2;
+}
+
+.scene-guide code {
+  color: #ffd166;
+}
+
+.guide-status {
+  display: block;
+  margin-top: 5px;
+  color: #aebfd0;
 }
 
 #etat {
@@ -296,6 +378,10 @@ body.index-page {
 
 #prototype-index p {
   color: #aebfd0;
+}
+
+#prototype-index p a {
+  color: #7fd4ff;
 }
 
 .prototype-list {

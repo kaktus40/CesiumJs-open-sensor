@@ -108,6 +108,7 @@ await import("./Specs/SensorComputeWebGL2Spec.js");
 await import("./Specs/SensorComputeWebGPUSpec.js");
 await import("./Specs/SensorTypesSpec.js");
 await import("./Specs/DetailedSensorViewSpec.js");
+await import("./Specs/SensorOccludersAllTypesSpec.js");
 await import("./Specs/SensorBenchmarkSpec.js");
 await import("./Specs/DetailedSensorVolumeSpec.js");
 await import("./Specs/SensorFactorySpec.js");

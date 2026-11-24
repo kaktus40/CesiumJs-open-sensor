@@ -1,17 +1,69 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>open-sensor occlusion prototype</title>
+    <meta
+      name="description"
+      content="Accueil des prototypes open-sensor : scènes pylônes et antennes pour CesiumJS."
+    />
+    <title>open-sensor — accueil des prototypes</title>
+    <link href="/index.css" rel="stylesheet" />
   </head>
   <body>
-    <div id="cesiumContainer"></div>
-    <div id="toolbar">
-      <button id="btn-query">Query cible (viewOf)</button>
-      <div id="status">Loading benchmark scene…</div>
-      <div id="query-results"></div>
-    </div>
-    <script type="module" src="/prototype/main.js"></script>
+    <main class="accueil">
+      <header class="en-tete">
+        <div class="marque"><span aria-hidden="true">◈</span> open-sensor</div>
+        <nav aria-label="Scènes">
+          <a href="/prototype/pylones.html">Pylônes</a>
+          <a href="/prototype/antennes.html">Antennes</a>
+        </nav>
+      </header>
+
+      <section class="presentation">
+        <p class="sur-titre">Prototypes locaux · CesiumJS 1.147</p>
+        <h1>Le volume de ce que vos senseurs voient.</h1>
+        <p class="introduction">
+          Cônes, motifs arbitraires, lobes d’antennes et émetteurs
+          <code>omni</code> : des maillages translucides calculés sur CPU,
+          découpés par l’ellipsoïde, le terrain, les 3D Tiles et les entités.
+          <code>viewOf()</code> interroge le même volume que celui qui est
+          affiché.
+        </p>
+      </section>
+
+      <section class="scenes" aria-labelledby="titre-scenes">
+        <h2 id="titre-scenes">Deux scènes à explorer</h2>
+        <div class="grille">
+          <article class="carte">
+            <p class="etiquette">Senseurs coniques</p>
+            <h3><a href="/prototype/pylones.html">Pylônes</a></h3>
+            <p class="description">
+              100 pylônes, relief des Écrins, bâtiments 3D, mur opaque et
+              requêtes <code>viewOf()</code>.
+            </p>
+            <span class="ouvrir">Ouvrir la scène →</span>
+          </article>
+          <article class="carte">
+            <p class="etiquette">Lobes d’antenne</p>
+            <h3><a href="/prototype/antennes.html">Antennes</a></h3>
+            <p class="description">
+              Types <code>antenna</code> et <code>omni</code>, lobes
+              secondaires, atténuation visuelle <code>r²</code> et occulteur du
+              manager.
+            </p>
+            <span class="ouvrir">Ouvrir la scène →</span>
+          </article>
+        </div>
+        <p class="etat">
+          Découpage visuel dans les pylônes et lisibilité de la page antennes :
+          travaux consignés dans <code>docs/TODO.md</code>.
+        </p>
+      </section>
+
+      <footer>
+        <p><code>npm run start:prototype</code> · http://localhost:5173/</p>
+      </footer>
+    </main>
   </body>
 </html>

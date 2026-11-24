@@ -55,9 +55,18 @@ the volume primitive with its entity` est préexistant et reproduit sur
 - `README.md` a été entièrement réécrit pour documenter l’API actuelle
   (`DetailedSensor`, `SensorManager`, `viewOf()`, Entity, CZML, occlusion) avec
   des snippets vérifiés ; l’ancien contenu décrivait l’API supprimée.
-- L’ancien stash `stash@{0}: On master: README.md` a été supprimé le 21 novembre :
-  il ne contenait que des changements de permissions sur 21 fichiers d’un état
+- L'ancien stash `stash@{0}: On master: README.md` a été supprimé le 21 novembre :
+  il ne contenait que des changements de permissions sur 21 fichiers d'un état
   ancien, sans aucune modification de contenu.
+- Constat du 24 novembre 2026 au lancement des prototypes : la racine servait
+  l'index des prototypes avec des liens relatifs, ce qui produisait des URL
+  invalides (`/pylones.html` au lieu de `/prototype/pylones.html`). La scène
+  pylônes n'occulte pas visuellement les volumes derrière le mur, les bâtiments
+  3D ou le relief, et la page antennes ne dit pas ce qu'il faut observer. Le
+  routage est corrigé : l'accueil à `/` ne propose que **Pylônes** et
+  **Antennes**, et les deux scènes ont la même navigation et le même panneau
+  « Que regarder ? ». Les deux regressions restantes sont inscrites dans la
+  section « Remises en état » ci-dessous, sans correctif de `src/`.
 
 ## Priorités réévaluées
 
@@ -74,6 +83,113 @@ the volume primitive with its entity` est préexistant et reproduit sur
 | 8     | Pistes d’optimisation du code et des algorithmes employés                      | Partiellement fait | Profilage P12.0 fait ; P12.2 montre que le surdraw domine et que ses leviers n'apportent rien au scénario de référence         |
 | 9     | Senseur dédié aux lobes d’antennes téléphoniques                               | Fait               | ADR-0011 amendée, types `antenna` / `omni`, prototype dédié et matériau r² isolé, sans ADR rouverte                            |
 | 10    | POC GPU measure-only                                                           | Clos               | G4 KO, G5 négative requalifiée, G6 non ouverte, ADR-0018 cadrée ; backend non adopté, worktree supprimé, branche gardée        |
+| 11    | Routage des prototypes et page d’accueil                                       | Fait               | `/` sert l'accueil, les scènes restent sous `/prototype/`, les anciennes URL racines redirigent ; liens corrigés et testés     |
+| 12    | Régression d’occlusion visible dans la scène pylônes                           | À faire            | Remise en état R1 : mur, bâtiments 3D et relief ; voir la section dédiée ci-dessous                                            |
+| 13    | Ergonomie de la page antennes                                                  | Partiellement fait | Remise en état R2 : navigation et guide communs livrés ; repères dans la scène encore à finaliser                              |
+| 14    | Fiabilité des captures e2e et des rapports générés                             | À faire            | Remise en état R3 : `globe.tilesLoaded` en suite complète et rapport écrasé par un run incomplet                               |
+
+## Remises en état consignées le 24 novembre 2026
+
+Ces constats viennent du lancement des prototypes servis par `server.js`. Le
+routage et l'accueil sont traités dans la foulée ; **aucun correctif de la
+bibliothèque n'est appliqué**. Les cases ouvertes décrivent le travail à mener
+et ses critères d'acceptation ; elles ne rouvrent ni le POC GPU, ni l'ADR-0008,
+ni l'ADR-0012.
+
+- [x] **Routage et accueil** — `server.js` sert désormais `index.html` sous
+      `/`, conserve l'index sous `/prototype/index.html` et redirige les cinq
+      entrées historiques (`/pylones.html`, `/antennes.html`, `/minimal.html`,
+      `/producteur-v-parallele.html`, `/producteur-v-rendu.html`) vers
+      `/prototype/...` en conservant la requête. `index.html` et `index.css`
+      forment une page d'accueil autonome qui ne propose que **Pylônes** et
+      **Antennes** ; les liens de `prototype/index.html` sont absolus. Les deux
+      scènes partagent une barre de navigation (`Accueil`, `Pylônes`,
+      `Antennes`, page courante soulignée) et un panneau « Que regarder ? »
+      placé au même endroit dans `#toolbar`. Le test e2e vérifie le nombre et
+      la cible des liens, la structure commune, l'accessibilité des scènes et
+      les redirections.
+- [ ] **R1 — régression d'occlusion visible dans la scène pylônes.** Symptôme :
+      dans `prototype/pylones.html`, les volumes traversent le mur opaque, les
+      bâtiments 3D et la crête du relief, alors que `viewOf()` rapporte bien
+      l'occlusion dans les tests ciblés. Auditer dans cet ordre : 1. le câblage du prototype (`prototype/main.js`) : options du
+      `DetailedSensorVisualizer`, `addOccluder(buildingEntity)`,
+      `attachTilesetToManager()`, `setTerrainOcclusion()` et boutons ON/OFF —
+      vérifier que registres, samplers et versions atteignent bien le
+      `SensorManager` puis chaque `DetailedSensorVolume` ; 2. le shader de frontière (`src/core/ShaderOccluderSet.js`,
+      `src/core/SensorBoundaryShader.js`, `src/DetailedSensorVolume.js`) :
+      sélection des occulteurs analytiques, passage monde → local, texture
+      d'horizon, découpage du volume **et** du liseré ; 3. les samplers `src/core/TerrainOcclusion.js` et
+      `src/core/Tiles3DOcclusion.js` : cohérence entre la décision CPU de
+      `viewOf()` et le masque envoyé au rendu, sur la même carte d'horizon.
+      Critères : vue fixe sans hasard ni timing, aucun pixel de volume ni de
+      liseré derrière le mur ou les bâtiments, crête du relief qui coupe le
+      faisceau dans la vue par défaut, décision `viewOf()` identique au rendu
+      pour les trois familles (entité, terrain, 3D Tiles), test e2e de
+      non-régression visuelle ajouté et suite complète verte.
+- [ ] **R2 — page antennes encore peu lisible.** Fait dans la foulée du
+      routage : navigation commune avec la scène pylônes et panneau « Que
+      regarder ? » décrivant lobe principal, lobes secondaires, lobe arrière,
+      repères à `r0`/`2·r0`/`3·r0` et rôle de l'occulteur. Reste à rendre ces
+      repères identifiables directement dans la scène (étiquettes ou couleurs
+      légendées), à expliciter l'effet de chaque bouton (`btn-attenuation`,
+      `btn-occluder`, `btn-query`, `btn-view-sensor`, `btn-view-target`), à
+      afficher l'état courant de `viewOf()` avec `occludedBy` et à prévoir un
+      retour à la vue de départ, pour `antenna` comme pour `omni`. Le matériau
+      r² reste local à `prototype/antennes.js` et n'entre dans aucun shader de
+      `src/`. Critères : un utilisateur nomme le phénomène visible en moins
+      d'une minute sans documentation, les transitions ON/OFF sont visibles
+      dans la scène et dans `#status`, les cinq tests e2e de
+      `tests/e2e/antennes.spec.js` restent verts.
+- [ ] **R3 — fiabilité des captures e2e et des rapports générés.** Symptômes :
+      `tests/e2e/performance-visual-metrics.spec.js` échoue en suite complète
+      sur `globe.tilesLoaded` alors qu'il passe isolément (délai porté de 10 s
+      à 30 s sans relâcher la condition d'échec), et
+      `docs/performance/runs/visual-metrics.json` a été écrasé par un run
+      incomplet (canvas 1280×720, `tilesLoaded: false`) au lieu des 1920×1080
+      archivés. Rendre la fin de chargement déterministe (caméra ou fixture
+      fixe, attente explicite de stabilisation, pas un simple allongement du
+      délai), n'écraser le rapport archivé qu'après une exécution complète
+      recevable, restaurer la référence du 23 novembre avant publication et
+      rejouer deux fois la suite e2e complète. Critères : suite verte de façon
+      reproductible, rapport conforme à l'exécution qui l'a produit, aucune
+      métrique comparant des états de chargement différents.
+
+## Reprise de session — 24 novembre 2026
+
+Le travail de cette session est enregistré dans le commit local courant :
+routage réécrit depuis zéro (`/` = accueil, scènes sous `/prototype/`,
+anciennes URL redirigées, échec explicite si le port est occupé), accueil à deux
+liens avec un CSS dédié, navigation et panneau « Que regarder ? » communs aux
+deux scènes, exemples des 70 exports, specs d'occulteurs toutes familles et
+tests e2e associés. Aucun push ni merge.
+
+Déjà vérifié avant l'interruption de la session :
+
+- `npm test` : 313/313 ; `npm run lint`, `npm run preflight`,
+  `npx prettier --check .` et `git diff --check` : verts.
+- e2e ciblé `tests/e2e/antennes.spec.js` : 5/5.
+- Parcours manuel avec `npm run start:prototype` depuis ce worktree : la racine
+  n'affiche que **Pylônes** et **Antennes**, les deux clics ouvrent les scènes,
+  les statuts atteignent « Prêt », la navigation courante et le guide sont
+  présents, le retour à l'accueil fonctionne, aucune erreur console.
+- `docs/performance/runs/visual-metrics.json` est intact (référence 1920×1080
+  du 23 novembre).
+
+À faire en priorité à la reprise :
+
+1. Rejouer `npm run test:e2e` en entier. Le run a été interrompu par
+   l'utilisateur après 13 tests sur 43, sans échec constaté ; restaurer le
+   rapport de métriques s'il est de nouveau écrasé.
+2. Aligner le worktree principal `/home/abdou/workspace/cesium-sensors` sur le
+   commit courant. Il est encore à `e9098d4`, ancêtre de ce commit : c'est la
+   cause du symptôme « Racine affiche l'ancien index » lorsque
+   `npm run start:prototype` est lancé depuis ce dossier. Vérifier qu'il est
+   propre, puis avancer sa branche localement (`git -C … reset --hard <sha>`),
+   sans push ni merge.
+3. Refaire le test manuel depuis le worktree principal et vérifier qu'aucun
+   ancien serveur n'occupe le port 5173.
+4. R1, R2 et R3 restent ouvertes ; aucun correctif de `src/` n'est à appliquer
+   dans le cadre de cette remise en état.
 
 ## Révision du dessin de V avec GPU compute — point fondamental
 

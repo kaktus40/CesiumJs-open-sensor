@@ -12,12 +12,35 @@
     <script src="/node_modules/cesium/Build/Cesium/Cesium.js"></script>
   </head>
   <body>
+    <header class="scene-header">
+      <a class="scene-brand" href="/">
+        <span aria-hidden="true">◈</span> open-sensor
+      </a>
+      <nav aria-label="Navigation des scènes">
+        <a href="/">Accueil</a>
+        <a href="/prototype/pylones.html" aria-current="page">Pylônes</a>
+        <a href="/prototype/antennes.html">Antennes</a>
+      </nav>
+    </header>
     <div id="cesiumContainer"></div>
     <div id="toolbar">
       <div id="title">Simulation pylônes télécom</div>
       <div id="legend">
         Pylônes configurables · 1 senseur par pylône visant le centre à ±10° ·
         tilt ±5° · disque de 70 km · relief quantized-mesh des Écrins
+      </div>
+      <div class="scene-guide">
+        <strong>Que regarder ?</strong>
+        <p>
+          Le volume translucide part de chaque pylône vers la cible centrale. «
+          Vue occlusion » cadre le mur ; les boutons « Mur », « Bâtiments 3D »
+          et « Relief » doivent faire disparaître la partie du volume située
+          derrière l’obstacle.
+          <span class="guide-status">
+            Découpage visuel en remise en état (TODO R1) ; <code>viewOf()</code>
+            rapporte déjà l’occlusion.
+          </span>
+        </p>
       </div>
       <div class="button-row">
         <label for="pylon-count">Pylônes</label>

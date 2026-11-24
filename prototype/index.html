@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>open-sensor — index des prototypes</title>
-    <link href="style.css" rel="stylesheet" />
+    <link href="/prototype/style.css" rel="stylesheet" />
   </head>
   <body class="index-page">
     <main id="prototype-index">
@@ -12,28 +12,29 @@
         <h1>Prototypes open-sensor</h1>
         <p>
           Pages isolées du dépôt. Chaque prototype garde son propre script et ne
-          modifie pas l'API publique de la bibliothèque.
+          modifie pas l'API publique de la bibliothèque. Revenir à
+          <a href="/">l'accueil</a>.
         </p>
       </header>
       <section>
         <h2>Scènes de senseurs</h2>
         <ul class="prototype-list">
           <li>
-            <a href="pylones.html">Pylônes télécom</a>
+            <a href="/prototype/pylones.html">Pylônes télécom</a>
             <span>
               100 pylônes, relief des Écrins, occlusion terrain et 3D Tiles,
               requêtes `viewOf()`.
             </span>
           </li>
           <li>
-            <a href="antennes.html">Antennes et atténuation r²</a>
+            <a href="/prototype/antennes.html">Antennes et atténuation r²</a>
             <span>
               Types `antenna` et `omni`, lobes et matériau de prototype dont
               l'opacité décroît en 1/(1+(r/r0)²).
             </span>
           </li>
           <li>
-            <a href="minimal.html">Scène minimale</a>
+            <a href="/prototype/minimal.html">Scène minimale</a>
             <span
               >Installation minimale de Cesium et d'un senseur conique.</span
             >
@@ -44,22 +45,25 @@
         <h2>Producteur de volume</h2>
         <ul class="prototype-list">
           <li>
-            <a href="producteur-v-parallele.html">Comparaison parallèle</a>
+            <a href="/prototype/producteur-v-parallele.html"
+              >Comparaison parallèle</a
+            >
             <span
               >Comparaison measure-only des chemins de calcul du volume.</span
             >
           </li>
           <li>
-            <a href="producteur-v-rendu.html">Rendu du producteur</a>
+            <a href="/prototype/producteur-v-rendu.html">Rendu du producteur</a>
             <span>Inspection visuelle du volume publié par le producteur.</span>
           </li>
         </ul>
       </section>
       <footer>
         <p>
-          Le prototype pylônes historique est désormais servi sous
-          <code>/prototype/pylones.html</code>. Cette page remplace l'ancienne
-          entrée <code>/prototype/index.html</code>.
+          Le prototype pylônes historique est servi sous
+          <code>/prototype/pylones.html</code> ; l'accueil est à la racine
+          <code>/</code>. Les anciennes URL à la racine redirigent vers
+          <code>/prototype/</code>.
         </p>
       </footer>
     </main>

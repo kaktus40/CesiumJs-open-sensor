@@ -27,17 +27,52 @@ async function waitForRenderedFrame(page) {
   );
 }
 
-test("l'index récapitule les prototypes", async ({ page }) => {
-  await page.goto("/prototype/index.html");
-  await expect(page.locator("h1")).toHaveText("Prototypes open-sensor");
+test("l'accueil ne propose que pylônes et antennes, avec des URL valides", async ({
+  page,
+}) => {
+  const scenes = [
+    ["Pylônes", "/prototype/pylones.html"],
+    ["Antennes", "/prototype/antennes.html"],
+  ];
+
+  await page.goto("/");
+  await expect(page.locator("h1")).toContainText("senseurs");
+  await expect(page.locator("nav a")).toHaveText(["Pylônes", "Antennes"]);
+  for (const [label, href] of scenes) {
+    await expect(page.locator(`.carte a[href="${href}"]`)).toHaveText(label);
+    expect((await page.request.get(href)).status()).toBe(200);
+  }
   for (const href of [
-    "pylones.html",
-    "antennes.html",
-    "minimal.html",
-    "producteur-v-parallele.html",
-    "producteur-v-rendu.html",
+    "/prototype/minimal.html",
+    "/prototype/producteur-v-parallele.html",
+    "/prototype/producteur-v-rendu.html",
   ]) {
-    await expect(page.locator(`a[href="${href}"]`)).toHaveCount(1);
+    await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0);
+  }
+
+  // Les deux scènes partagent la même navigation et le même guide d'affichage.
+  for (const [, href] of scenes) {
+    const html = await (await page.request.get(href)).text();
+    expect(html).toContain('class="scene-header"');
+    expect(html).toContain("Que regarder ?");
+    expect(html).toContain(`href="${href}" aria-current="page"`);
+    expect(html).toContain(">Accueil</a>");
+  }
+  await expect(page.locator('nav a[aria-current="page"]')).toHaveCount(0);
+
+  // Les favoris historiques restent valides, requête incluse.
+  for (const legacy of [
+    "/pylones.html?tiles3d=0",
+    "/antennes.html",
+    "/minimal.html",
+    "/producteur-v-parallele.html",
+    "/producteur-v-rendu.html",
+  ]) {
+    const response = await page.request.get(legacy, { maxRedirects: 0 });
+    expect(response.status()).toBe(301);
+    expect(response.headers().location).toBe(
+      legacy.replace(/^\//, "/prototype/"),
+    );
   }
 });
 
@@ -120,6 +155,55 @@ test(
     expect(after.attenuationAtR0).toBeCloseTo(0.5, 6);
     expect(after.meshVersion).toBe(before.meshVersion);
     await expect(page.locator("#btn-attenuation")).toContainText("OFF");
+  },
+  { timeout: READY_TIMEOUT },
+);
+
+test(
+  "l'occulteur du manager s'applique au maillage et à viewOf() pour antenna et omni",
+  async ({ page }) => {
+    test.setTimeout(READY_TIMEOUT);
+    await page.goto("/prototype/antennes.html");
+    await waitForReady(page, "antenna");
+
+    const avant = await page.evaluate(() => ({
+      entities: window.openSensorAntennas.manager.version.entities,
+      query: window.openSensorAntennas.query(),
+    }));
+    expect(avant.query.occluded).toBe(false);
+
+    await page.click("#btn-occluder");
+    await expect(page.locator("#status")).toContainText("occulteur ON");
+
+    const pendant = await page.evaluate(() => {
+      const prototype = window.openSensorAntennas;
+      return {
+        entities: prototype.manager.version.entities,
+        query: prototype.query(),
+        errors: prototype.errors,
+      };
+    });
+    // Le prototype reconstruit le senseur : sa version de maillage repart à 0.
+    // La version du registre, elle, prouve l'invalidation par l'occulteur.
+    expect(pendant.entities).toBe(avant.entities + 1);
+    expect(pendant.query.occluded).toBe(true);
+    expect(pendant.query.occludedBy.kind).toBe("entity");
+    expect(pendant.query.occludedBy.id).toBe("antennes-wall");
+
+    await page.click('input[name="antenna-type"][value="omni"]');
+    await waitForReady(page, "omni");
+    await expect(page.locator("#status")).toContainText("occulteur ON");
+    const omni = await page.evaluate(() => window.openSensorAntennas.query());
+    expect(omni.type).toBe("omni");
+    expect(omni.occluded).toBe(true);
+    expect(omni.occludedBy.id).toBe("antennes-wall");
+
+    await page.click("#btn-occluder");
+    await expect(page.locator("#status")).toContainText("occulteur OFF");
+    const apres = await page.evaluate(() => window.openSensorAntennas.query());
+    expect(apres.occluded).toBe(false);
+    expect(apres.occludedBy).toBeNull();
+    expect(pendant.errors).toEqual([]);
   },
   { timeout: READY_TIMEOUT },
 );
