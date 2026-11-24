@@ -138,11 +138,16 @@ figé**, toujours sans prototype ni `src/`.
       changement de contenu ne reconstruit pas la primitive. `sensorSignature()`
       reste inchangé. Aucun gain intégré ni adoption supplémentaire n'en
       découle.
-- [ ] Paralléliser au maximum les tests d'occlusion identifiés comme
+- [x] Paralléliser au maximum les tests d'occlusion identifiés comme
       indépendants (rayons, candidats, kernels par type) dans un prototype
       measure-only, avec un contexte GPU propriété du manager, le double chemin
       WebGPU / WebGL2, un repli CPU complet et aucune option publique de backend,
-      d'immersion ou de résolution.
+      d'immersion ou de résolution. Livré sur `producteur-v-backend` par
+      `prototype/producteur-v-parallele.*` et
+      `scripts/producteur-v-parallele.mjs` : lots de rayons contigus soumis au
+      backend possédé par le manager, synthèse déterministe « lot puis rayon »,
+      comparaison au chemin séquentiel et au CPU avec la tolérance figée,
+      publication CPU stable. Aucun gain intégré ni banc décisionnel.
 - [ ] Conditionner toute réouverture des ADR-0006, ADR-0008 et ADR-0012 à un
       oracle CPU sans désaccord de classification, un banc matériel à trois
       exécutions avec rendu Cesium actif, un seuil de gain net figé avant
