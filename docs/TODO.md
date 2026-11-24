@@ -89,17 +89,28 @@ pixel-identique. La piste est donc **à cadrer**, sans prototype ni `src/`.
       readback, ou volumes rendus directement depuis le résultat GPU sans
       reconstruction CPU complète — et préciser versions, cache, fraîcheur et
       point de publication pour `viewOf()` et le rendu.
-- [ ] Étudier les algorithmes externes et la littérature (GPU compute WebGL2 /
+- [x] Étudier les algorithmes externes et la littérature (GPU compute WebGL2 /
       WebGPU, rasterisation conservative, traversal BVH sur GPU, champs de
       distance, génération de maillage sur GPU) avec une grille figée avant
       lecture : exactitude, précision numérique, coût de readback, coût intégré
       avec rendu Cesium actif, compatibilité avec le budget `HIGH` et existence
-      d'un oracle CPU. Aucun résultat externe ne vaut adoption par lui-même.
+      d'un oracle CPU. Revue faite :
+      [revue-algorithmique-volume-v-gpu.md](technical/revue-algorithmique-volume-v-gpu.md).
+      Aucune famille ne remplace V en l'état ; F2 (BVH GPU) et F7 (WebGPU compute
+      publié au CPU) restent conditionnelles, tandis que le draw indirect WebGPU
+      est écarté tant que Cesium rend en WebGL2. Aucun résultat externe ne vaut
+      adoption.
+- [ ] Imposer un double chemin à contrat commun pour toute piste WebGPU :
+      WebGPU compute, puis repli WebGL2 obligatoire, puis repli CPU complet.
+      Cesium 1.147 rend en WebGL2 et aucun partage de buffers entre WebGPU et
+      WebGL2 n'est disponible ; la publication au CPU reste obligatoire pour
+      alimenter la primitive. Un seul oracle, une seule sémantique de version,
+      détection par le manager et aucune option publique.
 - [ ] Paralléliser au maximum les tests d'occlusion identifiés comme
       indépendants (rayons, candidats, kernels par type) dans un prototype
-      measure-only, avec un contexte GPU propriété du manager, un repli CPU
-      complet et aucune option publique de backend, d'immersion ou de
-      résolution.
+      measure-only, avec un contexte GPU propriété du manager, le double chemin
+      WebGPU / WebGL2, un repli CPU complet et aucune option publique de backend,
+      d'immersion ou de résolution.
 - [ ] Conditionner toute réouverture des ADR-0006, ADR-0008 et ADR-0012 à un
       oracle CPU sans désaccord de classification, un banc matériel à trois
       exécutions avec rendu Cesium actif, un seuil de gain net figé avant
@@ -550,6 +561,7 @@ Points d'entrée : [spécification technique](technical/spec-modele-senseur.md),
 [ADR-0007](decisions/ADR-0007-occlusion-terrain-tuiles.md),
 [ADR-0008](decisions/ADR-0008-budget-rendu-500-senseurs.md),
 [impact du POC sur les ADR](technical/poc-gpu-occlusion-adr-impact.md),
+[revue algorithmique V / GPU](technical/revue-algorithmique-volume-v-gpu.md),
 [audit compute WebGL2](technical/audit-compute-webgl2.md),
 [dossier de décision POC GPU](performance/dossier-decision-poc-gpu.md),
 [requalification G5](performance/runs/g5-query-verdict-render-active.md) et
