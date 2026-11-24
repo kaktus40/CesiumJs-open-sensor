@@ -60,6 +60,7 @@ the volume primitive with its entity` est préexistant et reproduit sur
 
 | Ordre | Travail                                                                        | État               | Raison du rang                                                                                                          |
 | ----- | ------------------------------------------------------------------------------ | ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| 0     | Révision du dessin de V avec GPU compute (producteur, kernels, publication)    | À cadrer           | Point fondamental transverse : ADR-0006 / 0008 / 0012 à rouvrir ; étude algorithmique avant tout prototype              |
 | 1     | Dette documentaire (spec §§ 10–12, ADR-0008, protocole de benchmark)           | Fait               | Cohérence P12 rétablie, matrice incluse ; la dette `window.Cesium` est réglée (ADR-0010)                                |
 | 2     | P12.0 — qualifier le banc de mesure GPU                                        | Fait               | Banc qualifié sur RTX 5060 / Chrome 158 ; 557 ms figés dans l'ADR-0008                                                  |
 | 3     | P12.1 à P12.3 — qualité de rendu, travaux inutiles, benchmark et fuite mémoire | Fait               | Les trois lots sont livrés ; P12.2 reste sans gain mesurable dans le scénario dense                                     |
@@ -70,6 +71,40 @@ the volume primitive with its entity` est préexistant et reproduit sur
 | 8     | Pistes d’optimisation du code et des algorithmes employés                      | Partiellement fait | Profilage P12.0 fait ; P12.2 montre que le surdraw domine et que ses leviers n'apportent rien au scénario de référence  |
 | 9     | Senseur dédié aux lobes d’antennes téléphoniques                               | Cadré              | ADR-0011 ; l’implémentation et la migration du prototype restent à faire                                                |
 | 10    | POC GPU measure-only                                                           | Clos               | G4 KO, G5 négative requalifiée, G6 non ouverte, ADR-0018 cadrée ; backend non adopté, worktree supprimé, branche gardée |
+
+## Révision du dessin de V avec GPU compute — point fondamental
+
+Ce point est transverse aux lots précédents et n'est pas couvert par la clôture
+du POC measure-only. Aujourd'hui, V est calculé sur CPU puis envoyé comme
+maillage. L'impact du POC sur l'
+[ADR-0006](decisions/ADR-0006-modele-senseur.md) identifie précisément la
+réouverture nécessaire : redéfinir le producteur de V, ses versions, son cache
+et le moment de publication. L'
+[audit compute WebGL2](technical/audit-compute-webgl2.md) montre que la
+finalisation du maillage n'est pas éligible sans rouvrir le contrat `HIGH`
+pixel-identique. La piste est donc **à cadrer**, sans prototype ni `src/`.
+
+- [ ] Cadrer la révision du producteur de V, notamment le calcul du volume par
+      GPU : comparer les deux variantes déjà identifiées — maillage publié après
+      readback, ou volumes rendus directement depuis le résultat GPU sans
+      reconstruction CPU complète — et préciser versions, cache, fraîcheur et
+      point de publication pour `viewOf()` et le rendu.
+- [ ] Étudier les algorithmes externes et la littérature (GPU compute WebGL2 /
+      WebGPU, rasterisation conservative, traversal BVH sur GPU, champs de
+      distance, génération de maillage sur GPU) avec une grille figée avant
+      lecture : exactitude, précision numérique, coût de readback, coût intégré
+      avec rendu Cesium actif, compatibilité avec le budget `HIGH` et existence
+      d'un oracle CPU. Aucun résultat externe ne vaut adoption par lui-même.
+- [ ] Paralléliser au maximum les tests d'occlusion identifiés comme
+      indépendants (rayons, candidats, kernels par type) dans un prototype
+      measure-only, avec un contexte GPU propriété du manager, un repli CPU
+      complet et aucune option publique de backend, d'immersion ou de
+      résolution.
+- [ ] Conditionner toute réouverture des ADR-0006, ADR-0008 et ADR-0012 à un
+      oracle CPU sans désaccord de classification, un banc matériel à trois
+      exécutions avec rendu Cesium actif, un seuil de gain net figé avant
+      lecture et une décision formelle séparée. G4 reste KO, G5 reste négative,
+      G6 n'est pas ouverte et ADR-0014 reste brouillon.
 
 ## POC GPU — clôture du 24 novembre 2026
 
@@ -91,6 +126,9 @@ puis `60eca7a`).
 - **ADR-0018** : en attente ; seule une révision formelle peut modifier ce
   statut. Le cadrage documentaire porte sur le portage GPU de la predicate
   d'occlusion, sans autorisation de modifier `src/`.
+- **Révision V** : le point fondamental est inscrit séparément plus haut. La
+  clôture du POC ne couvre ni la réouverture des ADR-0006 / 0008 / 0012 ni toute
+  modification de `src/`.
 - **Archives** : le worktree physique du POC a été supprimé ; la branche locale
   `feat/gpu-occlusion-3dtiles` est conservée à `eda9f2e` comme archive technique
   (implémentation GPU, Specs, prototype et bancs rejouables). Aucun push ni
@@ -511,6 +549,8 @@ Points d'entrée : [spécification technique](technical/spec-modele-senseur.md),
 [ADR-0006](decisions/ADR-0006-modele-senseur.md),
 [ADR-0007](decisions/ADR-0007-occlusion-terrain-tuiles.md),
 [ADR-0008](decisions/ADR-0008-budget-rendu-500-senseurs.md),
+[impact du POC sur les ADR](technical/poc-gpu-occlusion-adr-impact.md),
+[audit compute WebGL2](technical/audit-compute-webgl2.md),
 [dossier de décision POC GPU](performance/dossier-decision-poc-gpu.md),
 [requalification G5](performance/runs/g5-query-verdict-render-active.md) et
 [journal du 24 novembre](work-log/2026-11-24.md).
