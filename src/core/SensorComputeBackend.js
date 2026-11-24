@@ -5,6 +5,7 @@
 // WebGL2 de Cesium ; aucun buffer n'est partagé entre les API.
 
 import { createWebGL2ComputeBackend } from "./SensorComputeWebGL2.js";
+import { createWebGPUComputeBackend } from "./SensorComputeWebGPU.js";
 
 const RENDERER_LOGICIEL = /swiftshader|llvmpipe|softpipe|lavapipe|software/i;
 
@@ -187,6 +188,10 @@ export async function detectComputeBackend(environment = {}) {
       disponible: webgpu.disponible,
       raison: webgpu.raison,
       info: webgpu.info,
+      // Champs internes : l'adaptateur sert à obtenir le device une seule fois
+      // avant l'instanciation du backend. Aucune option publique n'est exposée.
+      adaptateur: webgpu.adaptateur,
+      device: null,
     },
     webgl2: {
       disponible: webgl2.disponible,
@@ -207,7 +212,13 @@ export async function detectComputeBackend(environment = {}) {
 export function createCpuComputeBackend() {
   return {
     niveau: "cpu",
-    webgpu: { disponible: false, raison: "repli CPU", info: null },
+    webgpu: {
+      disponible: false,
+      raison: "repli CPU",
+      info: null,
+      adaptateur: null,
+      device: null,
+    },
     webgl2: {
       disponible: false,
       raison: "repli CPU",
@@ -219,10 +230,36 @@ export function createCpuComputeBackend() {
 }
 
 /**
- * Instancie le backend de calcul à partir de la détection interne. Le noyau
- * WGSL WebGPU n'est pas encore livré : quand WebGPU est détecté, le manager
- * utilise le backend WebGL2 disponible, puis le CPU. Ce repli est interne et
- * n'ajoute aucune option publique.
+ * Obtient le device WebGPU une seule fois, après la détection, avant
+ * l'instanciation synchrone du backend par le manager. Un échec ici ne rend
+ * pas le descripteur inutilisable : la chaîne descend alors vers WebGL2.
+ *
+ * @param {object} descripteur Résultat de {@link detectComputeBackend}.
+ * @returns {Promise<object>} Le descripteur, enrichi de son device WebGPU.
+ */
+export async function prepareComputeBackend(descripteur) {
+  const webgpu = descripteur?.webgpu;
+  if (
+    !webgpu?.disponible ||
+    webgpu.device ||
+    !webgpu.adaptateur ||
+    typeof webgpu.adaptateur.requestDevice !== "function"
+  ) {
+    return descripteur;
+  }
+  try {
+    webgpu.device = (await webgpu.adaptateur.requestDevice()) || null;
+  } catch {
+    webgpu.device = null;
+  }
+  return descripteur;
+}
+
+/**
+ * Instancie le backend de calcul à partir de la détection interne. L'ordre est
+ * figé : WebGPU avec device, puis WebGL2, puis le producteur CPU. Un backend
+ * WebGPU détecté mais dont le pipeline ne peut pas être créé descend vers
+ * WebGL2 ; ce repli est interne et n'ajoute aucune option publique.
  *
  * @param {object} descripteur Résultat de {@link detectComputeBackend}.
  * @param {object} [environment] Injection du document pour les tests.
@@ -231,6 +268,13 @@ export function createCpuComputeBackend() {
 export function createComputeBackend(descripteur, environment = {}) {
   if (!descripteur) {
     return null;
+  }
+  if (descripteur.webgpu?.disponible && descripteur.webgpu.device) {
+    try {
+      return createWebGPUComputeBackend(descripteur.webgpu.device);
+    } catch {
+      // Pipeline ou shader en échec : la chaîne descend d'un niveau.
+    }
   }
   if (descripteur.webgl2?.disponible) {
     return createWebGL2ComputeBackend(environment);

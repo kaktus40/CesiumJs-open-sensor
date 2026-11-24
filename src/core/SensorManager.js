@@ -4,6 +4,7 @@ import {
   createComputeBackend,
   createCpuComputeBackend,
   detectComputeBackend,
+  prepareComputeBackend,
 } from "./SensorComputeBackend.js";
 import { isOccluderEntity, OccluderRegistry } from "./OccluderRegistry.js";
 import { cylinderIntersectsSphere, descriptorToLocal } from "./SensorBounds.js";
@@ -110,19 +111,25 @@ export function SensorManager(options = {}) {
   this._computeBackend = createCpuComputeBackend();
   this._computeInstance = null;
   this._computeBackendReady = detectComputeBackend()
-    .then((backend) => {
+    .then(async (backend) => {
       if (this._destroyed) {
+        backend.webgpu?.device?.destroy?.();
         return backend;
       }
-      this._computeBackend = backend;
-      const instance = createComputeBackend(backend);
+      const prepare = await prepareComputeBackend(backend);
+      if (this._destroyed) {
+        prepare.webgpu?.device?.destroy?.();
+        return prepare;
+      }
+      this._computeBackend = prepare;
+      const instance = createComputeBackend(prepare);
       if (instance) {
         this._computeInstance = instance;
         this._sensors.forEach(function (_etat, senseur) {
           senseur._setComputeBackend?.(instance);
         });
       }
-      return backend;
+      return prepare;
     })
     .catch(() => this._computeBackend);
 

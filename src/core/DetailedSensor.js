@@ -32,7 +32,7 @@ const EPSILON = 1e-9;
 
 // Nombre maximal de frames où un snapshot GPU peut rester en attente avant
 // le repli CPU définitif. Le calcul doit toujours publier un maillage.
-const GPU_ATTENTE_MAX_FRAMES = 12;
+const GPU_ATTENTE_MAX_FRAMES = 24;
 
 /** Niveaux de détail du maillage de V (spec § 5.3). */
 export const SENSOR_LOD = Object.freeze({

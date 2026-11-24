@@ -280,6 +280,19 @@ describe("SensorComputeWebGL2", function () {
     expect(banc.journal.perteContexte).toBe(1);
   });
 
+  it("reste sur WebGL2 quand WebGPU est détecté sans device", function () {
+    const banc = contexteFaux();
+    const backend = createComputeBackend(
+      {
+        webgpu: { disponible: true, device: null },
+        webgl2: { disponible: true },
+      },
+      { document: banc.document },
+    );
+    expect(backend.niveau).toBe("webgl2");
+    backend.destroy();
+  });
+
   it("reste sur CPU quand aucun backend n'est instancié", function () {
     const backend = createComputeBackend({ webgl2: { disponible: false } });
     expect(backend).toBeNull();
@@ -357,7 +370,7 @@ describe("DetailedSensor — publication GPU", function () {
       destroy() {},
     };
     sensor._setComputeBackend(backend);
-    for (let frame = 0; frame < 14; frame++) {
+    for (let frame = 0; frame < 26; frame++) {
       sensor.update(Infinity);
     }
     expect(sensor._gpuFallbacks).toBe(1);
