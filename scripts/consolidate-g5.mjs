@@ -4,13 +4,22 @@ import { dirname } from "node:path";
 
 // Consolidation G5 : le gain est calculé uniquement après gel de la baseline,
 // du dénominateur et du candidat dans docs/performance/g5-query-protocol.md.
-// Aucun seuil n'est ajusté après lecture.
+// Aucun seuil n'est ajusté après lecture. Les chemins d'entrée peuvent être
+// surchargés pour requalifier sans écraser les rapports figés.
 
 const RUNS = "docs/performance/runs";
-const BASELINE_PATH = `${RUNS}/query-benchmark-baseline-hardware.json`;
-const CONTROL_PATH = `${RUNS}/query-benchmark-hardware.json`;
-const CANDIDATE_PATH = `${RUNS}/query-benchmark-gpu-hardware.json`;
-const QUALIFICATION_PATH = `${RUNS}/visibility-query-gpu-qualification.json`;
+const BASELINE_PATH =
+  process.env.OPEN_SENSOR_G5_BASELINE_INPUT ||
+  `${RUNS}/query-benchmark-baseline-hardware.json`;
+const CONTROL_PATH =
+  process.env.OPEN_SENSOR_G5_CONTROL_INPUT ||
+  `${RUNS}/query-benchmark-hardware.json`;
+const CANDIDATE_PATH =
+  process.env.OPEN_SENSOR_G5_CANDIDATE_INPUT ||
+  `${RUNS}/query-benchmark-gpu-hardware.json`;
+const QUALIFICATION_PATH =
+  process.env.OPEN_SENSOR_G5_QUALIFICATION_INPUT ||
+  `${RUNS}/visibility-query-gpu-qualification.json`;
 const REPORT_PATH =
   process.env.OPEN_SENSOR_G5_REPORT || `${RUNS}/g5-query-verdict.json`;
 const SENSOR_COUNT = 500;

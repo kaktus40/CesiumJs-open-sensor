@@ -112,6 +112,29 @@ activé par défaut. Le chemin CPU exact demeure la référence. Le drapeau inte
 `_enableQueryRasterGpu` sert uniquement aux bancs et à la qualification ; il
 n'existe aucune option publique correspondante.
 
+## Requalification du 24 novembre avec rendu Cesium actif
+
+Sur décision explicite de l'utilisateur, le protocole ci-dessus est rejoué sans
+être modifié : mêmes scénarios, même résolution 256 × 256, même tolérance, même
+seuil ≥ 25 % et même définition du coût propre (rendu actif mais exclu comme
+poste commun). L'exactitude GPU est reverifiée avant lecture du gain : 12
+scénarios, 6 senseurs GPU, 0 écart backend ni oracle.
+
+| Poste                              | Médiane à 500 senseurs |
+| ---------------------------------- | ---------------------- |
+| Baseline ancienne requête un-rayon | 2,800 ms               |
+| Contrôle CPU exact                 | 5 554,600 ms           |
+| Candidat rasterisation GPU         | 5 882,800 ms           |
+
+Le delta GPU/CPU est **−5,91 %** et le seuil de 25 % reste non atteint. La
+médiane baseline diffère de la campagne initiale (0,900 ms) en raison d'une
+distribution différente des trois exécutions, dont une valeur froide à
+110,900 ms ; elle est publiée telle quelle, sans correction après lecture. Le
+verdict négatif est donc confirmé, sans adoption du backend ni modification du
+protocole. Voir la
+[synthèse de requalification](runs/g5-query-verdict-render-active.md) et le
+[rapport consolidé](runs/g5-query-verdict-render-active.json).
+
 ## Références
 
 - [ADR-0015 — révision 1](../decisions/ADR-0015-contexte-gpu-independant-sensor-manager.md)

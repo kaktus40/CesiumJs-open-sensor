@@ -1,0 +1,119 @@
+{
+  "recordedAt": "2026-11-24T10:51:46.053Z",
+  "phase": "G5 — coût de la requête exacte avec rendu Cesium actif",
+  "source": "scripts/benchmark-visibility-query-hardware.mjs",
+  "criterion": "Temps CPU mural de `manager.viewOf()` sur cible volumique, avec occulteur, rendu Cesium actif et matériel NVIDIA. Trois exécutions par scénario ; aucune assertion e2e de timing.",
+  "environment": {
+    "node": "v27.0.0-alpha.0.0.0",
+    "browserExecutable": "/home/abdou/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+    "browserArguments": ["--ozone-platform=x11"],
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "canvas": "1920x1080",
+    "webgl2": true,
+    "timer": true,
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0)",
+    "cesiumVersion": "1.147.0",
+    "browserMode": "hardware"
+  },
+  "frozenProtocol": {
+    "target": "entité ellipsoïde de rayon 25 km",
+    "occluder": "entité ellipsoïde de rayon 4 km interposée",
+    "raster": "256 × 256, interne et figée",
+    "backend": "gpu",
+    "sensorCounts": [1, 100, 400, 500],
+    "iterations": 3,
+    "renderActive": true,
+    "renderLoop": "explicit-viewer-render",
+    "resolution": "1920x1080",
+    "baseline": "à geler avant lecture du gain",
+    "denominator": "à geler avant lecture du gain"
+  },
+  "scenarios": [
+    {
+      "sensorCount": 1,
+      "sensorsEvaluated": 1,
+      "views": 1,
+      "hitViews": 1,
+      "occludedViews": 0,
+      "gpuTimings": {
+        "sensors": 1,
+        "candidates": 60716,
+        "dispatchMs": 0.09999999962747097,
+        "syncMs": 0,
+        "readbackMs": 0.900000000372529
+      },
+      "timing": {
+        "runs": 3,
+        "minMs": 9.800000000745058,
+        "medianMs": 17.200000001117587,
+        "maxMs": 18
+      }
+    },
+    {
+      "sensorCount": 100,
+      "sensorsEvaluated": 100,
+      "views": 100,
+      "hitViews": 100,
+      "occludedViews": 0,
+      "gpuTimings": {
+        "sensors": 100,
+        "candidates": 6071917,
+        "dispatchMs": 1.5000000018626451,
+        "syncMs": 2.900000000372529,
+        "readbackMs": 167.89999999850988
+      },
+      "timing": {
+        "runs": 3,
+        "minMs": 1308.300000000745,
+        "medianMs": 1868,
+        "maxMs": 2399.5
+      }
+    },
+    {
+      "sensorCount": 400,
+      "sensorsEvaluated": 400,
+      "views": 400,
+      "hitViews": 400,
+      "occludedViews": 0,
+      "gpuTimings": {
+        "sensors": 400,
+        "candidates": 24281817,
+        "dispatchMs": 4.599999997764826,
+        "syncMs": 11.00000000745058,
+        "readbackMs": 753.7999999690801
+      },
+      "timing": {
+        "runs": 3,
+        "minMs": 4663.5999999996275,
+        "medianMs": 4753.4000000003725,
+        "maxMs": 4755.5999999996275
+      }
+    },
+    {
+      "sensorCount": 500,
+      "sensorsEvaluated": 500,
+      "views": 500,
+      "hitViews": 500,
+      "occludedViews": 0,
+      "gpuTimings": {
+        "sensors": 500,
+        "candidates": 30350633,
+        "dispatchMs": 6.300000004470348,
+        "syncMs": 20.900000002235174,
+        "readbackMs": 980.999999968335
+      },
+      "timing": {
+        "runs": 3,
+        "minMs": 5876.299999998882,
+        "medianMs": 5882.800000000745,
+        "maxMs": 5923.5
+      }
+    }
+  ],
+  "e2e": {
+    "visualCriterionPreserved": true,
+    "humanReviewPreserved": true,
+    "noNewTimingAssertion": true,
+    "noFirstFrameAssertion": true
+  }
+}

@@ -17,10 +17,29 @@ du backend et sans push ni merge. Les bancs archivés sont des pièces historiqu
 ils requièrent la branche POC et ses modules `src/` pour être rejoués ; ils ne
 sont pas exécutables sur cette branche de référence.
 
+## Décisions du 24 novembre 2026
+
+À la suite du rapatriement des preuves dans `open-sensor/bootstrap` (commit local
+`3a06970`), l’utilisateur a arbitré les points encore ouverts :
+
+- **ADR-0018** : cadrer la révision, sans adopter le backend ni modifier `src/` ;
+  le projet non décisionnel décrit désormais les prérequis d’une révision future.
+- **G4** : aucune campagne visuelle ; le verdict KO du 23 novembre est conservé,
+  seuils et revue humaine inchangés.
+- **G5** : requalification avec rendu Cesium actif, protocole, résolution et
+  seuil figés inchangés ; le verdict reste négatif avec un delta GPU/CPU de
+  −5,91 %. Voir la
+  [synthèse de requalification](runs/g5-query-verdict-render-active.md).
+- **G6** : non ouverte, matrice des kernels restants non publiée.
+- **ADR-0014** : maintenue en brouillon et non implémentée.
+
+Aucune de ces décisions n’autorise l’adoption du backend, une nouvelle campagne
+visuelle, un changement de production, un push ou un merge.
+
 ## État de l’arbre
 
 - branche locale : `open-sensor/bootstrap` (worktree principal) ;
-- arbre de travail propre après le commit local de rapatriement ;
+- arbre de travail propre après le commit local de suivi des décisions ;
 - aucun push, aucun merge ; `README.md` non modifié ;
 - signature GPG désactivée pour les commits locaux :
   `git -c commit.gpgsign=false commit --no-gpg-sign`.
@@ -49,13 +68,13 @@ Références détaillées :
 
 ## Ce qui reste ouvert
 
-| Point         | État figé                                                                                                            |
-| ------------- | -------------------------------------------------------------------------------------------------------------------- |
-| G5 — gain net | ❌ baseline 0,900 ms, contrôle CPU 5 565,300 ms, candidat GPU 5 911,800 ms, delta −6,23 % ; seuil ≥ 25 % non atteint |
-| G4 — visuel   | ❌ PSNR 24,731231 dB, SSIM 0,611056, 81,32 % de pixels éloignés ; revue humaine défavorable                          |
-| G6            | non ouverte, matrice des kernels restants non publiée                                                                |
-| ADR-0014      | brouillon, non implémentée                                                                                           |
-| ADR-0018      | en attente ; adoption du backend non autorisée                                                                       |
+| Point         | État figé                                                                                                                                                                              |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G5 — gain net | ❌ campagne initiale : 0,900 / 5 565,300 / 5 911,800 ms, delta −6,23 % ; requalification avec rendu actif : 2,800 / 5 554,600 / 5 882,800 ms, delta −5,91 % ; seuil ≥ 25 % non atteint |
+| G4 — visuel   | ❌ PSNR 24,731231 dB, SSIM 0,611056, 81,32 % de pixels éloignés ; revue humaine défavorable                                                                                            |
+| G6            | non ouverte, matrice des kernels restants non publiée                                                                                                                                  |
+| ADR-0014      | brouillon, non implémentée                                                                                                                                                             |
+| ADR-0018      | en attente ; adoption du backend non autorisée                                                                                                                                         |
 
 L’exactitude du noyau ne lève aucun de ces points. Le coût intégré reste dominé
 par le readback et le résidu CPU ; un réglage de marge, de batching ou de
@@ -115,3 +134,4 @@ campagne n’est pas autorisée, G4 reste KO sur la preuve du 23 novembre.
 - [Journal du 24 novembre](../work-log/2026-11-24.md)
 - [Projet de révision ADR-0018](../decisions/projet-revision-ADR-0018.md)
 - [Cartographie du coût intégré G5](runs/g5-integrated-cost-mapping.md)
+- [Requalification G5 avec rendu actif](runs/g5-query-verdict-render-active.md)

@@ -2,9 +2,10 @@
 
 ## Statut
 
-**Document de travail non décisionnel, ouvert le 24 novembre 2026.** Il ne
-constitue ni une ADR adoptée, ni une adoption du backend GPU, ni une autorisation
-de modifier la production, de relancer une campagne ou de changer un seuil.
+**Document de travail non décisionnel, ouvert puis cadré le 24 novembre 2026 à
+la demande de l’utilisateur.** Il ne constitue ni une ADR adoptée, ni une
+adoption du backend GPU, ni une autorisation de modifier la production, de
+relancer une campagne ou de changer un seuil.
 L’[ADR-0018](ADR-0018-rasterisation-gpu-requete.md) reste **en attente** et
 `_enableQueryRasterGpu` reste `false`.
 
@@ -14,6 +15,34 @@ Préparer, sans le déclencher, le dossier qu’exigerait une décision future
 d’adoption du backend GPU dans `viewOf()`. Le gain net G5 reste figé et non
 atteint ; l’exactitude du noyau est désormais qualifiée, mais elle ne suffit pas
 à lever l’arbitrage négatif de l’ADR-0018.
+
+## Cadrage retenu le 24 novembre 2026
+
+L’utilisateur a choisi de **cadrer la révision**, sans l’adopter. Le travail
+autorisé est strictement documentaire et measure-only :
+
+1. **Objet de la révision** : remplacer la passe conservative actuelle par un
+   portage GPU de la predicate d’occlusion, seule piste identifiée pour réduire
+   le résidu CPU mesuré dans G5. Aucun réglage de marge, de batching ou de
+   résolution n’est présenté comme une solution équivalente.
+2. **Prérequis d’entrée** : exactitude G3 maintenue sur les 12 scénarios, repli
+   CPU complet, absence d’option publique de backend, d’immersion ou de
+   résolution, et conservation du contrat `Promise<SensorView[]>` et de
+   `getTiles3DSampler()` côté CPU.
+3. **Protocole** : figer avant toute lecture un coût intégré mesuré avec rendu
+   Cesium actif, en conservant le seuil de 25 %, la tolérance ADR-0015 révision 1
+   et la résolution interne 256 × 256. La requalification G5 du 24 novembre avec
+   rendu actif confirme le verdict négatif actuel ; elle ne préjuge pas du
+   résultat après portage de la predicate.
+4. **Livrables attendus** : projet de révision explicite de l’ADR-0018,
+   cartographie du coût intégré après portage, rapport d’exactitude bout en bout
+   et soumission à décision formelle séparée.
+5. **Portes conservées** : aucune modification de `src/` avant adoption formelle,
+   aucune campagne G4, aucune ouverture de G6, ADR-0014 maintenue en brouillon et
+   aucun push ni merge.
+
+Ce cadrage ne produit aucune décision d’adoption. Il définit seulement ce qui
+devrait être réuni pour soumettre une révision future à l’utilisateur.
 
 ## Ce qui est désormais acquis
 
@@ -81,10 +110,11 @@ Aucune de ces étapes n’est lancée par ce document.
 
 ## Effet sur l’état courant
 
-Aucun. G4 reste KO, G5 reste figée et non atteinte, G6 n’est pas ouverte,
-ADR-0014 reste en brouillon, ADR-0018 reste en attente et le backend GPU n’est
-pas adopté. Ce projet sert uniquement de liste de prérequis pour une décision
-future distincte.
+Aucun. G4 reste KO, G5 reste figée et non atteinte — la requalification du 24
+novembre avec rendu Cesium actif confirme un delta GPU/CPU de −5,91 % —, G6
+n’est pas ouverte, ADR-0014 reste en brouillon, ADR-0018 reste en attente et le
+backend GPU n’est pas adopté. Ce projet sert uniquement de liste de prérequis
+pour une décision future distincte.
 
 ## Références
 
