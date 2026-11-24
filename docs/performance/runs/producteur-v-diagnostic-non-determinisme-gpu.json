@@ -1,0 +1,1247 @@
+{
+  "phase": "Diagnostic distinct — non-déterminisme GPU du producteur de V",
+  "decisionnel": false,
+  "source": "scripts/producteur-v-diagnostic-gpu.mjs",
+  "cadrage": {
+    "chemin": "docs/performance/diagnostic-non-determinisme-gpu-producteur-v.md",
+    "sha256": "cd9284d17b2ffb11e5b1d43b5ffc42354312482e070197921f40ed7f15189e62"
+  },
+  "accord": {
+    "chemin": "/tmp/opencode/accord-diagnostic-gpu.txt",
+    "marqueurs": [
+      "accord explicite",
+      "diagnostic technique distinct de la non-déterminisme GPU du producteur de V",
+      "producteur-v-backend",
+      "harnais uniquement, aucun src/ modifié, aucun gain lu ni publié",
+      "sans push ni merge",
+      "aucune réouverture d'ADR"
+    ]
+  },
+  "portes": {
+    "accord": {
+      "ok": true,
+      "chemin": "/tmp/opencode/accord-diagnostic-gpu.txt",
+      "marqueurs": [
+        "accord explicite",
+        "diagnostic technique distinct de la non-déterminisme GPU du producteur de V",
+        "producteur-v-backend",
+        "harnais uniquement, aucun src/ modifié, aucun gain lu ni publié",
+        "sans push ni merge",
+        "aucune réouverture d'ADR"
+      ],
+      "raison": []
+    },
+    "cadrage": {
+      "ok": true,
+      "chemin": "docs/performance/diagnostic-non-determinisme-gpu-producteur-v.md",
+      "sha256": "cd9284d17b2ffb11e5b1d43b5ffc42354312482e070197921f40ed7f15189e62",
+      "raison": []
+    },
+    "banc": {
+      "ok": true,
+      "chemin": "docs/performance/runs/producteur-v-config-webgpu.json",
+      "navigateur": "/usr/bin/google-chrome-stable",
+      "arguments": [
+        "--ozone-platform=x11",
+        "--enable-unsafe-webgpu",
+        "--enable-features=Vulkan"
+      ],
+      "raison": []
+    },
+    "archives": {
+      "ok": true,
+      "entrees": [
+        {
+          "chemin": "docs/performance/runs/producteur-v-banc-decisionnel-0.json",
+          "sha256": "be470feb7493cdfb43fd5f96e091ef696d125687175a6819c46695e2b25f1c71",
+          "reference": "be470feb7493cdfb43fd5f96e091ef696d125687175a6819c46695e2b25f1c71",
+          "ok": true
+        },
+        {
+          "chemin": "docs/performance/runs/producteur-v-banc-decisionnel-1.json",
+          "sha256": "907098cc44787a1f8c85f3f831e8a72a4e937ccbcd3c9567217b6c2c042d3bca",
+          "reference": "907098cc44787a1f8c85f3f831e8a72a4e937ccbcd3c9567217b6c2c042d3bca",
+          "ok": true
+        },
+        {
+          "chemin": "docs/performance/runs/producteur-v-banc-decisionnel-2.json",
+          "sha256": "7e3dd418c8418510cab51cfc61012f8f15a1d62a8f0d42f201e630f892c2bf3b",
+          "reference": "7e3dd418c8418510cab51cfc61012f8f15a1d62a8f0d42f201e630f892c2bf3b",
+          "ok": true
+        },
+        {
+          "chemin": "docs/performance/runs/producteur-v-banc-decisionnel-verdict.json",
+          "sha256": "89465dd1cc9aaf76dd5904e88ecfd88807ebc43af4628c1c692e5ba1e66f7370",
+          "reference": "89465dd1cc9aaf76dd5904e88ecfd88807ebc43af4628c1c692e5ba1e66f7370",
+          "ok": true
+        }
+      ],
+      "raison": []
+    }
+  },
+  "archivesBanc": {
+    "ok": true,
+    "entrees": [
+      {
+        "chemin": "docs/performance/runs/producteur-v-banc-decisionnel-0.json",
+        "sha256": "be470feb7493cdfb43fd5f96e091ef696d125687175a6819c46695e2b25f1c71",
+        "reference": "be470feb7493cdfb43fd5f96e091ef696d125687175a6819c46695e2b25f1c71",
+        "ok": true
+      },
+      {
+        "chemin": "docs/performance/runs/producteur-v-banc-decisionnel-1.json",
+        "sha256": "907098cc44787a1f8c85f3f831e8a72a4e937ccbcd3c9567217b6c2c042d3bca",
+        "reference": "907098cc44787a1f8c85f3f831e8a72a4e937ccbcd3c9567217b6c2c042d3bca",
+        "ok": true
+      },
+      {
+        "chemin": "docs/performance/runs/producteur-v-banc-decisionnel-2.json",
+        "sha256": "7e3dd418c8418510cab51cfc61012f8f15a1d62a8f0d42f201e630f892c2bf3b",
+        "reference": "7e3dd418c8418510cab51cfc61012f8f15a1d62a8f0d42f201e630f892c2bf3b",
+        "ok": true
+      },
+      {
+        "chemin": "docs/performance/runs/producteur-v-banc-decisionnel-verdict.json",
+        "sha256": "89465dd1cc9aaf76dd5904e88ecfd88807ebc43af4628c1c692e5ba1e66f7370",
+        "reference": "89465dd1cc9aaf76dd5904e88ecfd88807ebc43af4628c1c692e5ba1e66f7370",
+        "ok": true
+      }
+    ],
+    "raison": []
+  },
+  "configuration": {
+    "chemin": "docs/performance/runs/producteur-v-config-webgpu.json",
+    "sha256": "c22bd6f573b72f5482cede1e184f47885cc5f385adbb9f5b1a558936890661da",
+    "navigateur": "/usr/bin/google-chrome-stable",
+    "arguments": [
+      "--ozone-platform=x11",
+      "--enable-unsafe-webgpu",
+      "--enable-features=Vulkan"
+    ]
+  },
+  "environnement": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "renderer": "ANGLE (Intel, Mesa Intel(R) Graphics (ARL), OpenGL 4.6)",
+    "webgl2": true,
+    "timer": true,
+    "canvas": "1920x1080",
+    "cesiumVersion": "1.147.0",
+    "versionWebgpu": true,
+    "adaptateurWebgpu": {
+      "vendor": "nvidia",
+      "architecture": "blackwell"
+    }
+  },
+  "protocoleDiagnostic": {
+    "niveaux": [0, 1, 2],
+    "jeux": ["synthetique", "carte_reelle_echantillonnee", "tiles3d_fixture"],
+    "lods": [0, 1, 2],
+    "paliers": [1, 100],
+    "executions": 3,
+    "framesGpu": 24,
+    "framesRendu": 2,
+    "empreintes": "SHA-256 séparée sur les résultats seuls, les métadonnées seules, puis les deux combinées",
+    "exclusions": [
+      "gains",
+      "coût propre",
+      "seuil de performance",
+      "durées",
+      "dates",
+      "champs gains / gainIntegre des rapports archivés"
+    ],
+    "erreursNavigateur": []
+  },
+  "analyses": {
+    "0": {
+      "empreintesGlobales": {
+        "resultats": [
+          "bfd570f62a4a8751df64838a67dd8fde61c978cccc4a2540b5aa1af3e3f0f7c8",
+          "bfd570f62a4a8751df64838a67dd8fde61c978cccc4a2540b5aa1af3e3f0f7c8",
+          "bfd570f62a4a8751df64838a67dd8fde61c978cccc4a2540b5aa1af3e3f0f7c8"
+        ],
+        "metadonnees": [
+          "7b391e3b487e88e15c32f730a8c872c0e0b79bb3506bff0c7c9a01694d93a25b",
+          "7b391e3b487e88e15c32f730a8c872c0e0b79bb3506bff0c7c9a01694d93a25b",
+          "7b391e3b487e88e15c32f730a8c872c0e0b79bb3506bff0c7c9a01694d93a25b"
+        ],
+        "complete": [
+          "4a943daa376a5860d16e949a557af3583bfff60d5e1adf0126a0f942203b2397",
+          "4a943daa376a5860d16e949a557af3583bfff60d5e1adf0126a0f942203b2397",
+          "4a943daa376a5860d16e949a557af3583bfff60d5e1adf0126a0f942203b2397"
+        ]
+      },
+      "stableGlobal": {
+        "resultats": true,
+        "metadonnees": true,
+        "complete": true
+      },
+      "parCombinaison": [
+        {
+          "jeu": "synthetique",
+          "lod": 0,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "synthetique",
+          "lod": 0,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "synthetique",
+          "lod": 1,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "synthetique",
+          "lod": 1,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "synthetique",
+          "lod": 2,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "synthetique",
+          "lod": 2,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "carte_reelle_echantillonnee",
+          "lod": 0,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "carte_reelle_echantillonnee",
+          "lod": 0,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "carte_reelle_echantillonnee",
+          "lod": 1,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "carte_reelle_echantillonnee",
+          "lod": 1,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "carte_reelle_echantillonnee",
+          "lod": 2,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "carte_reelle_echantillonnee",
+          "lod": 2,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "tiles3d_fixture",
+          "lod": 0,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "tiles3d_fixture",
+          "lod": 0,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "tiles3d_fixture",
+          "lod": 1,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "tiles3d_fixture",
+          "lod": 1,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "tiles3d_fixture",
+          "lod": 2,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "tiles3d_fixture",
+          "lod": 2,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        }
+      ]
+    },
+    "1": {
+      "empreintesGlobales": {
+        "resultats": [
+          "3a97475b00ebbf5871e49e930c99b257a0eac11582745850ae321806e1c6b388",
+          "bfd570f62a4a8751df64838a67dd8fde61c978cccc4a2540b5aa1af3e3f0f7c8",
+          "bfd570f62a4a8751df64838a67dd8fde61c978cccc4a2540b5aa1af3e3f0f7c8"
+        ],
+        "metadonnees": [
+          "1ffa38c6e0875e8b778f48b8a4f7dc4973a778dd30edc658ea3f5da765a31fcd",
+          "13d317be95faffe9d5f878c947292bf6ff31ff628e4c9c46c33e7d82bd097080",
+          "13d317be95faffe9d5f878c947292bf6ff31ff628e4c9c46c33e7d82bd097080"
+        ],
+        "complete": [
+          "537a51ddf36f51d39d6e35326563bb495e5880835f71426d0ca76ca620026708",
+          "d387a0a202b2d557a9942c3fd29e14854068a106dcf8074f61b26846886249b8",
+          "d387a0a202b2d557a9942c3fd29e14854068a106dcf8074f61b26846886249b8"
+        ]
+      },
+      "stableGlobal": {
+        "resultats": false,
+        "metadonnees": false,
+        "complete": false
+      },
+      "parCombinaison": [
+        {
+          "jeu": "synthetique",
+          "lod": 0,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": false,
+          "stableMetadonnees": false,
+          "stableComplete": false,
+          "backendDetecteParExecution": [
+            ["webgl2"],
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"]
+          ],
+          "backendInstanceParExecution": [
+            ["webgl2"],
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"]
+          ],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 1, 1],
+          "oracleBrutEchantillons": [1, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "synthetique",
+          "lod": 0,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"]
+          ],
+          "backendInstanceParExecution": [
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"]
+          ],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [1, 1, 1],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "synthetique",
+          "lod": 1,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"]
+          ],
+          "backendInstanceParExecution": [
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"]
+          ],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [1, 1, 1],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "synthetique",
+          "lod": 1,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"]
+          ],
+          "backendInstanceParExecution": [
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"]
+          ],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [1, 1, 1],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "synthetique",
+          "lod": 2,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"]
+          ],
+          "backendInstanceParExecution": [
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"]
+          ],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [1, 1, 1],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "synthetique",
+          "lod": 2,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"]
+          ],
+          "backendInstanceParExecution": [
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"],
+            ["webgl2", "cpu"]
+          ],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [1, 1, 1],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "carte_reelle_echantillonnee",
+          "lod": 0,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "backendInstanceParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "carte_reelle_echantillonnee",
+          "lod": 0,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "backendInstanceParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "carte_reelle_echantillonnee",
+          "lod": 1,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "backendInstanceParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "carte_reelle_echantillonnee",
+          "lod": 1,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "backendInstanceParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "carte_reelle_echantillonnee",
+          "lod": 2,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "backendInstanceParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "carte_reelle_echantillonnee",
+          "lod": 2,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "backendInstanceParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "tiles3d_fixture",
+          "lod": 0,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "backendInstanceParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "tiles3d_fixture",
+          "lod": 0,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "backendInstanceParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "tiles3d_fixture",
+          "lod": 1,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "backendInstanceParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "tiles3d_fixture",
+          "lod": 1,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "backendInstanceParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "tiles3d_fixture",
+          "lod": 2,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "backendInstanceParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "tiles3d_fixture",
+          "lod": 2,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "backendInstanceParExecution": [["webgl2"], ["webgl2"], ["webgl2"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        }
+      ]
+    },
+    "2": {
+      "empreintesGlobales": {
+        "resultats": [
+          "bfd570f62a4a8751df64838a67dd8fde61c978cccc4a2540b5aa1af3e3f0f7c8",
+          "bfd570f62a4a8751df64838a67dd8fde61c978cccc4a2540b5aa1af3e3f0f7c8",
+          "bfd570f62a4a8751df64838a67dd8fde61c978cccc4a2540b5aa1af3e3f0f7c8"
+        ],
+        "metadonnees": [
+          "7b391e3b487e88e15c32f730a8c872c0e0b79bb3506bff0c7c9a01694d93a25b",
+          "7b391e3b487e88e15c32f730a8c872c0e0b79bb3506bff0c7c9a01694d93a25b",
+          "7b391e3b487e88e15c32f730a8c872c0e0b79bb3506bff0c7c9a01694d93a25b"
+        ],
+        "complete": [
+          "4a943daa376a5860d16e949a557af3583bfff60d5e1adf0126a0f942203b2397",
+          "4a943daa376a5860d16e949a557af3583bfff60d5e1adf0126a0f942203b2397",
+          "4a943daa376a5860d16e949a557af3583bfff60d5e1adf0126a0f942203b2397"
+        ]
+      },
+      "stableGlobal": {
+        "resultats": true,
+        "metadonnees": true,
+        "complete": true
+      },
+      "parCombinaison": [
+        {
+          "jeu": "synthetique",
+          "lod": 0,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "synthetique",
+          "lod": 0,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "synthetique",
+          "lod": 1,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "synthetique",
+          "lod": 1,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "synthetique",
+          "lod": 2,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "synthetique",
+          "lod": 2,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "carte_reelle_echantillonnee",
+          "lod": 0,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "carte_reelle_echantillonnee",
+          "lod": 0,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "carte_reelle_echantillonnee",
+          "lod": 1,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "carte_reelle_echantillonnee",
+          "lod": 1,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "carte_reelle_echantillonnee",
+          "lod": 2,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "carte_reelle_echantillonnee",
+          "lod": 2,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "tiles3d_fixture",
+          "lod": 0,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "tiles3d_fixture",
+          "lod": 0,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "tiles3d_fixture",
+          "lod": 1,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "tiles3d_fixture",
+          "lod": 1,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "tiles3d_fixture",
+          "lod": 2,
+          "palier": 1,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        },
+        {
+          "jeu": "tiles3d_fixture",
+          "lod": 2,
+          "palier": 100,
+          "executions": 3,
+          "stableResultats": true,
+          "stableMetadonnees": true,
+          "stableComplete": true,
+          "backendDetecteParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "backendInstanceParExecution": [["cpu"], ["cpu"], ["cpu"]],
+          "versionsAvantFrames": [-1, -1, -1],
+          "versionsApresPublication": [0, 0, 0],
+          "appelsRepli": [0, 0, 0],
+          "oracleBrutEchantillons": [0, 0, 0],
+          "lecturesStales": [false, false, false],
+          "renduActif": true
+        }
+      ]
+    }
+  },
+  "hypotheses": {
+    "H1": {
+      "etat": "confirmee",
+      "critere": "variation de backend avec repli"
+    },
+    "H2": {
+      "etat": "confirmee",
+      "critere": "version -1 avant publication puis ≥ 0"
+    },
+    "H3": {
+      "etat": "infirmee",
+      "critere": "résultats stables alors que l'empreinte complète ne l'est pas"
+    },
+    "H4": {
+      "etat": "confirmee",
+      "critere": "échantillons oracle bruts > 0"
+    },
+    "H5": {
+      "etat": "infirmee",
+      "critere": "snapshot stale ou inFlight après publication"
+    },
+    "fiabiliteHarnais": {
+      "niveau0": true,
+      "empreintes": {
+        "resultats": true,
+        "metadonnees": true,
+        "complete": true
+      }
+    }
+  },
+  "conclusion": {
+    "hypothesesConfirmees": ["H1", "H2", "H4"],
+    "hypothesesInfirmees": ["H3", "H5"],
+    "harnaisFiable": true,
+    "texte": "Diagnostic confirmant H1, H2, H4 et infirmant H3, H5.",
+    "gain": "Aucun gain calculé ni publié par ce diagnostic.",
+    "adoption": "Aucune adoption. Le verdict du banc reste non_recevable et gainIntegre reste null."
+  },
+  "etatPortes": {
+    "G4": "KO, non rouverte",
+    "G5": "négative, non rouverte",
+    "G6": "non ouverte",
+    "ADR0014": "brouillon, non implémentée",
+    "ADR0018": "en attente",
+    "backendCalcul": "non adopté",
+    "README": "inchangé"
+  }
+}

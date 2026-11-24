@@ -14,7 +14,7 @@ explicite.
   le 22 novembre 2026 par remplacement forcé de la pointe distante (`2b6d6ac`).
   Depuis, les preuves du POC, la réconciliation de cette todo, la revue
   algorithmique, le cadrage du producteur et le protocole measure-only ont été
-  ajoutés. La branche locale est **en avance de 12 commits** sur
+  ajoutés. La branche locale est **en avance de 33 commits** sur
   `origin/open-sensor/bootstrap` au 24 novembre 2026 (à vérifier avec
   `git rev-list --count origin/open-sensor/bootstrap..HEAD`) ; aucun push ni
   merge n'est effectué depuis. Le détail des lots reste dans `docs/work-log/`.
@@ -69,7 +69,7 @@ the volume primitive with its entity` est préexistant et reproduit sur
 | 3     | P12.1 à P12.3 — qualité de rendu, travaux inutiles, benchmark et fuite mémoire | Fait               | Les trois lots sont livrés ; P12.2 reste sans gain mesurable dans le scénario dense                                     |
 | 4     | Validations visuelles et mesures sur GPU matériel                              | G4 KO / clôturé    | Mesures measure-only qualifiées ; revue humaine G4 défavorable conservée, aucune nouvelle campagne visuelle             |
 | 5     | 3D Tiles réels et raffinement des modèles concaves                             | Partiellement fait | b3dm réel qualifié measure-only (209 hits, 0 divergence) ; validation d'intégration et modèle concave encore ouverts    |
-| 6     | Push de la branche locale                                                      | Fait puis dépassé  | Force-push du 22 novembre ; 12 commits locaux depuis, aucun push ni merge ; `origin` en retard                          |
+| 6     | Push de la branche locale                                                      | Fait puis dépassé  | Force-push du 22 novembre ; 33 commits locaux depuis, aucun push ni merge ; `origin` en retard                          |
 | 7     | Gestion des collections d’entités (occulteurs et cycle de vie)                 | Fait               | Suivi optionnel, managers distincts par source CZML et collisions d’identifiants rejetées ; ADR-0009 et tests en place  |
 | 8     | Pistes d’optimisation du code et des algorithmes employés                      | Partiellement fait | Profilage P12.0 fait ; P12.2 montre que le surdraw domine et que ses leviers n'apportent rien au scénario de référence  |
 | 9     | Senseur dédié aux lobes d’antennes téléphoniques                               | Cadré              | ADR-0011 ; l’implémentation et la migration du prototype restent à faire                                                |
@@ -162,6 +162,21 @@ figé**, toujours sans prototype ni `src/`.
       cinq portes, campagne conditionnée à `--executer` et à un accord explicite
       hors dépôt, coût propre, gain sur médianes et trois verdicts figés. Aucune
       campagne n'est lancée, aucun rapport n'est écrit et aucun gain n'est publié.
+- [x] Ouvrir un diagnostic technique distinct de la non-déterminisme GPU après le
+      verdict `non_recevable`, sans gain ni modification de `src/`. Le
+      [cadrage](performance/diagnostic-non-determinisme-gpu-producteur-v.md)
+      sépare cinq hypothèses, leurs critères opérationnels figés avant mesure et
+      un contrôle de non-régression sur le niveau 0. Le harnais autonome
+      `scripts/producteur-v-diagnostic-gpu.mjs` vérifie quatre portes propres,
+      exige un accord séparé hors dépôt avec `--executer` et une variable
+      dédiée, et ne contient aucune fonction de gain. Sous accord explicite, le
+      [rapport](performance/runs/producteur-v-diagnostic-non-determinisme-gpu.json)
+      confirme H1 (variation de backend liée au repli effectif), H2 (`-1` lu
+      avant la première publication) et H4 (échantillons oracle bruts quasi
+      absents), et infirme H3 et H5. Le contrôle niveau 0 reste stable sur les
+      trois empreintes. La grille est réduite (paliers 1 et 100, deux frames de
+      rendu) : l'instabilité du niveau 2 du banc n'est pas reproduite et le
+      verdict du banc reste inchangé.
 
 ## POC GPU — clôture du 24 novembre 2026
 
@@ -325,7 +340,7 @@ exige une décision explicite.
 ## 4. Gestion de branche
 
 - [x] Décider du push de `open-sensor/bootstrap` : force-push avec lease effectué
-      le 22 novembre. Depuis, 12 commits locaux ajoutent les preuves et les
+      le 22 novembre. Depuis, 33 commits locaux ajoutent les preuves et les
       décisions du POC ; `origin/open-sensor/bootstrap` est en retard et aucun
       push ni merge n'est effectué.
 - [x] Arbitrer l’ancien stash `stash@{0}: On master: README.md` : il ne contenait
