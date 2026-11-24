@@ -84,11 +84,17 @@ et le moment de publication. L'
 finalisation du maillage n'est pas éligible sans rouvrir le contrat `HIGH`
 pixel-identique. La piste est donc **à cadrer**, sans prototype ni `src/`.
 
-- [ ] Cadrer la révision du producteur de V, notamment le calcul du volume par
+- [x] Cadrer la révision du producteur de V, notamment le calcul du volume par
       GPU : comparer les deux variantes déjà identifiées — maillage publié après
       readback, ou volumes rendus directement depuis le résultat GPU sans
       reconstruction CPU complète — et préciser versions, cache, fraîcheur et
-      point de publication pour `viewOf()` et le rendu.
+      point de publication pour `viewOf()` et le rendu. Cadrage fait :
+      [cadrage-producteur-v-gpu.md](technical/cadrage-producteur-v-gpu.md).
+      Six décisions arrêtées le 24 novembre 2026 et enregistrées en §8 du
+      cadrage : V seulement, repli CPU sur changement de version, conservation
+      de `HIGH` pixel-identique, tolérance ADR-0015 pour l'oracle géométrique,
+      un snapshot par senseur et LOD, `sensorSignature` inchangé. Un accord
+      séparé reste requis pour tout prototype ou modification de `src/`.
 - [x] Étudier les algorithmes externes et la littérature (GPU compute WebGL2 /
       WebGPU, rasterisation conservative, traversal BVH sur GPU, champs de
       distance, génération de maillage sur GPU) avec une grille figée avant
@@ -105,7 +111,9 @@ pixel-identique. La piste est donc **à cadrer**, sans prototype ni `src/`.
       Cesium 1.147 rend en WebGL2 et aucun partage de buffers entre WebGPU et
       WebGL2 n'est disponible ; la publication au CPU reste obligatoire pour
       alimenter la primitive. Un seul oracle, une seule sémantique de version,
-      détection par le manager et aucune option publique.
+      détection par le manager et aucune option publique. Règle reprise et
+      détaillée dans
+      [cadrage-producteur-v-gpu.md](technical/cadrage-producteur-v-gpu.md#4-architecture-à-trois-niveaux-à-contrat-commun).
 - [ ] Paralléliser au maximum les tests d'occlusion identifiés comme
       indépendants (rayons, candidats, kernels par type) dans un prototype
       measure-only, avec un contexte GPU propriété du manager, le double chemin
@@ -562,6 +570,7 @@ Points d'entrée : [spécification technique](technical/spec-modele-senseur.md),
 [ADR-0008](decisions/ADR-0008-budget-rendu-500-senseurs.md),
 [impact du POC sur les ADR](technical/poc-gpu-occlusion-adr-impact.md),
 [revue algorithmique V / GPU](technical/revue-algorithmique-volume-v-gpu.md),
+[cadrage du producteur de V](technical/cadrage-producteur-v-gpu.md),
 [audit compute WebGL2](technical/audit-compute-webgl2.md),
 [dossier de décision POC GPU](performance/dossier-decision-poc-gpu.md),
 [requalification G5](performance/runs/g5-query-verdict-render-active.md) et
