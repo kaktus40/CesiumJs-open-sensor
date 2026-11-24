@@ -156,7 +156,12 @@ figé**, toujours sans prototype ni `src/`.
       fige les portes, la recevabilité, les postes, la règle de gain et les trois
       verdicts avant toute mesure. Campagne et décision formelle restent en
       attente. G4 reste KO, G5 reste négative, G6 n'est pas ouverte et ADR-0014
-      reste brouillon.
+      reste brouillon. Le harnais est livré sur la même branche avec
+      `scripts/producteur-v-banc-decisionnel-lib.mjs` et
+      `scripts/producteur-v-banc-decisionnel.mjs` : vérification par défaut des
+      cinq portes, campagne conditionnée à `--executer` et à un accord explicite
+      hors dépôt, coût propre, gain sur médianes et trois verdicts figés. Aucune
+      campagne n'est lancée, aucun rapport n'est écrit et aucun gain n'est publié.
 
 ## POC GPU — clôture du 24 novembre 2026
 
