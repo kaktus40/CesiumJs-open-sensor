@@ -366,6 +366,7 @@ merge.
 ## 10. Références
 
 - [Revue algorithmique V / GPU](revue-algorithmique-volume-v-gpu.md)
+- [Protocole figé du prototype measure-only](../performance/protocole-producteur-v-measure-only.md)
 - [Spécification du modèle de senseur](spec-modele-senseur.md)
 - [ADR-0006 — modèle V / BDV / manager](../decisions/ADR-0006-modele-senseur.md)
 - [ADR-0008 — budget 500 senseurs](../decisions/ADR-0008-budget-rendu-500-senseurs.md)

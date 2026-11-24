@@ -11,12 +11,15 @@ explicite.
 ## État courant
 
 - Branche locale `open-sensor/bootstrap` : le push de publication a été effectué
-  le 22 novembre 2026 par remplacement forcé de la pointe distante (`2b6d6ac`),
-  puis sept commits locaux ont été ajoutés jusqu'à `60eca7a`. La branche locale
-  est donc **en avance de 7 commits** sur `origin/open-sensor/bootstrap` ; aucun
-  push ni merge n'est effectué depuis. Le détail des lots reste dans
-  `docs/work-log/`. L'ancienne version est conservée sur
-  `legacy/cesium-sensors-legacy` et sur le tag `legacy`.
+  le 22 novembre 2026 par remplacement forcé de la pointe distante (`2b6d6ac`).
+  Depuis, les preuves du POC, la réconciliation de cette todo, la revue
+  algorithmique, le cadrage du producteur et le protocole measure-only ont été
+  ajoutés. La branche locale est **en avance de 12 commits** sur
+  `origin/open-sensor/bootstrap` au 24 novembre 2026 (à vérifier avec
+  `git rev-list --count origin/open-sensor/bootstrap..HEAD`) ; aucun push ni
+  merge n'est effectué depuis. Le détail des lots reste dans `docs/work-log/`.
+  L'ancienne version est conservée sur `legacy/cesium-sensors-legacy` et sur le
+  tag `legacy`.
 - API publique : `DetailedSensor` et ses fabriques `conic()` / `rectangular()`,
   `SensorManager`, `DetailedSensorVolume`, `DetailedSensorGraphics` /
   `DetailedSensorVisualizer`, `initialize()`, les samplers terrain et 3D Tiles,
@@ -66,7 +69,7 @@ the volume primitive with its entity` est préexistant et reproduit sur
 | 3     | P12.1 à P12.3 — qualité de rendu, travaux inutiles, benchmark et fuite mémoire | Fait               | Les trois lots sont livrés ; P12.2 reste sans gain mesurable dans le scénario dense                                     |
 | 4     | Validations visuelles et mesures sur GPU matériel                              | G4 KO / clôturé    | Mesures measure-only qualifiées ; revue humaine G4 défavorable conservée, aucune nouvelle campagne visuelle             |
 | 5     | 3D Tiles réels et raffinement des modèles concaves                             | Partiellement fait | b3dm réel qualifié measure-only (209 hits, 0 divergence) ; validation d'intégration et modèle concave encore ouverts    |
-| 6     | Push de la branche locale                                                      | Fait puis dépassé  | Force-push du 22 novembre ; sept commits locaux depuis, aucun push ni merge ; `origin` en retard                        |
+| 6     | Push de la branche locale                                                      | Fait puis dépassé  | Force-push du 22 novembre ; 12 commits locaux depuis, aucun push ni merge ; `origin` en retard                          |
 | 7     | Gestion des collections d’entités (occulteurs et cycle de vie)                 | Fait               | Suivi optionnel, managers distincts par source CZML et collisions d’identifiants rejetées ; ADR-0009 et tests en place  |
 | 8     | Pistes d’optimisation du code et des algorithmes employés                      | Partiellement fait | Profilage P12.0 fait ; P12.2 montre que le surdraw domine et que ses leviers n'apportent rien au scénario de référence  |
 | 9     | Senseur dédié aux lobes d’antennes téléphoniques                               | Cadré              | ADR-0011 ; l’implémentation et la migration du prototype restent à faire                                                |
@@ -82,7 +85,8 @@ réouverture nécessaire : redéfinir le producteur de V, ses versions, son cach
 et le moment de publication. L'
 [audit compute WebGL2](technical/audit-compute-webgl2.md) montre que la
 finalisation du maillage n'est pas éligible sans rouvrir le contrat `HIGH`
-pixel-identique. La piste est donc **à cadrer**, sans prototype ni `src/`.
+pixel-identique. La piste est désormais **cadrée et son protocole de mesure
+figé**, toujours sans prototype ni `src/`.
 
 - [x] Cadrer la révision du producteur de V, notamment le calcul du volume par
       GPU : comparer les deux variantes déjà identifiées — maillage publié après
@@ -95,6 +99,13 @@ pixel-identique. La piste est donc **à cadrer**, sans prototype ni `src/`.
       de `HIGH` pixel-identique, tolérance ADR-0015 pour l'oracle géométrique,
       un snapshot par senseur et LOD, `sensorSignature` inchangé. Un accord
       séparé reste requis pour tout prototype ou modification de `src/`.
+- [x] Figer le protocole du prototype measure-only avant toute mesure :
+      [protocole-producteur-v-measure-only.md](performance/protocole-producteur-v-measure-only.md).
+      Oracle ADR-0015 révision 1, tolérance géométrique identique, banc NVIDIA /
+      WebGL 2 / timer / 1920 × 1080, trois exécutions, rendu Cesium actif,
+      gain intégré ≥ 25 % conservé, double chemin WebGPU / WebGL2 / CPU et
+      aucune option publique. Le protocole n'autorise pas le prototype : un
+      accord séparé reste requis.
 - [x] Étudier les algorithmes externes et la littérature (GPU compute WebGL2 /
       WebGPU, rasterisation conservative, traversal BVH sur GPU, champs de
       distance, génération de maillage sur GPU) avec une grille figée avant
@@ -287,7 +298,7 @@ exige une décision explicite.
 ## 4. Gestion de branche
 
 - [x] Décider du push de `open-sensor/bootstrap` : force-push avec lease effectué
-      le 22 novembre. Depuis, sept commits locaux ajoutent les preuves et les
+      le 22 novembre. Depuis, 12 commits locaux ajoutent les preuves et les
       décisions du POC ; `origin/open-sensor/bootstrap` est en retard et aucun
       push ni merge n'est effectué.
 - [x] Arbitrer l’ancien stash `stash@{0}: On master: README.md` : il ne contenait
@@ -571,6 +582,7 @@ Points d'entrée : [spécification technique](technical/spec-modele-senseur.md),
 [impact du POC sur les ADR](technical/poc-gpu-occlusion-adr-impact.md),
 [revue algorithmique V / GPU](technical/revue-algorithmique-volume-v-gpu.md),
 [cadrage du producteur de V](technical/cadrage-producteur-v-gpu.md),
+[protocole measure-only du producteur de V](performance/protocole-producteur-v-measure-only.md),
 [audit compute WebGL2](technical/audit-compute-webgl2.md),
 [dossier de décision POC GPU](performance/dossier-decision-poc-gpu.md),
 [requalification G5](performance/runs/g5-query-verdict-render-active.md) et
