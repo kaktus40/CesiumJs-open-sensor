@@ -88,7 +88,7 @@ alignement parallèle).
 Le prototype charge le fixture **par défaut**, sans paramètre d'URL :
 
 ```
-http://localhost:5173/prototype/index.html
+http://localhost:5173/prototype/pylones.html
 ```
 
 Le tileset est ajouté à `viewer.scene.primitives` et exposé via

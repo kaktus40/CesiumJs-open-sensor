@@ -28,7 +28,7 @@ test(
       changedPixelPercent: 5,
     };
     await page.goto(
-      tiles3d ? "/prototype/index.html" : "/prototype/index.html?tiles3d=0",
+      tiles3d ? "/prototype/pylones.html" : "/prototype/pylones.html?tiles3d=0",
     );
     await expect(page.locator("#status")).toContainText("pylônes", {
       timeout: 60000,

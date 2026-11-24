@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>open-sensor — antennes et atténuation r²</title>
+    <link
+      href="/node_modules/cesium/Build/Cesium/Widgets/widgets.css"
+      rel="stylesheet"
+    />
+    <link href="style.css" rel="stylesheet" />
+    <script src="/node_modules/cesium/Build/Cesium/Cesium.js"></script>
+  </head>
+  <body>
+    <div id="cesiumContainer"></div>
+    <div id="toolbar">
+      <div id="title">Antennes — matériau d’atténuation r²</div>
+      <div id="legend">
+        Prototype isolé : types <code>antenna</code> / <code>omni</code> issus
+        de <code>DetailedSensor</code>. Le matériau de rendu applique
+        <code>alpha(r) = alpha₀ / (1 + (r / r0)²)</code> au volume. Ni
+        <code>viewOf()</code>, ni le shader de production ne sont modifiés.
+      </div>
+      <div class="button-row">
+        <label>Type</label>
+        <div class="radio-group">
+          <label
+            ><input type="radio" name="antenna-type" value="antenna" checked />
+            antenna</label
+          >
+          <label
+            ><input type="radio" name="antenna-type" value="omni" /> omni</label
+          >
+        </div>
+      </div>
+      <div class="control-row">
+        <label for="azimuth">Azimut</label>
+        <input
+          id="azimuth"
+          type="range"
+          min="0"
+          max="359"
+          step="1"
+          value="35"
+        />
+        <output id="azimuth-value">35°</output>
+      </div>
+      <div class="control-row">
+        <label for="tilt">Inclinaison</label>
+        <input
+          id="tilt"
+          type="range"
+          min="5"
+          max="89.9"
+          step="0.1"
+          value="85"
+        />
+        <output id="tilt-value">85,0°</output>
+      </div>
+      <div class="control-row">
+        <label for="horizontal">Demi-angle horizontal</label>
+        <input
+          id="horizontal"
+          type="range"
+          min="10"
+          max="85"
+          step="1"
+          value="60"
+        />
+        <output id="horizontal-value">60°</output>
+      </div>
+      <div class="control-row">
+        <label for="vertical">Demi-angle vertical</label>
+        <input
+          id="vertical"
+          type="range"
+          min="5"
+          max="80"
+          step="1"
+          value="32.5"
+        />
+        <output id="vertical-value">32,5°</output>
+      </div>
+      <div class="control-row">
+        <label for="side-lobes">Lobes secondaires</label>
+        <input
+          id="side-lobes"
+          type="range"
+          min="0"
+          max="3"
+          step="1"
+          value="1"
+        />
+        <output id="side-lobes-value">1</output>
+      </div>
+      <div class="control-row">
+        <label for="r0">Rayon de référence r0</label>
+        <input id="r0" type="range" min="1" max="30" step="0.5" value="10" />
+        <output id="r0-value">10 km</output>
+      </div>
+      <div class="button-row">
+        <button id="btn-attenuation">Atténuation r² : ON</button>
+        <button id="btn-query">Query cible (viewOf)</button>
+      </div>
+      <div class="button-row">
+        <button id="btn-view-sensor">Vue senseur</button>
+        <button id="btn-view-target">Vue cible</button>
+      </div>
+      <div id="status">Chargement du prototype antenne…</div>
+      <div id="query-results"></div>
+    </div>
+    <script type="module" src="./antennes.js"></script>
+  </body>
+</html>

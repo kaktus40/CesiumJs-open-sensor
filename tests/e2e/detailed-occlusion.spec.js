@@ -63,7 +63,7 @@ test("le raffinement terrain alimente les samplers des volumes détaillés", asy
   page,
 }) => {
   test.setTimeout(180000);
-  await page.goto("/prototype/index.html?tiles3d=0&pylons=10");
+  await page.goto("/prototype/pylones.html?tiles3d=0&pylons=10");
   await expect(page.locator("#status")).toContainText("10 pylônes", {
     timeout: STATUS_TIMEOUT,
   });
@@ -132,7 +132,7 @@ test("les tuiles 3D classent l'occlusion et disparaissent quand elles quittent l
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
-  await page.goto("/prototype/index.html?pylons=40");
+  await page.goto("/prototype/pylones.html?pylons=40");
   await expect(page.locator("#status")).toContainText("40 pylônes", {
     timeout: STATUS_TIMEOUT,
   });
@@ -250,7 +250,7 @@ test("sans tuiles 3D, les volumes détaillés restent actifs sans occlusion 3D T
   page,
 }) => {
   test.setTimeout(180000);
-  await page.goto("/prototype/index.html?tiles3d=0&pylons=10");
+  await page.goto("/prototype/pylones.html?tiles3d=0&pylons=10");
   await expect(page.locator("#status")).toContainText("10 pylônes", {
     timeout: STATUS_TIMEOUT,
   });

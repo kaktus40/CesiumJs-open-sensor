@@ -22,7 +22,7 @@ test(
   { timeout: 600000 },
   async ({ page }) => {
     test.setTimeout(600000);
-    await page.goto("/prototype/index.html?tiles3d=0");
+    await page.goto("/prototype/pylones.html?tiles3d=0");
     await expect(page.locator("#status")).toContainText("pylônes", {
       timeout: 60000,
     });

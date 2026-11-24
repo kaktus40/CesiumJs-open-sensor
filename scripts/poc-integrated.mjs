@@ -102,7 +102,7 @@ async function runBrowser(oracle) {
     const page = await browser.newPage({
       viewport: { width: 1280, height: 720 },
     });
-    await page.goto(`${BASE_URL}/prototype/index.html?tiles3d=0`);
+    await page.goto(`${BASE_URL}/prototype/pylones.html?tiles3d=0`);
     await page.waitForFunction(
       () => window.openSensorPrototype && window.Cesium,
       { timeout: 60000 },

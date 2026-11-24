@@ -14,7 +14,7 @@ explicite.
   le 22 novembre 2026 par remplacement forcé de la pointe distante (`2b6d6ac`).
   Depuis, les preuves du POC, la réconciliation de cette todo, la revue
   algorithmique, le cadrage du producteur et le protocole measure-only ont été
-  ajoutés. La branche locale est **en avance de 37 commits** sur
+  ajoutés. La branche locale est **en avance de 38 commits** sur
   `origin/open-sensor/bootstrap` au 24 novembre 2026 (à vérifier avec
   `git rev-list --count origin/open-sensor/bootstrap..HEAD`) ; aucun push ni
   merge n'est effectué depuis. Le détail des lots reste dans `docs/work-log/`.
@@ -69,10 +69,10 @@ the volume primitive with its entity` est préexistant et reproduit sur
 | 3     | P12.1 à P12.3 — qualité de rendu, travaux inutiles, benchmark et fuite mémoire | Fait               | Les trois lots sont livrés ; P12.2 reste sans gain mesurable dans le scénario dense                                            |
 | 4     | Validations visuelles et mesures sur GPU matériel                              | G4 KO / clôturé    | Mesures measure-only qualifiées ; revue humaine G4 défavorable conservée, aucune nouvelle campagne visuelle                    |
 | 5     | 3D Tiles réels et raffinement des modèles concaves                             | Partiellement fait | b3dm réel qualifié measure-only (209 hits, 0 divergence) ; validation d'intégration et modèle concave encore ouverts           |
-| 6     | Push de la branche locale                                                      | Fait puis dépassé  | Force-push du 22 novembre ; 37 commits locaux depuis, aucun push ni merge ; `origin` en retard                                 |
+| 6     | Push de la branche locale                                                      | Fait puis dépassé  | Force-push du 22 novembre ; 38 commits locaux depuis, aucun push ni merge ; `origin` en retard                                 |
 | 7     | Gestion des collections d’entités (occulteurs et cycle de vie)                 | Fait               | Suivi optionnel, managers distincts par source CZML et collisions d’identifiants rejetées ; ADR-0009 et tests en place         |
 | 8     | Pistes d’optimisation du code et des algorithmes employés                      | Partiellement fait | Profilage P12.0 fait ; P12.2 montre que le surdraw domine et que ses leviers n'apportent rien au scénario de référence         |
-| 9     | Senseur dédié aux lobes d’antennes téléphoniques                               | Cadré              | ADR-0011 ; l’implémentation et la migration du prototype restent à faire                                                       |
+| 9     | Senseur dédié aux lobes d’antennes téléphoniques                               | Fait               | ADR-0011 amendée, types `antenna` / `omni`, prototype dédié et matériau r² isolé, sans ADR rouverte                            |
 | 10    | POC GPU measure-only                                                           | Clos               | G4 KO, G5 négative requalifiée, G6 non ouverte, ADR-0018 cadrée ; backend non adopté, worktree supprimé, branche gardée        |
 
 ## Révision du dessin de V avec GPU compute — point fondamental
@@ -350,7 +350,7 @@ exige une décision explicite.
 ## 4. Gestion de branche
 
 - [x] Décider du push de `open-sensor/bootstrap` : force-push avec lease effectué
-      le 22 novembre. Depuis, 37 commits locaux ajoutent les preuves et les
+      le 22 novembre. Depuis, 38 commits locaux ajoutent les preuves et les
       décisions du POC ; `origin/open-sensor/bootstrap` est en retard et aucun
       push ni merge n'est effectué.
 - [x] Arbitrer l’ancien stash `stash@{0}: On master: README.md` : il ne contenait
@@ -505,6 +505,14 @@ refusées par une `Error` sans modifier le registre.
       spécialisés internes). Contrainte respectée ; `AntennaDetailedSensor` et
       `OmniDetailedSensor` restent internes et ne sont pas exportés par
       `src/index.js`.
+- [x] Prototype antenne isolé et page récapitulative : la scène pylônes
+      historique est servie sous `prototype/pylones.html`, `prototype/index.html`
+      indexe les prototypes et `prototype/antennes.html` expose les deux types
+      avec un matériau de rendu dont l’alpha suit
+      `1 / (1 + (r / r0)²)`. Le shader est propre au prototype : ni `viewOf()`,
+      ni `src/`, ni le shader de production ne sont modifiés, aucune ADR n’est
+      rouverte et aucune campagne GPU n’est lancée. Le test e2e dédié passe
+      (4/4) et les références e2e/scripts pointent vers `pylones.html`.
 
 ### 5.4 Correctifs de robustesse P0 (23 novembre 2026)
 

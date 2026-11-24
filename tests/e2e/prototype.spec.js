@@ -83,7 +83,7 @@ async function waitForRenderedFrame(page) {
 test(
   "le mode de placement détermine la visibilité derrière le mur",
   async ({ page }) => {
-    await page.goto("/prototype/index.html?tiles3d=0&pylons=10");
+    await page.goto("/prototype/pylones.html?tiles3d=0&pylons=10");
     await expect(page.locator("#status")).toContainText("10 pylônes", {
       timeout: STATUS_TIMEOUT,
     });
@@ -133,7 +133,7 @@ test(
 test(
   "liseré réglable de la bibliothèque et mur opaque",
   async ({ page }) => {
-    await page.goto("/prototype/index.html?tiles3d=0");
+    await page.goto("/prototype/pylones.html?tiles3d=0");
     await expect(page.locator("#status")).toContainText("100 pylônes", {
       timeout: STATUS_TIMEOUT,
     });
@@ -223,7 +223,7 @@ test(
   "le mur drapé occulte la requête et sort du registre quand on le masque",
   async ({ page }) => {
     await page.goto(
-      "/prototype/index.html?tiles3d=0&pylons=10&mode=behind-wall",
+      "/prototype/pylones.html?tiles3d=0&pylons=10&mode=behind-wall",
     );
     await expect(page.locator("#status")).toContainText("10 pylônes", {
       timeout: STATUS_TIMEOUT,
@@ -298,7 +298,7 @@ test(
 test("100 pylônes et 100 senseurs dans le disque de 100 km", async ({
   page,
 }) => {
-  await page.goto("/prototype/index.html?tiles3d=0");
+  await page.goto("/prototype/pylones.html?tiles3d=0");
   await expect(page.locator("#status")).toContainText("100 pylônes", {
     timeout: STATUS_TIMEOUT,
   });
@@ -404,7 +404,7 @@ test("100 pylônes et 100 senseurs dans le disque de 100 km", async ({
 });
 
 test("choix du nombre de pylônes", async ({ page }) => {
-  await page.goto("/prototype/index.html?tiles3d=0&pylons=40");
+  await page.goto("/prototype/pylones.html?tiles3d=0&pylons=40");
   await expect(page.locator("#status")).toContainText("40 pylônes", {
     timeout: STATUS_TIMEOUT,
   });
@@ -440,7 +440,7 @@ test("choix du nombre de pylônes", async ({ page }) => {
 test("rendu de la scène télécom : cible 15 m et mur d'occlusion 150 km", async ({
   page,
 }) => {
-  await page.goto("/prototype/index.html?tiles3d=0");
+  await page.goto("/prototype/pylones.html?tiles3d=0");
   await expect(page.locator("#status")).toContainText("100 pylônes", {
     timeout: STATUS_TIMEOUT,
   });
@@ -558,7 +558,7 @@ test("la requête signale l'occlusion par le mur et le toggle la modifie", async
   page,
 }) => {
   test.setTimeout(180000);
-  await page.goto("/prototype/index.html?tiles3d=0");
+  await page.goto("/prototype/pylones.html?tiles3d=0");
   await expect(page.locator("#status")).toContainText("100 pylônes", {
     timeout: STATUS_TIMEOUT,
   });
@@ -614,7 +614,7 @@ test("la requête signale l'occlusion par le mur et le toggle la modifie", async
 test("remplacement de la cible carrée par un rectangle dessiné, puis restauration", async ({
   page,
 }) => {
-  await page.goto("/prototype/index.html?tiles3d=0");
+  await page.goto("/prototype/pylones.html?tiles3d=0");
   await expect(page.locator("#status")).toContainText("100 pylônes", {
     timeout: STATUS_TIMEOUT,
   });
@@ -689,7 +689,7 @@ test("shader d'occlusion ellipsoïde : uniform exposé et modifiable", async ({
     }
   });
 
-  await page.goto("/prototype/index.html?tiles3d=0");
+  await page.goto("/prototype/pylones.html?tiles3d=0");
   await expect(page.locator("#status")).toContainText("100 pylônes", {
     timeout: STATUS_TIMEOUT,
   });
@@ -758,7 +758,7 @@ test("cycle de vie du visualizer : création, déplacement, mise à jour et supp
   });
   page.on("pageerror", (error) => shaderErrors.push(error.message));
 
-  await page.goto("/prototype/index.html?tiles3d=0");
+  await page.goto("/prototype/pylones.html?tiles3d=0");
   await expect(page.locator("#status")).toContainText("100 pylônes", {
     timeout: STATUS_TIMEOUT,
   });

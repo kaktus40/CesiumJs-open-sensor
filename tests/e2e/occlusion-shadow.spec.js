@@ -26,7 +26,7 @@ const DISTANCE_CRET = 4000.0;
 async function openPrototype(page) {
   // Les tuiles 3D sont désactivées au chargement pour isoler la scène ; cela
   // ne modifie en rien le pipeline de rendu utilisé par les tests.
-  await page.goto("/prototype/index.html?tiles3d=0&pylons=10");
+  await page.goto("/prototype/pylones.html?tiles3d=0&pylons=10");
   await expect(page.locator("#status")).toContainText("10 pylônes", {
     timeout: STATUS_TIMEOUT,
   });

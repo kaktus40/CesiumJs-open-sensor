@@ -19,7 +19,7 @@ const STATE_KEY = "__shaderOcclusionTestState";
 async function openPrototype(page) {
   // Simple opt-out initial des tuiles 3D pour isoler la scène, sans changer
   // le pipeline de rendu.
-  await page.goto("/prototype/index.html?tiles3d=0&pylons=10");
+  await page.goto("/prototype/pylones.html?tiles3d=0&pylons=10");
   await expect(page.locator("#status")).toContainText("10 pylônes", {
     timeout: STATUS_TIMEOUT,
   });

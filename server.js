@@ -32,7 +32,8 @@ const mimeTypes = {
 
 const server = http.createServer((req, res) => {
   let urlPath = req.url === "/" ? "/prototype/index.html" : req.url;
-  // Redirect /prototype and /prototype/ to /prototype/index.html
+  // `/prototype` pointe sur l'index récapitulatif ; la scène pylônes historique
+  // est servie sous `/prototype/pylones.html`.
   if (urlPath === "/prototype" || urlPath === "/prototype/") {
     res.writeHead(301, { Location: "/prototype/index.html" });
     res.end();
@@ -76,7 +77,8 @@ const server = http.createServer((req, res) => {
 server.listen(port, () => {
   console.log(`Prototype server running at http://localhost:${port}/`);
   console.log(
-    `Open http://localhost:${port}/prototype/minimal.html or /prototype/index.html`,
+    `Open http://localhost:${port}/prototype/index.html (index) ` +
+      `or /prototype/pylones.html (scène pylônes)`,
   );
 });
 

@@ -118,7 +118,7 @@ La vérification effective des couleurs, de la translucidité et de l’occlusio
 est réalisée en navigateur réel :
 
 1. lancer `npm run start:prototype` ;
-2. ouvrir `http://127.0.0.1:5173/prototype/index.html` dans Chrome et Firefox ;
+2. ouvrir `http://127.0.0.1:5173/prototype/pylones.html` dans Chrome et Firefox ;
 3. vérifier le champ `Pylônes` + `Régénérer` (par exemple 25, puis l’URL
    `?pylons=25`), les vues disque, cible et occlusion, la bascule du mur
    (bouton `Mur`) et des faisceaux, puis `Dessiner rectangle` et `Cible carrée 15 m` ;

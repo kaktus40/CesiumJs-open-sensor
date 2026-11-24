@@ -22,7 +22,7 @@ const AZIMUTHS = 16;
 
 async function openPrototype(page) {
   // Opt-out initial des tuiles 3D uniquement ; aucun changement de pipeline.
-  await page.goto("/prototype/index.html?tiles3d=0&pylons=10");
+  await page.goto("/prototype/pylones.html?tiles3d=0&pylons=10");
   await expect(page.locator("#status")).toContainText("10 pylônes", {
     timeout: STATUS_TIMEOUT,
   });

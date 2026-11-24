@@ -180,3 +180,26 @@ rapport avant/arrière radioélectrique. Les lobes secondaires gardent une large
 constante et restent disjoints du lobe principal et entre eux. Le type `omni`
 reste explicite, avec une bande d’horizon de 30° par défaut, afin de ne pas
 modifier l’inférence historique de `verticalHalfAngle` vers `antenna`.
+
+## 9. Prototype dédié et matériau d’atténuation r²
+
+`prototype/antennes.html` est une page autonome : elle construit les senseurs via
+`DetailedSensor.antenna()` et `DetailedSensor.omni()`, publie leur maillage dans
+une primitive Cesium dédiée et expose des contrôles d’azimut, d’inclinaison, de
+demi-angles, de nombre de lobes secondaires et de rayon de référence `r0`.
+`prototype/index.html` devient la page récapitulative qui indexe ce prototype,
+la scène pylônes déplacée sous `prototype/pylones.html`, la scène minimale et les
+deux pages du producteur de V.
+
+Le matériau du prototype est un shader local : l’alpha du volume suit
+`alpha(r) = alpha₀ / (1 + (r / r0)²)`, avec `r` reconstruit entre la position du
+fragment et l’origine du senseur en espace-oeil. Cette loi est **visuelle** :
+elle ne modifie ni le résultat de `viewOf()`, ni la géométrie publiée, ni le
+shader de production. Le bouton d’atténuation et le curseur `r0` pilotent les
+uniformes sans recalculer le maillage ; les autres contrôles reconstruisent le
+senseur. Trois repères à `r0`, `2·r0` et `3·r0` rendent la décroissance lisible.
+
+Le prototype est measure-only : aucun fichier de `src/` n’est touché, aucune ADR
+n’est rouverte, aucune campagne GPU n’est rejouée. Le test e2e
+`tests/e2e/antennes.spec.js` couvre l’index, la loi r², les uniformes, le
+basculement `omni` et le maintien de `viewOf()` (4/4).

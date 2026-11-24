@@ -42,7 +42,7 @@ Le bouton `Régénérer` recharge la scène avec ce nombre, ou la touche `Entré
 depuis le champ. Le nombre est aussi lisible dans l’URL :
 
 ```text
-/prototype/index.html?pylons=200
+/prototype/pylones.html?pylons=200
 ```
 
 Chaque pylône porte un senseur : 100 pylônes donnent 100 senseurs.
@@ -154,6 +154,6 @@ vérité pour `viewOf()`.
 
 - `prototype/simulation.js` : génération et géométrie pure ;
 - `prototype/main.js` : scène Cesium, entités, caméra, requête et API de test ;
-- `prototype/index.html`, `prototype/style.css` : interface ;
+- `prototype/pylones.html`, `prototype/style.css` : interface ;
 - `src/core/DetailedSensor.js` : `viewOf()`, source de `inVolume`, `occluded`
   et `distance`.

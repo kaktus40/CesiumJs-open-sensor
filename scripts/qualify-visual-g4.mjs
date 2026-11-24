@@ -71,7 +71,7 @@ function sceneUrl() {
     params.push(`pylons=${PYLONS}`);
   }
   const query = params.length > 0 ? `?${params.join("&")}` : "";
-  return `${BASE_URL}/prototype/index.html${query}`;
+  return `${BASE_URL}/prototype/pylones.html${query}`;
 }
 
 function waitForServer(url, timeoutMs) {

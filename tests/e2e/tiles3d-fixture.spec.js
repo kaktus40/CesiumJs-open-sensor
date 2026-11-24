@@ -39,7 +39,7 @@ test("le prototype affiche le fixture 3D Tiles fictif", async ({
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
-  await page.goto("/prototype/index.html?pylons=1");
+  await page.goto("/prototype/pylones.html?pylons=1");
   await expect(page.locator("#status")).toContainText("senseurs", {
     timeout: STATUS_TIMEOUT,
   });
@@ -184,7 +184,7 @@ test("le prototype active et désactive les bâtiments 3D à la demande", async 
   page.on("pageerror", (error) => errors.push(error.message));
 
   // `?tiles3d=0` démarre sans tuile : le bouton doit permettre de la charger.
-  await page.goto("/prototype/index.html?tiles3d=0&pylons=1");
+  await page.goto("/prototype/pylones.html?tiles3d=0&pylons=1");
   await expect(page.locator("#status")).toContainText("senseurs", {
     timeout: STATUS_TIMEOUT,
   });

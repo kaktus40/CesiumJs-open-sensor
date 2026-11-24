@@ -20,7 +20,7 @@ const STATE_KEY = "__sensorRenderingTestState";
 async function openPrototype(page) {
   // `tiles3d=0` désactive uniquement les tuiles 3D au chargement pour isoler
   // la scène ; le pipeline de rendu détaillé reste identique.
-  await page.goto("/prototype/index.html?tiles3d=0&pylons=10");
+  await page.goto("/prototype/pylones.html?tiles3d=0&pylons=10");
   await expect(page.locator("#status")).toContainText("10 pylônes", {
     timeout: STATUS_TIMEOUT,
   });

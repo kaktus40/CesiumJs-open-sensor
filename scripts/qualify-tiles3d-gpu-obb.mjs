@@ -140,7 +140,7 @@ async function executeOnGpu(payloads, runs) {
     await waitForServer(BASE_URL, 30000);
     browser = await launchPocBrowser();
     const page = await browser.newPage({ viewport: VIEWPORT });
-    await page.goto(`${BASE_URL}/prototype/index.html?tiles3d=0`);
+    await page.goto(`${BASE_URL}/prototype/pylones.html?tiles3d=0`);
     await page.waitForFunction(
       () => Boolean(window.Cesium && window.openSensorPrototype),
       undefined,

@@ -57,7 +57,7 @@ async function collect(browser) {
   });
   const errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));
-  await page.goto(`${BASE_URL}/prototype/index.html`, { waitUntil: "load" });
+  await page.goto(`${BASE_URL}/prototype/pylones.html`, { waitUntil: "load" });
   await page.waitForFunction(
     () => Boolean(window.openSensorPrototype?.detailedManager),
     undefined,

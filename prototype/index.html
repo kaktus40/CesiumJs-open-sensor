@@ -3,68 +3,65 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>open-sensor — simulation télécom 100 km</title>
-    <link
-      href="/node_modules/cesium/Build/Cesium/Widgets/widgets.css"
-      rel="stylesheet"
-    />
+    <title>open-sensor — index des prototypes</title>
     <link href="style.css" rel="stylesheet" />
-    <script src="/node_modules/cesium/Build/Cesium/Cesium.js"></script>
   </head>
-  <body>
-    <div id="cesiumContainer"></div>
-    <div id="toolbar">
-      <div id="title">Simulation pylônes télécom</div>
-      <div id="legend">
-        Pylônes configurables · 1 senseur par pylône visant le centre à ±10° ·
-        tilt ±5° · disque de 70 km · relief quantized-mesh des Écrins
-      </div>
-      <div class="button-row">
-        <label for="pylon-count">Pylônes</label>
-        <input
-          id="pylon-count"
-          type="number"
-          min="1"
-          max="1000"
-          step="1"
-          value="100"
-        />
-        <button id="btn-regenerate">Régénérer</button>
-      </div>
-      <div class="button-row">
-        <label>Placement des pylônes</label>
-        <div class="radio-group">
-          <label
-            ><input type="radio" name="pylon-mode" value="everywhere" checked />
-            Partout</label
-          >
-          <label
-            ><input type="radio" name="pylon-mode" value="behind-wall" />
-            Derrière le mur</label
-          >
-        </div>
-      </div>
-      <button id="btn-query">Query cible (viewOf)</button>
-      <div class="button-row">
-        <button id="btn-building">Mur : ON</button>
-        <button id="btn-beams">Faisceaux : ON</button>
-        <button id="btn-relief">Relief : ON</button>
-        <button id="btn-tiles3d">Bâtiments 3D : ON</button>
-      </div>
-      <div class="button-row">
-        <button id="btn-view-disc">Vue disque</button>
-        <button id="btn-view-buildings">Vue bâtiments</button>
-        <button id="btn-view-target">Vue cible</button>
-        <button id="btn-view-occlusion">Vue occlusion</button>
-      </div>
-      <div class="button-row">
-        <button id="btn-draw">Dessiner rectangle</button>
-        <button id="btn-square">Cible carrée 15 m</button>
-      </div>
-      <div id="coord-display">—</div>
-      <div id="status">Chargement de la simulation…</div>
-      <div id="query-results"></div>
-    </div>
-    <script type="module" src="./main.js"></script>
+  <body class="index-page">
+    <main id="prototype-index">
+      <header>
+        <h1>Prototypes open-sensor</h1>
+        <p>
+          Pages isolées du dépôt. Chaque prototype garde son propre script et ne
+          modifie pas l'API publique de la bibliothèque.
+        </p>
+      </header>
+      <section>
+        <h2>Scènes de senseurs</h2>
+        <ul class="prototype-list">
+          <li>
+            <a href="pylones.html">Pylônes télécom</a>
+            <span>
+              100 pylônes, relief des Écrins, occlusion terrain et 3D Tiles,
+              requêtes `viewOf()`.
+            </span>
+          </li>
+          <li>
+            <a href="antennes.html">Antennes et atténuation r²</a>
+            <span>
+              Types `antenna` et `omni`, lobes et matériau de prototype dont
+              l'opacité décroît en 1/(1+(r/r0)²).
+            </span>
+          </li>
+          <li>
+            <a href="minimal.html">Scène minimale</a>
+            <span
+              >Installation minimale de Cesium et d'un senseur conique.</span
+            >
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>Producteur de volume</h2>
+        <ul class="prototype-list">
+          <li>
+            <a href="producteur-v-parallele.html">Comparaison parallèle</a>
+            <span
+              >Comparaison measure-only des chemins de calcul du volume.</span
+            >
+          </li>
+          <li>
+            <a href="producteur-v-rendu.html">Rendu du producteur</a>
+            <span>Inspection visuelle du volume publié par le producteur.</span>
+          </li>
+        </ul>
+      </section>
+      <footer>
+        <p>
+          Le prototype pylônes historique est désormais servi sous
+          <code>/prototype/pylones.html</code>. Cette page remplace l'ancienne
+          entrée <code>/prototype/index.html</code>.
+        </p>
+      </footer>
+    </main>
   </body>
 </html>

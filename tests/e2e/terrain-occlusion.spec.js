@@ -130,7 +130,7 @@ test("le prototype sert le tileset quantized-mesh et échantillonne le relief", 
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
-  await page.goto("/prototype/index.html?pylons=12");
+  await page.goto("/prototype/pylones.html?pylons=12");
   await waitForPrototype(page);
   await waitForTerrainSampling(page);
 
@@ -186,7 +186,7 @@ test("pylônes, cible et mur sont posés sur le relief du tileset", async ({
   page,
 }) => {
   test.setTimeout(180000);
-  await page.goto("/prototype/index.html?pylons=12");
+  await page.goto("/prototype/pylones.html?pylons=12");
   await waitForPrototype(page);
 
   const state = await page.evaluate(() => {
@@ -251,7 +251,7 @@ test("une crête réelle occulte une ligne de vue dégagée sur ellipsoïde", as
   page,
 }) => {
   test.setTimeout(240000);
-  await page.goto("/prototype/index.html?pylons=60");
+  await page.goto("/prototype/pylones.html?pylons=60");
   await waitForPrototype(page);
   await waitForTerrainSampling(page);
   await isolateTerrain(page);
@@ -460,7 +460,7 @@ test("la requête compte les occultations par le relief et reste réversible", a
   page,
 }) => {
   test.setTimeout(240000);
-  await page.goto("/prototype/index.html?pylons=60");
+  await page.goto("/prototype/pylones.html?pylons=60");
   await waitForPrototype(page);
   await waitForTerrainSampling(page);
   await isolateTerrain(page);
@@ -522,7 +522,7 @@ test("le bouton Relief agit sur le rendu du volume détaillé", async ({
   page,
 }) => {
   test.setTimeout(240000);
-  await page.goto("/prototype/index.html?pylons=10");
+  await page.goto("/prototype/pylones.html?pylons=10");
   await waitForPrototype(page);
   await waitForTerrainSampling(page);
 

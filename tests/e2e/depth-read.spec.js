@@ -315,7 +315,7 @@ test("P7.5a — caméra secondaire et accès à la profondeur", async ({ page })
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
-  await page.goto("/prototype/index.html?tiles3d=0");
+  await page.goto("/prototype/pylones.html?tiles3d=0");
   await expect(page.locator("#status")).toContainText("100 pylônes", {
     timeout: 60000,
   });

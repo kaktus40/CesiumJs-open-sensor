@@ -785,7 +785,7 @@ async function executerDiagnostic() {
     page.setDefaultTimeout(900000);
     const erreurs = [];
     page.on("pageerror", (erreur) => erreurs.push(String(erreur)));
-    await page.goto(`${BASE_URL}/prototype/index.html?tiles3d=0`);
+    await page.goto(`${BASE_URL}/prototype/pylones.html?tiles3d=0`);
     await page.waitForFunction(
       () => window.openSensorPrototype && window.Cesium,
       null,

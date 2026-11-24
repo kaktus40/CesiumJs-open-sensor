@@ -17,7 +17,7 @@ const HORIZON = 0.45;
 const DOMINANT_DISTANCE = 4000.0;
 
 async function prepareScene(page) {
-  await page.goto("/prototype/index.html?tiles3d=0&pylons=10");
+  await page.goto("/prototype/pylones.html?tiles3d=0&pylons=10");
   await expect(page.locator("#status")).toContainText("10 pylônes", {
     timeout: STATUS_TIMEOUT,
   });

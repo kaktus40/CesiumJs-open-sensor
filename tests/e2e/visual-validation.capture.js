@@ -6,7 +6,7 @@ const SCENE_TIMEOUT = 90000;
 const CAPTURE_DIR = ".tmp/visual";
 
 async function waitForScene(page) {
-  await page.goto("/prototype/index.html?tiles3d=0");
+  await page.goto("/prototype/pylones.html?tiles3d=0");
   await expect(page.locator("#status")).toContainText("100 pylônes", {
     timeout: STATUS_TIMEOUT,
   });
