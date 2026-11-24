@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>open-sensor — rendu du producteur de V</title>
+    <link
+      href="/node_modules/cesium/Build/Cesium/Widgets/widgets.css"
+      rel="stylesheet"
+    />
+    <link href="style.css" rel="stylesheet" />
+    <script src="/node_modules/cesium/Build/Cesium/Cesium.js"></script>
+  </head>
+  <body>
+    <div id="cesiumContainer"></div>
+    <div id="toolbar">
+      <div id="title">Producteur de V — rendu WebGPU</div>
+      <div id="etat">Initialisation…</div>
+      <div class="button-row">
+        <button id="btn-relancer" type="button">Relancer le rendu</button>
+      </div>
+      <div id="legend">
+        Neuf senseurs LOD 0, un occulteur elliptique. Le backend est choisi une
+        seule fois par le manager, sans option publique ; V est calculé sur GPU
+        puis publié au CPU avant l'upload Cesium.
+      </div>
+    </div>
+    <script type="module" src="./producteur-v-rendu.js"></script>
+  </body>
+</html>
