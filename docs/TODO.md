@@ -148,11 +148,15 @@ figé**, toujours sans prototype ni `src/`.
       backend possédé par le manager, synthèse déterministe « lot puis rayon »,
       comparaison au chemin séquentiel et au CPU avec la tolérance figée,
       publication CPU stable. Aucun gain intégré ni banc décisionnel.
-- [ ] Conditionner toute réouverture des ADR-0006, ADR-0008 et ADR-0012 à un
+- [x] Conditionner toute réouverture des ADR-0006, ADR-0008 et ADR-0012 à un
       oracle CPU sans désaccord de classification, un banc matériel à trois
       exécutions avec rendu Cesium actif, un seuil de gain net figé avant
-      lecture et une décision formelle séparée. G4 reste KO, G5 reste négative,
-      G6 n'est pas ouverte et ADR-0014 reste brouillon.
+      lecture et une décision formelle séparée. Le
+      [cadrage du banc décisionnel](performance/cadrage-banc-decisionnel-producteur-v.md)
+      fige les portes, la recevabilité, les postes, la règle de gain et les trois
+      verdicts avant toute mesure. Campagne et décision formelle restent en
+      attente. G4 reste KO, G5 reste négative, G6 n'est pas ouverte et ADR-0014
+      reste brouillon.
 
 ## POC GPU — clôture du 24 novembre 2026
 

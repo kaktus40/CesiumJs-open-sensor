@@ -337,6 +337,10 @@ La publication reste sérialisée, même si le calcul est massivement parallèle
   n'est créé ici ;
 - aucune assertion e2e de timing ni sur la première frame.
 
+Les conditions opérationnelles d'exécution et de verdict sont précisées dans le
+[cadrage du banc décisionnel](../performance/cadrage-banc-decisionnel-producteur-v.md),
+sans modifier une seule valeur ci-dessus.
+
 ## 8. Décisions arrêtées le 24 novembre 2026
 
 Les six questions posées pour le cadrage ont reçu les réponses suivantes. Elles
