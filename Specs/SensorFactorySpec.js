@@ -15,7 +15,9 @@ import {
 } from "../src/core/SensorFactory.js";
 import { DetailedSensor } from "../src/core/DetailedSensor.js";
 import {
+  AntennaDetailedSensor,
   ConicDetailedSensor,
+  OmniDetailedSensor,
   RectangularDetailedSensor,
 } from "../src/core/SensorTypes.js";
 
@@ -50,6 +52,43 @@ describe("SensorFactory", function () {
       ),
     ).toBe("detailed");
     expect(resolveSensorType(graphics({ type: "CONIC" }), time)).toBe("conic");
+    expect(
+      resolveSensorType(graphics({ horizontalHalfAngle: 0.8 }), time),
+    ).toBe("antenna");
+    expect(resolveSensorType(graphics({ verticalHalfAngle: 0.4 }), time)).toBe(
+      "antenna",
+    );
+    expect(
+      resolveSensorType(
+        graphics({ type: "omni", verticalHalfAngle: 0.4 }),
+        time,
+      ),
+    ).toBe("omni");
+    expect(
+      resolveSensorType(
+        graphics({
+          contours: [
+            [
+              { clock: 0, elevation: 1 },
+              { clock: 1, elevation: 1 },
+              { clock: 1, elevation: 0.5 },
+            ],
+          ],
+          horizontalHalfAngle: 0.8,
+        }),
+        time,
+      ),
+    ).toBe("detailed");
+    expect(
+      resolveSensorType(
+        graphics({
+          xHalfAngle: 0.4,
+          yHalfAngle: 0.2,
+          horizontalHalfAngle: 0.8,
+        }),
+        time,
+      ),
+    ).toBe("rectangular");
   });
 
   it("rejects an unknown explicit type", function () {
@@ -119,6 +158,34 @@ describe("SensorFactory", function () {
     expect(detailed.pattern.elevationMin).toBeCloseTo(0.4, 6);
   });
 
+  it("crée les senseurs antenna et omni depuis les graphiques", function () {
+    const antenna = createSensorFromGraphics(
+      graphics({
+        type: "antenna",
+        horizontalHalfAngle: 0.8,
+        verticalHalfAngle: 0.4,
+        sideLobeCount: 2,
+        sideLobeRatio: 0.3,
+        frontToBackRatio: 0.2,
+        maximumRadius: 500.0,
+        zMax: undefined,
+      }),
+      time,
+    );
+    expect(antenna instanceof AntennaDetailedSensor).toBe(true);
+    expect(antenna.sideLobeCount).toBe(2);
+    expect(antenna.zMax).toBe(500.0);
+    expect(antenna.update(1000)).toBe(true);
+
+    const omni = createSensorFromGraphics(
+      graphics({ type: "omni", verticalHalfAngle: 0.3 }),
+      time,
+    );
+    expect(omni instanceof OmniDetailedSensor).toBe(true);
+    expect(omni.pattern.elevationMax).toBeCloseTo(0.3, 6);
+    expect(omni.update(1000)).toBe(true);
+  });
+
   it("transmet le liseré déclaratif au senseur", function () {
     const g = graphics({
       outerHalfAngle: 0.3,
@@ -154,5 +221,27 @@ describe("SensorFactory", function () {
     expect(sensorSignature(g, time, entity)).toBe(before);
     g.zMax = 2000.0;
     expect(sensorSignature(g, time, entity)).not.toBe(before);
+  });
+
+  it("signe les paramètres de lobes et le type omni", function () {
+    const entity = { id: "s" };
+    const g = graphics({
+      type: "antenna",
+      horizontalHalfAngle: 0.8,
+      verticalHalfAngle: 0.4,
+      sideLobeCount: 1,
+      sideLobeRatio: 0.35,
+      frontToBackRatio: 0.25,
+    });
+    const before = sensorSignature(g, time, entity);
+    expect(sensorSignature(g, time, entity)).toBe(before);
+    g.sideLobeCount = 2;
+    expect(sensorSignature(g, time, entity)).not.toBe(before);
+    const avecDeuxLobes = sensorSignature(g, time, entity);
+    g.verticalHalfAngle = 0.5;
+    const avecVertical = sensorSignature(g, time, entity);
+    expect(avecVertical).not.toBe(avecDeuxLobes);
+    g.type = "omni";
+    expect(sensorSignature(g, time, entity)).not.toBe(avecVertical);
   });
 });

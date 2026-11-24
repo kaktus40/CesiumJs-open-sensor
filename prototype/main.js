@@ -442,11 +442,11 @@ if (!Cesium) {
         CesiumMath.toRadians(sector.tiltDeg),
       );
       const color = Color.fromHsl(sector.colorHue, 0.8, 0.55, 0.12);
-      const graphics = new DetailedSensorGraphics({
+      const type = sector.type === "antenna" ? "antenna" : "conic";
+      const graphicsOptions = {
         id: sector.id,
-        type: "conic",
+        type: type,
         zMax: SIMULATION.sensorRadius,
-        outerHalfAngle: SIMULATION.sensorHalfAngleRad,
         lod: 2,
         color,
         showVolume: true,
@@ -454,7 +454,21 @@ if (!Cesium) {
         intersectionColor: Color.WHITE.withAlpha(0.85),
         intersectionWidth: 2.0,
         show: true,
-      });
+      };
+      if (type === "antenna") {
+        // Le pylône témoin garde la même entrée UI (azimuth/tilt) : c'est
+        // l'orientation de l'entité qui porte le pointage, pas ces métadonnées.
+        Object.assign(graphicsOptions, {
+          horizontalHalfAngle: SIMULATION.sensorHalfAngleRad,
+          verticalHalfAngle: SIMULATION.antennaVerticalHalfAngleRad,
+          sideLobeCount: SIMULATION.antennaSideLobeCount,
+          sideLobeRatio: SIMULATION.antennaSideLobeRatio,
+          frontToBackRatio: SIMULATION.antennaFrontToBackRatio,
+        });
+      } else {
+        graphicsOptions.outerHalfAngle = SIMULATION.sensorHalfAngleRad;
+      }
+      const graphics = new DetailedSensorGraphics(graphicsOptions);
 
       const entity = viewer.entities.add({
         id: sector.id,
@@ -470,6 +484,7 @@ if (!Cesium) {
         pylonId: pylon.id,
         east: pylon.east,
         north: pylon.north,
+        type: type,
         azimuthDeg: sector.azimuthDeg,
         tiltDeg: sector.tiltDeg,
         entity,
@@ -1508,6 +1523,9 @@ if (!Cesium) {
       discRadius: SIMULATION.discRadius,
       sensorRadius: SIMULATION.sensorRadius,
       sensorHalfAngleRad: SIMULATION.sensorHalfAngleRad,
+      antennaSensorCount: sensorMeta.filter(
+        (sensor) => sensor.type === "antenna",
+      ).length,
       sensorTiltDeg: SIMULATION.sensorTiltDeg,
       targetSize: SIMULATION.targetSize,
       targetHeight: SIMULATION.targetHeight,

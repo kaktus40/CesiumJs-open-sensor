@@ -237,3 +237,77 @@ describe("SensorManager requêtes unifiées", function () {
     manager.destroy();
   });
 });
+
+describe("DetailedSensor.viewOf avec antenne et omni", function () {
+  const h = Math.PI / 3.0;
+  const v = (32.5 * Math.PI) / 180.0;
+  const sideCenter = h + 1e-3 + h * 0.35;
+
+  function targetAt(clock, elevation, distance) {
+    return new Cartesian3(
+      distance * Math.cos(elevation) * Math.cos(clock),
+      distance * Math.cos(elevation) * Math.sin(clock),
+      distance * Math.sin(elevation),
+    );
+  }
+
+  function makeAntenna(extra = {}) {
+    return DetailedSensor.antenna(
+      Object.assign(
+        {
+          horizontalHalfAngle: h,
+          verticalHalfAngle: v,
+          zMin: 0.0,
+          zMax: 1000.0,
+          modelMatrix: Matrix4.IDENTITY,
+          lod: 2,
+        },
+        extra,
+      ),
+    );
+  }
+
+  it("donne une vue dans chaque lobe d'une antenne", function () {
+    const sensor = makeAntenna();
+    const views = [
+      sensor.viewOf(targetAt(0.2, HALF_PI - v / 2.0, 500.0)),
+      sensor.viewOf(targetAt(sideCenter, HALF_PI - (v * 0.35) / 2.0, 500.0)),
+      sensor.viewOf(
+        targetAt(2.0 * Math.PI - sideCenter, HALF_PI - (v * 0.35) / 2.0, 500.0),
+      ),
+      sensor.viewOf(targetAt(Math.PI, HALF_PI - (v * 0.25) / 2.0, 500.0)),
+    ];
+    views.forEach(function (view) {
+      expect(view).not.toBeNull();
+      expect(view.sensor).toBe(sensor);
+      expect(view.inVolume).toBe(true);
+      expect(view.distance).toBeGreaterThan(0.0);
+    });
+  });
+
+  it("rejette les directions entre lobes et hors des bornes Z", function () {
+    const sensor = makeAntenna();
+    expect(
+      sensor.viewOf(targetAt(h + 5e-4, HALF_PI - (v * 0.35) / 2.0, 500.0)),
+    ).toBeNull();
+    expect(sensor.viewOf(targetAt(2.5, HALF_PI - v / 2.0, 500.0))).toBeNull();
+    expect(sensor.viewOf(targetAt(0.2, HALF_PI - v / 2.0, 1200.0))).toBeNull();
+  });
+
+  it("donne une vue omnidirectionnelle sur tout l'azimut", function () {
+    const sensor = DetailedSensor.omni({
+      zMin: 0.0,
+      zMax: 1000.0,
+      modelMatrix: Matrix4.IDENTITY,
+      lod: 2,
+    });
+    const proche = sensor.viewOf(targetAt(1.0, 0.25, 500.0));
+    const oppose = sensor.viewOf(targetAt(5.9, 0.25, 500.0));
+    expect(proche).not.toBeNull();
+    expect(oppose).not.toBeNull();
+    expect(proche.inVolume).toBe(true);
+    expect(oppose.inVolume).toBe(true);
+    expect(sensor.viewOf(targetAt(1.0, 0.8, 500.0))).toBeNull();
+    expect(sensor.viewOf(new Cartesian3(100.0, 0.0, -50.0))).toBeNull();
+  });
+});

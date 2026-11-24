@@ -90,6 +90,68 @@ describe("czml processDetailedSensor", function () {
     expect(visible.type).toBe(Boolean);
   });
 
+  it("traite les champs antenna et omni sous la même clé CZML", function () {
+    const calls = capture();
+    const entity = makeEntity("e");
+    processDetailedSensor(
+      entity,
+      {
+        openSensor_sensor: {
+          type: "antenna",
+          horizontalHalfAngle: 0.8,
+          verticalHalfAngle: 0.4,
+          sideLobeCount: 2,
+          sideLobeRatio: 0.35,
+          frontToBackRatio: 0.25,
+          azimuth: 0.1,
+          tilt: 1.2,
+          unknown: 7,
+        },
+      },
+      [],
+      "test.czml",
+    );
+    const names = calls.map(function (call) {
+      return call.propertyName;
+    });
+    [
+      "type",
+      "horizontalHalfAngle",
+      "verticalHalfAngle",
+      "sideLobeCount",
+      "sideLobeRatio",
+      "frontToBackRatio",
+      "azimuth",
+      "tilt",
+    ].forEach(function (key) {
+      expect(names.indexOf(key) >= 0).toBe(true);
+    });
+    expect(names.indexOf("unknown")).toBe(-1);
+    const count = calls.find(function (call) {
+      return call.propertyName === "sideLobeCount";
+    });
+    expect(count.type).toBe(Number);
+    expect(count.value).toBe(2);
+
+    calls.length = 0;
+    processDetailedSensor(
+      makeEntity("o"),
+      { openSensor_model: { type: "omni", verticalHalfAngle: 0.3 } },
+      [],
+      "test.czml",
+    );
+    const omniNames = calls.map(function (call) {
+      return call.propertyName;
+    });
+    expect(omniNames.indexOf("type") >= 0).toBe(true);
+    expect(omniNames.indexOf("verticalHalfAngle") >= 0).toBe(true);
+    expect(
+      calls.find(function (call) {
+        return call.propertyName === "verticalHalfAngle";
+      }).type,
+    ).toBe(Number);
+  });
+
   it("assigns contour and exclusion arrays directly", function () {
     const calls = capture();
     const contours = [

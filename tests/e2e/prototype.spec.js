@@ -312,6 +312,10 @@ test("100 pylônes et 100 senseurs dans le disque de 100 km", async ({
       pylon.sensors.map((sensor) => sensor.azimuthDeg),
     );
     const tilts = prototype.sensorMeta.map((sensor) => sensor.tiltDeg);
+    const types = prototype.sensorMeta.map((sensor) => sensor.type);
+    const graphicTypes = prototype.sensorMeta.map((sensor) =>
+      sensor.entity.detailedSensor.type.getValue(),
+    );
 
     // Vérifie que l'axe local +Z de chaque volume pointe bien vers l'azimut et
     // l'élévation demandés. L'orientation est exprimée dans le repère ENU du
@@ -366,6 +370,8 @@ test("100 pylônes et 100 senseurs dans le disque de 100 km", async ({
       }),
       azimuths,
       tilts,
+      types,
+      graphicTypes,
       axisChecks,
     };
   });
@@ -378,6 +384,15 @@ test("100 pylônes et 100 senseurs dans le disque de 100 km", async ({
   expect(data.stats.sensorHalfAngleRad).toBeCloseTo(Math.PI / 3, 12);
   expect(data.stats.sensorTiltDeg).toBe(5);
   expect(data.tilts.every((tilt) => Math.abs(tilt) === 5)).toBe(true);
+
+  // Un seul pylône témoin est migré vers l'antenne à lobes ; les autres
+  // conservent le cône existant et toutes les entrées UI restent identiques.
+  expect(data.stats.antennaSensorCount).toBe(1);
+  expect(data.types.filter((type) => type === "antenna").length).toBe(1);
+  expect(data.graphicTypes[0]).toBe("antenna");
+  expect(data.graphicTypes.slice(1).every((type) => type === "conic")).toBe(
+    true,
+  );
 
   // Visée : chaque pylône a un seul senseur orienté vers le centre du disque,
   // avec une déviation d'azimut de ±10° au plus.

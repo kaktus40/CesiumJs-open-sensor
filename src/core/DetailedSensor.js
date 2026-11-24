@@ -16,7 +16,9 @@ import { segmentOccluderExcludingTangent } from "./RayTangency.js";
 import { ellipsoidOcclusion } from "./SensorOcclusion.js";
 import { resolveTargetPosition } from "./EntityAdapter.js";
 import {
+  AntennaDetailedSensor,
   ConicDetailedSensor,
+  OmniDetailedSensor,
   RectangularDetailedSensor,
 } from "./SensorTypes.js";
 
@@ -232,6 +234,37 @@ DetailedSensor.conic = function (options) {
  */
 DetailedSensor.rectangular = function (options) {
   return new RectangularDetailedSensor(options);
+};
+
+/**
+ * Crée un senseur d'antenne secteur avec lobes, sans `new`.
+ *
+ * Les options sont celles de {@link AntennaDetailedSensor}. Les rapports de
+ * lobes sont des facteurs de dimension angulaire, pas des gains radio. Quand
+ * `modelMatrix` est absent, `azimuth` et `tilt` orientent l'axe +Z : un downtilt
+ * négatif doit être exprimé par l'appelant via `modelMatrix` ou via
+ * `π/2 + tilt` selon sa convention. Quand `modelMatrix` est fourni, il est
+ * prioritaire et `azimuth` / `tilt` ne sont que des métadonnées.
+ *
+ * @param {object} options Options du senseur d'antenne.
+ * @returns {AntennaDetailedSensor} Le senseur créé.
+ */
+DetailedSensor.antenna = function (options) {
+  return new AntennaDetailedSensor(options);
+};
+
+/**
+ * Crée un senseur omnidirectionnel, sans `new`.
+ *
+ * Le motif couvre tout l'azimut et une bande d'élévation autour du plan X-Y,
+ * bornée par `verticalHalfAngle` (π/6 par défaut). `modelMatrix` reste
+ * prioritaire sur `azimuth` et `tilt`.
+ *
+ * @param {object} options Options du senseur omnidirectionnel.
+ * @returns {OmniDetailedSensor} Le senseur créé.
+ */
+DetailedSensor.omni = function (options) {
+  return new OmniDetailedSensor(options);
 };
 
 Object.defineProperties(DetailedSensor.prototype, {

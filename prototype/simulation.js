@@ -24,6 +24,11 @@ export const SIMULATION = Object.freeze({
   sensorAimingToleranceDeg: 10.0,
   sensorTiltDeg: 5.0,
   sensorRadius: 25000.0,
+  // Pylône témoin migré vers le senseur à lobes de l'ADR-0011 amendée.
+  antennaVerticalHalfAngleRad: (32.5 * Math.PI) / 180.0,
+  antennaSideLobeCount: 1,
+  antennaSideLobeRatio: 0.35,
+  antennaFrontToBackRatio: 0.25,
   targetSize: 15.0,
   targetHeight: 10.0,
   buildingHeight: 2000.0,
@@ -81,7 +86,10 @@ export function normalizeDegrees(degrees) {
  *
  * Chaque pylône reçoit un seul senseur orienté vers le centre du disque, avec
  * une déviation d'azimut aléatoire de ±10°. Chaque senseur est incliné de +5°
- * ou -5° par rapport à l'horizon.
+ * ou -5° par rapport à l'horizon. Le premier pylône sert de témoin : son
+ * senseur utilise le type `antenna`, les autres restent au type `conic`.
+ * `azimuthDeg` et `tiltDeg` demeurent des entrées d'interface, indépendantes
+ * du type du volume.
  *
  * @param {number} [seed] Graine de génération.
  * @param {number} [count] Nombre de pylônes à générer.
@@ -156,6 +164,7 @@ export function generatePylons(
     const sensors = [
       {
         id: `pylon-${pylonIndex}-sensor-1`,
+        type: pylonIndex === 1 ? "antenna" : "conic",
         sector: 0,
         azimuthDeg,
         tiltDeg: tiltSign * SIMULATION.sensorTiltDeg,

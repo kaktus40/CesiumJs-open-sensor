@@ -78,6 +78,20 @@ describe("prototype simulation generation", function () {
       second[0].sensors[0].azimuthDeg,
     );
     expect(first[0].sensors[0].tiltDeg).toBe(second[0].sensors[0].tiltDeg);
+    expect(first[0].sensors[0].type).toBe(second[0].sensors[0].type);
+  });
+
+  it("migre un seul pylône témoin vers le type antenna", function () {
+    const pylons = generatePylons();
+    const types = pylons.map((pylon) => pylon.sensors[0].type);
+    expect(types.filter((type) => type === "antenna").length).toBe(1);
+    expect(types[0]).toBe("antenna");
+    expect(types.slice(1).every((type) => type === "conic")).toBe(true);
+    expect(SIMULATION.antennaVerticalHalfAngleRad).toBeCloseTo(
+      (32.5 * Math.PI) / 180.0,
+      12,
+    );
+    expect(SIMULATION.antennaSideLobeCount).toBe(1);
   });
 
   it("places a 150 km wall that blocks at least one pylon", function () {

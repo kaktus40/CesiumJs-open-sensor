@@ -2,9 +2,11 @@
 
 ## Statut
 
-Cadrée le 22 novembre 2026. **Non implémentée** : cette ADR fixe le contrat,
-les paramètres et la migration, sans modifier le code ni l’API publique
-existante.
+Cadrée le 22 novembre 2026, amendée le 24 novembre 2026 pour ajouter le type
+omnidirectionnel `omni`. **Non implémentée** : cette ADR fixe le contrat, les
+paramètres et la migration, sans modifier le code ni l’API publique existante.
+L’amendement ajoute une seconde fabrique et son discriminant sans changer le
+modèle binaire, le repère ni le pipeline V.
 
 ## Contexte
 
@@ -25,14 +27,17 @@ canonique est `openSensor_sensor` (alias `openSensor_model`), décrit dans
 
 ### Surface publique
 
-- Une seule fabrique statique est ajoutée : `DetailedSensor.antenna(options)`.
-- Le type concret `AntennaDetailedSensor` est **interne** à
-  `src/core/SensorTypes.js`, comme `ConicDetailedSensor` et
-  `RectangularDetailedSensor`. Il n’est ni exporté ni documenté comme classe
-  publique.
-- Le type discriminant est `"antenna"` dans `DetailedSensorGraphics`, dans le
-  registre des fabriques CZML et dans les diagnostics. Le pipeline V,
-  `viewOf()`, `SensorManager`, les samplers et le rendu ne changent pas.
+- Deux fabriques statiques sont ajoutées : `DetailedSensor.antenna(options)`
+  pour les secteurs à lobes et `DetailedSensor.omni(options)` pour les
+  émetteurs omnidirectionnels.
+- Les types concrets `AntennaDetailedSensor` et `OmniDetailedSensor` sont
+  **internes** à `src/core/SensorTypes.js`, comme `ConicDetailedSensor` et
+  `RectangularDetailedSensor`. Ils ne sont ni exportés ni documentés comme
+  classes publiques.
+- Les types discriminants sont `"antenna"` et `"omni"` dans
+  `DetailedSensorGraphics`, dans le registre des fabriques CZML et dans les
+  diagnostics. Le pipeline V, `viewOf()`, `SensorManager`, les samplers et le
+  rendu ne changent pas.
 
 ### Repère et orientation
 
@@ -78,14 +83,31 @@ Paramètres de la fabrique, tous en radians sauf les compteurs :
   positifs et bornés, `zMax > zMin`, `zMax` ou `maximumRadius` obligatoire,
   erreurs explicites sinon.
 
+### Émetteurs omnidirectionnels
+
+Le type `omni` représente un émetteur à couverture azimutale complète, comme une
+radio ou tout émetteur sans secteur. Il partage le repère, le pipeline V et
+`viewOf()` du type `antenna`, sans introduire de gain ni de lobes secondaires.
+
+- Le motif est une bande de clocks couvrant `[0, 2π]` et d’élévations couvrant
+  `(0, verticalHalfAngle]` autour du plan X-Y. Le défaut est `π/6` (30°), soit
+  une ouverture verticale de 60°.
+- Le seul paramètre géométrique est `verticalHalfAngle`, dans `(0, π/2)`. Les
+  bornes `zMin` / `zMax` et la passerelle `maximumRadius` restent inchangées.
+- `modelMatrix` reste prioritaire ; `azimuth` et `tilt`, s’ils sont fournis, ne
+  sont que des métadonnées descriptives.
+- Aucune inférence n’est ajoutée : le type `omni` doit être explicite dans
+  `DetailedSensorGraphics` et dans le paquet CZML, afin de ne pas entrer en
+  conflit avec l’inférence `verticalHalfAngle → antenna`.
+
 ### CZML et types
 
 - La clé reste `openSensor_sensor` / `openSensor_model`. Aucune clé concurrente
   `openSensor_antennaSensor` n’est créée.
-- `type: "antenna"` est accepté explicitement. En inférence, la présence de
-  `horizontalHalfAngle` ou `verticalHalfAngle` conduit au type `antenna`, après
-  la priorité donnée à `contours` (`detailed`) et à `xHalfAngle`/`yHalfAngle`
-  (`rectangular`).
+- `type: "antenna"` et `type: "omni"` sont acceptés explicitement. En inférence,
+  la présence de `horizontalHalfAngle` ou `verticalHalfAngle` conduit au type
+  `antenna`, après la priorité donnée à `contours` (`detailed`) et à
+  `xHalfAngle`/`yHalfAngle` (`rectangular`). Le type `omni` reste explicite.
 - `docs/api/czml-schema.md` et la table des types de `DetailedSensorGraphics`
   seront mis à jour lors de l’implémentation.
 

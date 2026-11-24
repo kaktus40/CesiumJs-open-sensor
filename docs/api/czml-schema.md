@@ -34,30 +34,40 @@
 
 ## Champs d’un senseur
 
-| Champ                                    | Type                               | Description                                                      |
-| ---------------------------------------- | ---------------------------------- | ---------------------------------------------------------------- |
-| `id`                                     | chaîne                             | Identifiant du senseur ; l’identifiant de l’entité sert de repli |
-| `type`                                   | `detailed`, `conic`, `rectangular` | Inféré des champs présents s’il est omis                         |
-| `contours`                               | tableau de contours                | Motif `(clock, élévation)` ; force le type `detailed`            |
-| `zMin`                                   | nombre                             | Borne inférieure projetée sur l’axe +Z (défaut `0`)              |
-| `zMax`                                   | nombre                             | Borne supérieure projetée sur +Z                                 |
-| `maximumRadius`                          | nombre                             | Passerelle convertie en `zMax` pour les types spécialisés        |
-| `outerHalfAngle`, `innerHalfAngle`       | nombres                            | Demi-angles coniques depuis +Z, en radians                       |
-| `xHalfAngle`, `yHalfAngle`               | nombres                            | Demi-angles rectangulaires, en radians                           |
-| `lod`                                    | `0`, `1`, `2`                      | Niveau de détail du maillage                                     |
-| `showVolume`, `showIntersection`, `show` | booléens                           | Affichage du volume, du liseré et du senseur                     |
-| `color`, `intersectionColor`             | `rgba`                             | Couleurs du volume et du liseré                                  |
-| `intersectionWidth`                      | nombre                             | Largeur du liseré en pixels                                      |
-| `managerId`                              | chaîne                             | Manager auquel le senseur est rattaché                           |
-| `excludedEntityIds`                      | tableau de chaînes                 | Entités exclues des occulteurs de ce senseur                     |
-| `interval`                               | ISO 8601                           | Intervalle temporel CZML du paquet                               |
+| Champ                                    | Type                                                  | Description                                                           |
+| ---------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------- |
+| `id`                                     | chaîne                                                | Identifiant du senseur ; l’identifiant de l’entité sert de repli      |
+| `type`                                   | `detailed`, `conic`, `rectangular`, `antenna`, `omni` | Inféré des champs présents s’il est omis, sauf `omni` explicite       |
+| `contours`                               | tableau de contours                                   | Motif `(clock, élévation)` ; force le type `detailed`                 |
+| `zMin`                                   | nombre                                                | Borne inférieure projetée sur l’axe +Z (défaut `0`)                   |
+| `zMax`                                   | nombre                                                | Borne supérieure projetée sur +Z                                      |
+| `maximumRadius`                          | nombre                                                | Passerelle convertie en `zMax` pour les types spécialisés             |
+| `outerHalfAngle`, `innerHalfAngle`       | nombres                                               | Demi-angles coniques depuis +Z, en radians                            |
+| `xHalfAngle`, `yHalfAngle`               | nombres                                               | Demi-angles rectangulaires, en radians                                |
+| `horizontalHalfAngle`                    | nombre                                                | Demi-largeur du lobe principal d’une antenne, en radians              |
+| `verticalHalfAngle`                      | nombre                                                | Demi-ouverture verticale (`antenna` ou `omni`), en radians            |
+| `sideLobeCount`                          | entier ≥ 0                                            | Nombre de paires de lobes secondaires                                 |
+| `sideLobeRatio`, `frontToBackRatio`      | nombres dans `]0, 1[`                                 | Facteurs de dimension angulaire des lobes                             |
+| `azimuth`, `tilt`                        | nombres                                               | Métadonnées d’orientation ; `modelMatrix` de l’entité est prioritaire |
+| `lod`                                    | `0`, `1`, `2`                                         | Niveau de détail du maillage                                          |
+| `showVolume`, `showIntersection`, `show` | booléens                                              | Affichage du volume, du liseré et du senseur                          |
+| `color`, `intersectionColor`             | `rgba`                                                | Couleurs du volume et du liseré                                       |
+| `intersectionWidth`                      | nombre                                                | Largeur du liseré en pixels                                           |
+| `managerId`                              | chaîne                                                | Manager auquel le senseur est rattaché                                |
+| `excludedEntityIds`                      | tableau de chaînes                                    | Entités exclues des occulteurs de ce senseur                          |
+| `interval`                               | ISO 8601                                              | Intervalle temporel CZML du paquet                                    |
 
 Les nombres, booléens, couleurs et chaînes acceptent les valeurs CZML
 time-dynamic classiques (valeur simple ou valeur avec `epoch` / `interval`).
 Les tableaux `contours` et `excludedEntityIds` sont affectés directement.
 
 Le type est déduit dans cet ordre : présence de `contours` → `detailed`,
-présence de `xHalfAngle` ou `yHalfAngle` → `rectangular`, sinon `conic`.
+présence de `xHalfAngle` ou `yHalfAngle` → `rectangular`, présence de
+`horizontalHalfAngle` ou `verticalHalfAngle` → `antenna`, sinon `conic`. Le type
+`omni` doit être déclaré explicitement : il ne se déduit jamais d’un
+`verticalHalfAngle`, qui continue de conduire à `antenna`. Aucune clé CZML
+concurrente n’est introduite : les nouveaux champs restent sous
+`openSensor_sensor` ou son alias `openSensor_model`.
 
 ## Conique
 
@@ -89,6 +99,48 @@ présence de `xHalfAngle` ou `yHalfAngle` → `rectangular`, sinon `conic`.
   }
 }
 ```
+
+## Antenne secteur
+
+```json
+{
+  "id": "site-1-secteur-a",
+  "openSensor_sensor": {
+    "type": "antenna",
+    "horizontalHalfAngle": 1.047197551,
+    "verticalHalfAngle": 0.56723201,
+    "sideLobeCount": 1,
+    "sideLobeRatio": 0.35,
+    "frontToBackRatio": 0.25,
+    "zMax": 25000.0
+  }
+}
+```
+
+Les angles sont en radians. `horizontalHalfAngle` et `verticalHalfAngle` sont
+strictement compris entre `0` et `π/2`, `sideLobeCount` est un entier ≥ 0 et les
+deux facteurs sont strictement compris entre `0` et `1`. Le volume est l’union
+binaire d’un lobe principal, de paires de lobes secondaires de largeur constante
+et d’un lobe arrière : `sideLobeRatio` et `frontToBackRatio` ne sont pas des
+rapports de gain en dB. `zMax` ou `maximumRadius` est obligatoire, comme pour
+les autres types spécialisés.
+
+## Omnidirectionnel
+
+```json
+{
+  "id": "emetteur-radio",
+  "openSensor_sensor": {
+    "type": "omni",
+    "verticalHalfAngle": 0.523598776,
+    "zMax": 25000.0
+  }
+}
+```
+
+Le motif couvre tout l’azimut et une bande d’élévation autour du plan X-Y,
+bornée par `verticalHalfAngle` (π/6 par défaut). Aucun lobe secondaire ni
+lobe arrière n’est généré. Le type doit être explicite.
 
 ## Motif détaillé
 

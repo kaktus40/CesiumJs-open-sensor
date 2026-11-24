@@ -47,6 +47,7 @@ reste à configurer par la page hôte pour les ressources statiques.
 | -------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `DetailedSensor`                                         | Volume V calculé sur CPU, motif arbitraire, bornes `zMin`/`zMax`               |
 | `DetailedSensor.conic()`, `DetailedSensor.rectangular()` | Fabriques pour les motifs conique et rectangulaire                             |
+| `DetailedSensor.antenna()`, `DetailedSensor.omni()`      | Fabriques pour les lobes d’antenne et les émetteurs omnidirectionnels          |
 | `SensorManager`                                          | Registre des occulteurs, booléens globaux, invalidations, budget de calcul     |
 | `DetailedSensorVolume`                                   | Primitive qui rend le maillage de V et le liseré                               |
 | `RENDER_QUALITY`                                         | Qualité de rendu (`HIGH` par défaut, `AUTO`, `PERFORMANCE`, `PERFORMANCE_MAX`) |
@@ -78,6 +79,24 @@ const rectangulaire = DetailedSensor.rectangular({
   zMax: 120000.0,
 });
 
+const antenne = DetailedSensor.antenna({
+  id: "site-1-secteur-a",
+  modelMatrix,
+  horizontalHalfAngle: Math.PI / 3.0,
+  verticalHalfAngle: (32.5 * Math.PI) / 180.0,
+  sideLobeCount: 1,
+  sideLobeRatio: 0.35,
+  frontToBackRatio: 0.25,
+  zMax: 25000.0,
+});
+
+const radio = DetailedSensor.omni({
+  id: "emetteur-radio",
+  modelMatrix,
+  verticalHalfAngle: Math.PI / 6.0,
+  zMax: 25000.0,
+});
+
 const detaille = new DetailedSensor({
   pattern: createSensorPattern([
     [
@@ -92,10 +111,20 @@ const detaille = new DetailedSensor({
 });
 ```
 
-`DetailedSensor.conic(options)` et `DetailedSensor.rectangular(options)` sont
-les seules façons publiques de créer ces deux motifs : elles renvoient un
-`DetailedSensor` sans `new`, avec la même validation que le constructeur de base.
-Les types spécialisés qui calculent les motifs sont internes à la bibliothèque.
+Les quatre fabriques statiques — `conic()`, `rectangular()`, `antenna()` et
+`omni()` — sont les seules façons publiques de créer ces motifs : elles renvoient
+un `DetailedSensor` sans `new`, avec la même validation que le constructeur de
+base. Les types spécialisés qui calculent les motifs sont internes à la
+bibliothèque.
+
+Pour `antenna()`, le volume est l’union binaire d’un lobe principal, de paires
+de lobes secondaires et d’un lobe arrière. `sideLobeRatio` et
+`frontToBackRatio` sont des facteurs de dimension angulaire, pas des rapports de
+gain en dB. `omni()` couvre tout l’azimut dans une bande d’élévation bornée par
+`verticalHalfAngle` (π/6 par défaut), sans lobes secondaires. Quand
+`modelMatrix` est absent, `azimuth` et `tilt` orientent l’axe +Z ; fourni, le
+`modelMatrix` est prioritaire et ces deux champs ne sont que des métadonnées.
+`viewOf()` interroge ces deux motifs comme les précédents, sans API distincte.
 
 `clock` est mesuré dans le plan X-Y depuis +X vers +Y ; `élévation` est mesurée
 depuis le plan X-Y vers +Z et doit rester dans `]0, π/2[`. Pour les fabriques
@@ -293,14 +322,17 @@ ce seuil et est une dégradation assumée.
 
 Propriétés (valeur simple ou `Property` Cesium) : `type`, `contours`, `zMin`,
 `zMax`, `outerHalfAngle`, `innerHalfAngle`, `xHalfAngle`, `yHalfAngle`,
-`maximumRadius`, `lod`, `showVolume`, `showIntersection`, `intersectionColor`,
-`intersectionWidth`, `color`, `managerId`, `excludedEntityIds`, `show`, `id`.
+`horizontalHalfAngle`, `verticalHalfAngle`, `sideLobeCount`, `sideLobeRatio`,
+`frontToBackRatio`, `azimuth`, `tilt`, `maximumRadius`, `lod`, `showVolume`,
+`showIntersection`, `intersectionColor`, `intersectionWidth`, `color`,
+`managerId`, `excludedEntityIds`, `show`, `id`.
 
-`type` vaut `detailed`, `conic` ou `rectangular`. Quand il est omis,
-`resolveSensorType()` l’infère de `contours`, puis de `xHalfAngle` /
-`yHalfAngle`, sinon de `outerHalfAngle`. `createSensorFromGraphics()` construit
-le senseur correspondant ; `sensorSignature()` évite une reconstruction quand
-les entrées n’ont pas changé.
+`type` vaut `detailed`, `conic`, `rectangular`, `antenna` ou `omni`. Quand il est
+omis, `resolveSensorType()` l’infère de `contours`, puis de `xHalfAngle` /
+`yHalfAngle`, puis de `horizontalHalfAngle` / `verticalHalfAngle`, sinon de
+`outerHalfAngle`. Le type `omni` reste explicite. `createSensorFromGraphics()`
+construit le senseur correspondant ; `sensorSignature()` évite une
+reconstruction quand les entrées n’ont pas changé.
 
 ### `DetailedSensorVisualizer`
 

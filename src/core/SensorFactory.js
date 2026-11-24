@@ -9,7 +9,9 @@ const {
 
 import { DetailedSensor } from "./DetailedSensor.js";
 import {
+  AntennaDetailedSensor,
   ConicDetailedSensor,
+  OmniDetailedSensor,
   RectangularDetailedSensor,
 } from "./SensorTypes.js";
 import { createSensorPattern } from "./SensorPattern.js";
@@ -18,6 +20,8 @@ const SENSOR_TYPES = Object.freeze({
   DETAILED: "detailed",
   CONIC: "conic",
   RECTANGULAR: "rectangular",
+  ANTENNA: "antenna",
+  OMNI: "omni",
 });
 
 /**
@@ -46,7 +50,8 @@ function signatureValue(value) {
  * Déduit le type de senseur des propriétés renseignées quand `type` est absent.
  * @param {object} graphics Graphiques du senseur.
  * @param {JulianDate} time Instant d'évaluation.
- * @returns {string} `"detailed"`, `"conic"` ou `"rectangular"`.
+ * @returns {string} `"detailed"`, `"conic"`, `"rectangular"`, `"antenna"` ou
+ *   `"omni"`.
  */
 export function resolveSensorType(graphics, time) {
   const explicit = read(graphics.type, time);
@@ -65,6 +70,12 @@ export function resolveSensorType(graphics, time) {
     defined(read(graphics.yHalfAngle, time))
   ) {
     return SENSOR_TYPES.RECTANGULAR;
+  }
+  if (
+    defined(read(graphics.horizontalHalfAngle, time)) ||
+    defined(read(graphics.verticalHalfAngle, time))
+  ) {
+    return SENSOR_TYPES.ANTENNA;
   }
   return SENSOR_TYPES.CONIC;
 }
@@ -105,7 +116,7 @@ export function sensorModelMatrix(entity, time) {
  * @param {object} [options]
  * @param {Entity} [options.entity] Entité porteuse (pour la matrice).
  * @param {Matrix4} [options.modelMatrix] Matrice explicite, prioritaire.
- * @returns {DetailedSensor|ConicDetailedSensor|RectangularDetailedSensor|null}
+ * @returns {DetailedSensor|ConicDetailedSensor|RectangularDetailedSensor|AntennaDetailedSensor|OmniDetailedSensor|null}
  */
 export function createSensorFromGraphics(graphics, time, options = {}) {
   if (!defined(graphics)) {
@@ -151,6 +162,28 @@ export function createSensorFromGraphics(graphics, time, options = {}) {
       Object.assign(common, { xHalfAngle: xHalfAngle, yHalfAngle: yHalfAngle }),
     );
   }
+  if (type === SENSOR_TYPES.ANTENNA) {
+    return new AntennaDetailedSensor(
+      Object.assign(common, {
+        horizontalHalfAngle: read(graphics.horizontalHalfAngle, time),
+        verticalHalfAngle: read(graphics.verticalHalfAngle, time),
+        sideLobeCount: read(graphics.sideLobeCount, time),
+        sideLobeRatio: read(graphics.sideLobeRatio, time),
+        frontToBackRatio: read(graphics.frontToBackRatio, time),
+        azimuth: read(graphics.azimuth, time),
+        tilt: read(graphics.tilt, time),
+      }),
+    );
+  }
+  if (type === SENSOR_TYPES.OMNI) {
+    return new OmniDetailedSensor(
+      Object.assign(common, {
+        verticalHalfAngle: read(graphics.verticalHalfAngle, time),
+        azimuth: read(graphics.azimuth, time),
+        tilt: read(graphics.tilt, time),
+      }),
+    );
+  }
   const outerHalfAngle = read(graphics.outerHalfAngle, time);
   if (!defined(outerHalfAngle)) {
     return null;
@@ -183,6 +216,13 @@ export function sensorSignature(graphics, time, entity) {
     read(graphics.innerHalfAngle, time),
     read(graphics.xHalfAngle, time),
     read(graphics.yHalfAngle, time),
+    read(graphics.horizontalHalfAngle, time),
+    read(graphics.verticalHalfAngle, time),
+    read(graphics.sideLobeCount, time),
+    read(graphics.sideLobeRatio, time),
+    read(graphics.frontToBackRatio, time),
+    read(graphics.azimuth, time),
+    read(graphics.tilt, time),
     read(graphics.maximumRadius, time),
     read(graphics.lod, time),
     read(graphics.showVolume, time),

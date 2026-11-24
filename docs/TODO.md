@@ -14,7 +14,7 @@ explicite.
   le 22 novembre 2026 par remplacement forcé de la pointe distante (`2b6d6ac`).
   Depuis, les preuves du POC, la réconciliation de cette todo, la revue
   algorithmique, le cadrage du producteur et le protocole measure-only ont été
-  ajoutés. La branche locale est **en avance de 35 commits** sur
+  ajoutés. La branche locale est **en avance de 36 commits** sur
   `origin/open-sensor/bootstrap` au 24 novembre 2026 (à vérifier avec
   `git rev-list --count origin/open-sensor/bootstrap..HEAD`) ; aucun push ni
   merge n'est effectué depuis. Le détail des lots reste dans `docs/work-log/`.
@@ -69,7 +69,7 @@ the volume primitive with its entity` est préexistant et reproduit sur
 | 3     | P12.1 à P12.3 — qualité de rendu, travaux inutiles, benchmark et fuite mémoire | Fait               | Les trois lots sont livrés ; P12.2 reste sans gain mesurable dans le scénario dense                                            |
 | 4     | Validations visuelles et mesures sur GPU matériel                              | G4 KO / clôturé    | Mesures measure-only qualifiées ; revue humaine G4 défavorable conservée, aucune nouvelle campagne visuelle                    |
 | 5     | 3D Tiles réels et raffinement des modèles concaves                             | Partiellement fait | b3dm réel qualifié measure-only (209 hits, 0 divergence) ; validation d'intégration et modèle concave encore ouverts           |
-| 6     | Push de la branche locale                                                      | Fait puis dépassé  | Force-push du 22 novembre ; 35 commits locaux depuis, aucun push ni merge ; `origin` en retard                                 |
+| 6     | Push de la branche locale                                                      | Fait puis dépassé  | Force-push du 22 novembre ; 36 commits locaux depuis, aucun push ni merge ; `origin` en retard                                 |
 | 7     | Gestion des collections d’entités (occulteurs et cycle de vie)                 | Fait               | Suivi optionnel, managers distincts par source CZML et collisions d’identifiants rejetées ; ADR-0009 et tests en place         |
 | 8     | Pistes d’optimisation du code et des algorithmes employés                      | Partiellement fait | Profilage P12.0 fait ; P12.2 montre que le surdraw domine et que ses leviers n'apportent rien au scénario de référence         |
 | 9     | Senseur dédié aux lobes d’antennes téléphoniques                               | Cadré              | ADR-0011 ; l’implémentation et la migration du prototype restent à faire                                                       |
@@ -350,7 +350,7 @@ exige une décision explicite.
 ## 4. Gestion de branche
 
 - [x] Décider du push de `open-sensor/bootstrap` : force-push avec lease effectué
-      le 22 novembre. Depuis, 35 commits locaux ajoutent les preuves et les
+      le 22 novembre. Depuis, 36 commits locaux ajoutent les preuves et les
       décisions du POC ; `origin/open-sensor/bootstrap` est en retard et aucun
       push ni merge n'est effectué.
 - [x] Arbitrer l’ancien stash `stash@{0}: On master: README.md` : il ne contenait
@@ -486,18 +486,22 @@ refusées par une `Error` sans modifier le registre.
       120° / 65°, lobe principal, lobes secondaires et rapport avant/arrière)
       plutôt que d’empiler des cônes calibrés à la main dans le prototype :
       [ADR-0011](decisions/ADR-0011-senseur-antenne.md).
-- [x] Surface envisagée : `DetailedSensor.antenna(options)` (type spécialisé
-      interne), `type: "antenna"` dans `DetailedSensorGraphics` et extension
-      CZML cohérente. Les paramètres sont définis dans l’ADR-0011 ; le pipeline
-      V, `viewOf()` et le rendu restent inchangés.
-- [ ] `prototype/simulation.js` génère aujourd’hui un cône par pylône
-      (`azimuthDeg`, `tiltDeg`, tolérance d’azimut ±10°). Migrer un jeu de
-      secteurs de test pour comparer l’approximation actuelle au nouveau lobe,
-      puis valider visuellement et par tests de requête.
+- [x] Surface livrée : `DetailedSensor.antenna(options)` et
+      `DetailedSensor.omni(options)` (types spécialisés internes), discriminants
+      `type: "antenna"` / `"omni"` dans `DetailedSensorGraphics` et extension
+      CZML cohérente. Les paramètres sont définis dans l’ADR-0011 amendée ; le
+      pipeline V, `viewOf()` et le rendu restent inchangés. La géométrie est
+      spécifiée dans [spec-senseur-antenne](technical/spec-senseur-antenne.md).
+- [x] Migration témoin : le premier pylône de `prototype/simulation.js` utilise
+      désormais le type `antenna`, les 99 autres restent au cône. `azimuthDeg`,
+      `tiltDeg` et la tolérance d’azimut ±10° restent des entrées d’interface.
+      `viewOf()` est couvert par des tests pour `antenna` et `omni`, y compris
+      les lobes secondaires, le lobe arrière et la bande d’horizon.
 - [x] Ne pas exposer de spécialisation publique supplémentaire : conserver le
       modèle retenu pour `conic()` / `rectangular()` (fabrique statique, types
-      spécialisés internes). Contrainte respectée ; le type `antenna` resterait
-      interne.
+      spécialisés internes). Contrainte respectée ; `AntennaDetailedSensor` et
+      `OmniDetailedSensor` restent internes et ne sont pas exportés par
+      `src/index.js`.
 
 ### 5.4 Correctifs de robustesse P0 (23 novembre 2026)
 

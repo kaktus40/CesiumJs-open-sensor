@@ -2,6 +2,7 @@ import { Cartesian3, ConstantProperty, Event, JulianDate } from "cesium";
 import { DetailedSensorVisualizer } from "../src/dataSources/DetailedSensorVisualizer.js";
 import { DetailedSensorGraphics } from "../src/dataSources/DetailedSensorGraphics.js";
 import { DetailedSensor } from "../src/core/DetailedSensor.js";
+import { AntennaDetailedSensor } from "../src/core/SensorTypes.js";
 import { SensorManager } from "../src/core/SensorManager.js";
 
 const time = JulianDate.now();
@@ -224,6 +225,31 @@ describe("DetailedSensorVisualizer", function () {
     visualizer.update(time);
     expect(visualizer.getSensors()[0]).not.toBe(sensor);
     expect(visualizer.getSensors()[0].zMax).toBe(2000.0);
+    visualizer.destroy();
+  });
+
+  it("reconstruit un senseur d'antenne quand ses lobes changent", function () {
+    const collection = makeCollection();
+    const visualizer = makeVisualizer(collection);
+    const entity = makeEntity("s1", {
+      type: "antenna",
+      horizontalHalfAngle: 0.8,
+      verticalHalfAngle: 0.4,
+      sideLobeCount: 1,
+    });
+    collection.values.push(entity);
+    visualizer.update(time);
+    const sensor = visualizer.getSensors()[0];
+    expect(sensor instanceof AntennaDetailedSensor).toBe(true);
+    expect(sensor.sideLobeCount).toBe(1);
+
+    visualizer.update(time);
+    expect(visualizer.getSensors()[0]).toBe(sensor);
+
+    entity.detailedSensor.sideLobeCount = 2;
+    visualizer.update(time);
+    expect(visualizer.getSensors()[0]).not.toBe(sensor);
+    expect(visualizer.getSensors()[0].sideLobeCount).toBe(2);
     visualizer.destroy();
   });
 

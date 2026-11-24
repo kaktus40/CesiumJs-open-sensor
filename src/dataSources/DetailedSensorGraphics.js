@@ -17,10 +17,11 @@ function defaultValue(a, b) {
  * {@link Entity}. Chaque propriété peut être une valeur simple ou une
  * {@link Property} Cesium pour un comportement time-dynamic.
  *
- * `type` vaut `"detailed"`, `"conic"` ou `"rectangular"` ; les angles
- * coniques/rectangulaires sont exprimés dans la convention du modèle (demi-
- * angles depuis `+Z`). Le type est déduit des propriétés présentes quand il
- * est omis (voir {@link createSensorFromGraphics}).
+ * `type` vaut `"detailed"`, `"conic"`, `"rectangular"`, `"antenna"` ou
+ * `"omni"` ; les angles coniques/rectangulaires sont exprimés dans la
+ * convention du modèle (demi-angles depuis `+Z`). Le type est déduit des
+ * propriétés présentes quand il est omis, sauf `"omni"` qui reste explicite
+ * (voir {@link createSensorFromGraphics}).
  *
  * @alias DetailedSensorGraphics
  * @constructor
@@ -34,6 +35,18 @@ function defaultValue(a, b) {
  * @param {Property|number} [options.innerHalfAngle] Demi-angle interne.
  * @param {Property|number} [options.xHalfAngle] Demi-angle local selon X.
  * @param {Property|number} [options.yHalfAngle] Demi-angle local selon Y.
+ * @param {Property|number} [options.horizontalHalfAngle] Demi-largeur du lobe
+ *   principal d'une antenne secteur.
+ * @param {Property|number} [options.verticalHalfAngle] Demi-ouverture verticale
+ *   d'une antenne secteur ou d'un émetteur omnidirectionnel.
+ * @param {Property|number} [options.sideLobeCount] Nombre de paires de lobes
+ *   secondaires.
+ * @param {Property|number} [options.sideLobeRatio] Facteur angulaire des lobes
+ *   secondaires.
+ * @param {Property|number} [options.frontToBackRatio] Facteur angulaire du lobe
+ *   arrière.
+ * @param {Property|number} [options.azimuth] Azimut de repli, sans `modelMatrix`.
+ * @param {Property|number} [options.tilt] Élévation de repli, sans `modelMatrix`.
  * @param {Property|number} [options.maximumRadius] Passerelle legacy.
  * @param {Property|number} [options.lod] Niveau de détail initial.
  * @param {Property|boolean} [options.showVolume] Afficher le volume V.
@@ -63,6 +76,20 @@ export function DetailedSensorGraphics(options = {}) {
   this._xHalfAngleSubscription = undefined;
   this._yHalfAngle = undefined;
   this._yHalfAngleSubscription = undefined;
+  this._horizontalHalfAngle = undefined;
+  this._horizontalHalfAngleSubscription = undefined;
+  this._verticalHalfAngle = undefined;
+  this._verticalHalfAngleSubscription = undefined;
+  this._sideLobeCount = undefined;
+  this._sideLobeCountSubscription = undefined;
+  this._sideLobeRatio = undefined;
+  this._sideLobeRatioSubscription = undefined;
+  this._frontToBackRatio = undefined;
+  this._frontToBackRatioSubscription = undefined;
+  this._azimuth = undefined;
+  this._azimuthSubscription = undefined;
+  this._tilt = undefined;
+  this._tiltSubscription = undefined;
   this._maximumRadius = undefined;
   this._maximumRadiusSubscription = undefined;
   this._lod = undefined;
@@ -104,6 +131,13 @@ Object.defineProperties(DetailedSensorGraphics.prototype, {
   innerHalfAngle: createPropertyDescriptor("innerHalfAngle"),
   xHalfAngle: createPropertyDescriptor("xHalfAngle"),
   yHalfAngle: createPropertyDescriptor("yHalfAngle"),
+  horizontalHalfAngle: createPropertyDescriptor("horizontalHalfAngle"),
+  verticalHalfAngle: createPropertyDescriptor("verticalHalfAngle"),
+  sideLobeCount: createPropertyDescriptor("sideLobeCount"),
+  sideLobeRatio: createPropertyDescriptor("sideLobeRatio"),
+  frontToBackRatio: createPropertyDescriptor("frontToBackRatio"),
+  azimuth: createPropertyDescriptor("azimuth"),
+  tilt: createPropertyDescriptor("tilt"),
   maximumRadius: createPropertyDescriptor("maximumRadius"),
   lod: createPropertyDescriptor("lod"),
   showVolume: createPropertyDescriptor("showVolume"),
@@ -126,6 +160,13 @@ const PROPERTY_NAMES = [
   "innerHalfAngle",
   "xHalfAngle",
   "yHalfAngle",
+  "horizontalHalfAngle",
+  "verticalHalfAngle",
+  "sideLobeCount",
+  "sideLobeRatio",
+  "frontToBackRatio",
+  "azimuth",
+  "tilt",
   "maximumRadius",
   "lod",
   "showVolume",

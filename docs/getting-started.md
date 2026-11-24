@@ -89,10 +89,13 @@ viewer.scene.preRender.addEventListener(() => {
 });
 ```
 
-`DetailedSensor.conic()` et `DetailedSensor.rectangular()` créent les deux
-spécialisations courantes sans `new`. Elles renvoient un `DetailedSensor` dont
-le motif est calculé à partir des demi-angles fournis depuis +Z, convertis en
-élévations. Les types spécialisés sont internes à la bibliothèque.
+`DetailedSensor.conic()`, `DetailedSensor.rectangular()`,
+`DetailedSensor.antenna()` et `DetailedSensor.omni()` créent les spécialisations
+courantes sans `new`. Elles renvoient un `DetailedSensor` dont le motif est
+calculé à partir des paramètres fournis. Les types spécialisés sont internes à
+la bibliothèque. `antenna()` décrit un secteur à lobes (lobe principal, lobes
+secondaires et lobe arrière) et `omni()` un émetteur à couverture azimutale
+complète. Les deux fonctionnent avec `viewOf()` comme les autres fabriques.
 
 `zMin` et `zMax` sont des distances **le long de l’axe local +Z**, pas des
 rayons depuis l’origine. Pour un cône, `zMax` remplace la notion de portée

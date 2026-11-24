@@ -20,6 +20,11 @@ défaut.
   l’horizon.
 - Portée des senseurs : 25 km, angle d’ouverture total de 120°
   (`outerHalfAngle = π / 3`).
+- Le premier pylône sert de témoin de migration : son volume utilise
+  `type: "antenna"` avec `horizontalHalfAngle = π / 3`,
+  `verticalHalfAngle = 32,5°` et un couple de lobes secondaires. Les 99 autres
+  restent au type `conic`. `azimuthDeg`, `tiltDeg` et la tolérance de ±10°
+  demeurent des entrées d’interface pour tous les pylônes.
 - Cible centrale : carré de 15 m de côté et 10 m de haut.
 - Cible rectangle substituable par dessin à l’écran ou par
   `applyRectangleFromEnu()`.
