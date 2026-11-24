@@ -1,0 +1,25 @@
+{
+  "phase": "Premier rendu — producteur de V avec backend de production",
+  "decisionnel": false,
+  "image": "docs/performance/rendus/producteur-v-premier-rendu.png",
+  "navigateur": "Chrome",
+  "arguments": [
+    "--ozone-platform=x11",
+    "--enable-unsafe-webgpu",
+    "--enable-features=Vulkan",
+    "--no-sandbox"
+  ],
+  "environnement": {
+    "backendDetecte": "webgpu",
+    "backendInstance": "webgpu",
+    "deviceWebgpu": true,
+    "levels": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "triangleCount": 17024,
+    "replis": 0,
+    "frames": 3,
+    "canvas": "1600x900",
+    "cameraHeight": 99066.27701392093
+  },
+  "erreurs": [],
+  "conclusion": "Démonstration visuelle du calcul WebGPU de V et de la publication CPU avant upload Cesium. Aucun gain intégré n'est publié et le banc d'évaluation sera précisé ultérieurement."
+}
