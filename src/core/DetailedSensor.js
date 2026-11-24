@@ -188,6 +188,7 @@ export function DetailedSensor(options = {}) {
   // aucun contexte GPU créé ici. Tant qu'il est absent, le producteur reste
   // intégralement CPU.
   this._computeBackend = undefined;
+  this._computeFailure = undefined;
   this._gpuPending = undefined;
   this._gpuFallbacks = 0;
   this._mesh = { positions: new Float32Array(0), indices: new Uint32Array(0) };
@@ -740,6 +741,31 @@ DetailedSensor.prototype._setComputeBackend = function (backend) {
 };
 
 /**
+ * Installe le signal d'échec interne vers le manager. Le senseur ne choisit
+ * jamais de backend : il prévient seulement que l'instance courante est
+ * défaillante, pour que le manager applique le repli suivant.
+ *
+ * @param {Function|undefined} callback Signal `(instance) => void`.
+ * @private
+ */
+DetailedSensor.prototype._setComputeFailure = function (callback) {
+  this._computeFailure = typeof callback === "function" ? callback : undefined;
+};
+
+/**
+ * Prévient le manager que l'instance courante a échoué. L'instance est transmise
+ * pour qu'un repli déjà appliqué par un autre senseur ne soit pas rejoué.
+ *
+ * @private
+ */
+DetailedSensor.prototype._signalerEchecCompute = function () {
+  const instance = this._computeBackend;
+  if (typeof this._computeFailure === "function" && instance) {
+    this._computeFailure(instance);
+  }
+};
+
+/**
  * Contrôle d'oracle avant publication : un échantillon de directions est
  * rejoué sur le producteur CPU avec la tolérance figée
  * `max(1e-3 m, 1e-5 × d_cpu)`. Toute divergence déclenche le repli CPU.
@@ -805,6 +831,7 @@ DetailedSensor.prototype._gpuUpdate = function () {
     } catch {
       this._gpuPending = undefined;
       this._gpuFallbacks++;
+      this._signalerEchecCompute();
       return "divergent";
     }
     if (!distances) {
@@ -813,6 +840,7 @@ DetailedSensor.prototype._gpuUpdate = function () {
         this._gpuPending = undefined;
         backend.cancel?.(attente.jeton);
         this._gpuFallbacks++;
+        this._signalerEchecCompute();
         return "divergent";
       }
       return "en_attente";
@@ -821,6 +849,7 @@ DetailedSensor.prototype._gpuUpdate = function () {
     if (attente.version !== this._version || this._destroyed) {
       backend.cancel?.(attente.jeton);
       this._gpuFallbacks++;
+      this._signalerEchecCompute();
       return "divergent";
     }
     const empreinte = snapshotFingerprint(
@@ -831,6 +860,7 @@ DetailedSensor.prototype._gpuUpdate = function () {
       !this._oracleGpuConforme(attente.snapshot, distances)
     ) {
       this._gpuFallbacks++;
+      this._signalerEchecCompute();
       return "divergent";
     }
 
@@ -858,6 +888,7 @@ DetailedSensor.prototype._gpuUpdate = function () {
     jeton = backend.submit(snapshot);
   } catch {
     this._gpuFallbacks++;
+    this._signalerEchecCompute();
     return "divergent";
   }
   this._gpuPending = { jeton, snapshot, version: this._version, frames: 0 };
@@ -1077,6 +1108,7 @@ DetailedSensor.prototype.destroy = function () {
     this._gpuPending = undefined;
   }
   this._computeBackend = undefined;
+  this._computeFailure = undefined;
   this._descriptors = [];
   this._terrainSampler = undefined;
   this._tiles3DSampler = undefined;

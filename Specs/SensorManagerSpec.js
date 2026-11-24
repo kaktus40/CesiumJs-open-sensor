@@ -54,6 +54,36 @@ function makeCollection(entities = []) {
   return collection;
 }
 
+function makeComputeDescriptor(options = {}) {
+  const journal = { devicesDetruits: 0 };
+  const device = {
+    destroy() {
+      journal.devicesDetruits++;
+    },
+  };
+  const webgpuActif = options.webgpu !== false;
+  return {
+    journal,
+    descripteur: {
+      niveau: options.niveau || (webgpuActif ? "webgpu" : "webgl2"),
+      webgpu: {
+        disponible: webgpuActif,
+        raison: null,
+        info: null,
+        adaptateur: null,
+        device: webgpuActif ? device : null,
+      },
+      webgl2: {
+        disponible: options.webgl2 !== false,
+        raison: null,
+        renderer: "ANGLE (Intel, Mesa Intel(R) Graphics)",
+        timer: false,
+      },
+      ordre: ["webgpu", "webgl2", "cpu"],
+    },
+  };
+}
+
 describe("SensorManager", function () {
   it("refuses double ownership but allows a detached sensor to move", function () {
     const first = new SensorManager();
@@ -317,5 +347,78 @@ describe("SensorManager", function () {
     collection.add(makeEntity("late"));
     expect(manager._registry.isDestroyed()).toBe(true);
     expect(manager._registry.getCount()).toBe(0);
+  });
+
+  it("replie tous les senseurs de WebGPU vers WebGL2 après un échec", async function () {
+    const banc = makeComputeDescriptor();
+    const manager = new SensorManager({
+      _computeDetection: () => banc.descripteur,
+    });
+    const premier = makeSensor("premier");
+    const second = makeSensor("second");
+    manager.addSensor(premier);
+    manager.addSensor(second);
+    await manager._computeBackendReady;
+    expect(manager._computeInstance.niveau).toBe("webgpu");
+    const instanceWebgpu = manager._computeInstance;
+
+    premier._computeFailure(instanceWebgpu);
+
+    expect(manager._computeInstance.niveau).toBe("webgl2");
+    expect(manager._computeBackend.niveau).toBe("webgl2");
+    expect(manager._computeBackend.webgpu.device).toBeNull();
+    expect(banc.journal.devicesDetruits).toBe(1);
+    expect(premier._computeBackend).toBe(manager._computeInstance);
+    expect(second._computeBackend).toBe(manager._computeInstance);
+
+    second._computeFailure(instanceWebgpu);
+    expect(manager._computeInstance.niveau).toBe("webgl2");
+    expect(banc.journal.devicesDetruits).toBe(1);
+    manager.destroy();
+  });
+
+  it("replie de WebGL2 vers CPU et retire le signal aux senseurs", async function () {
+    const banc = makeComputeDescriptor({ webgpu: false });
+    const manager = new SensorManager({
+      _computeDetection: () => banc.descripteur,
+    });
+    const senseur = makeSensor("s");
+    manager.addSensor(senseur);
+    await manager._computeBackendReady;
+    expect(manager._computeInstance.niveau).toBe("webgl2");
+    const instanceWebgl2 = manager._computeInstance;
+
+    senseur._computeFailure(instanceWebgl2);
+
+    expect(manager._computeInstance).toBeNull();
+    expect(manager._computeNiveau).toBe("cpu");
+    expect(manager._computeBackend.niveau).toBe("cpu");
+    expect(senseur._computeBackend).toBe(undefined);
+    expect(senseur._computeFailure).toBe(undefined);
+    manager.destroy();
+  });
+
+  it("détruit le device WebGPU quand WebGL2 est retenu sans instance WebGPU", async function () {
+    const banc = makeComputeDescriptor({ niveau: "webgl2" });
+    const manager = new SensorManager({
+      _computeDetection: () => banc.descripteur,
+    });
+    await manager._computeBackendReady;
+    expect(manager._computeInstance.niveau).toBe("webgl2");
+    expect(banc.journal.devicesDetruits).toBe(1);
+    manager.destroy();
+    expect(banc.journal.devicesDetruits).toBe(1);
+  });
+
+  it("détruit un device acquis même si le niveau CPU est retenu", async function () {
+    const banc = makeComputeDescriptor({ niveau: "cpu" });
+    const manager = new SensorManager({
+      _computeDetection: () => banc.descripteur,
+    });
+    await manager._computeBackendReady;
+    expect(manager._computeInstance).toBeNull();
+    expect(banc.journal.devicesDetruits).toBe(1);
+    manager.destroy();
+    expect(banc.journal.devicesDetruits).toBe(1);
   });
 });

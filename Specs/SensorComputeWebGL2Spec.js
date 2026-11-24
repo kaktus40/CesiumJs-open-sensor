@@ -359,6 +359,10 @@ describe("DetailedSensor — publication GPU", function () {
 
   it("replie sur CPU si le GPU ne signale jamais son fence", function () {
     const sensor = senseurAvecEllipsoide();
+    let signaux = 0;
+    sensor._setComputeFailure(() => {
+      signaux++;
+    });
     const backend = {
       niveau: "webgl2",
       annulations: 0,
@@ -374,8 +378,31 @@ describe("DetailedSensor — publication GPU", function () {
       sensor.update(Infinity);
     }
     expect(sensor._gpuFallbacks).toBe(1);
+    expect(signaux).toBe(1);
     expect(backend.annulations).toBe(1);
     expect(sensor.getMesh().indices.length > 0).toBe(true);
+    sensor.destroy();
+  });
+
+  it("signale au manager une soumission en échec avant le repli CPU", function () {
+    const sensor = senseurAvecEllipsoide();
+    const signalements = [];
+    sensor._setComputeFailure((instance) => {
+      signalements.push(instance);
+    });
+    const backend = {
+      niveau: "webgl2",
+      submit() {
+        throw new Error("Pipeline indisponible");
+      },
+      read: () => null,
+      destroy() {},
+    };
+    sensor._setComputeBackend(backend);
+    expect(sensor.update(Infinity)).toBe(true);
+    expect(signalements.length).toBe(1);
+    expect(signalements[0]).toBe(backend);
+    expect(sensor._gpuFallbacks).toBe(1);
     sensor.destroy();
   });
 

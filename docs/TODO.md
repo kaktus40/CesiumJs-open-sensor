@@ -117,7 +117,7 @@ figé**, toujours sans prototype ni `src/`.
       publié au CPU) restent conditionnelles, tandis que le draw indirect WebGPU
       est écarté tant que Cesium rend en WebGL2. Aucun résultat externe ne vaut
       adoption.
-- [ ] Imposer un double chemin à contrat commun pour toute piste WebGPU :
+- [x] Imposer un double chemin à contrat commun pour toute piste WebGPU :
       WebGPU compute, puis repli WebGL2 obligatoire, puis repli CPU complet.
       Cesium 1.147 rend en WebGL2 et aucun partage de buffers entre WebGPU et
       WebGL2 n'est disponible ; la publication au CPU reste obligatoire pour
@@ -125,6 +125,12 @@ figé**, toujours sans prototype ni `src/`.
       détection par le manager et aucune option publique. Règle reprise et
       détaillée dans
       [cadrage-producteur-v-gpu.md](technical/cadrage-producteur-v-gpu.md#4-architecture-à-trois-niveaux-à-contrat-commun).
+      Implémentée sur la branche locale `producteur-v-backend` par
+      l'[ADR-0021](decisions/ADR-0021-backend-calcul-producteur-v.md) : le
+      manager détecte une seule fois, possède l'instance et applique un repli
+      effectif `WebGPU → WebGL2 → CPU` lorsqu'un senseur signale un échec de
+      calcul, en libérant le device WebGPU. Aucun gain intégré ni adoption
+      supplémentaire n'en découle.
 - [ ] Paralléliser au maximum les tests d'occlusion identifiés comme
       indépendants (rayons, candidats, kernels par type) dans un prototype
       measure-only, avec un contexte GPU propriété du manager, le double chemin

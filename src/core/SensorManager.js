@@ -1,10 +1,11 @@
 import { getCesium } from "../cesium.js";
 
 import {
-  createComputeBackend,
+  createComputeBackendForNiveau,
   createCpuComputeBackend,
   detectComputeBackend,
   prepareComputeBackend,
+  restreindreDescripteur,
 } from "./SensorComputeBackend.js";
 import { isOccluderEntity, OccluderRegistry } from "./OccluderRegistry.js";
 import { cylinderIntersectsSphere, descriptorToLocal } from "./SensorBounds.js";
@@ -27,6 +28,17 @@ const {
 const ownership = new WeakMap();
 
 const scratchCenter = new Cartesian3();
+
+function detruireDeviceWebgpu(device) {
+  if (!device) {
+    return;
+  }
+  try {
+    device.destroy?.();
+  } catch {
+    // Device déjà perdu : la libération reste idempotente.
+  }
+}
 
 function sphereFromEntity(entity) {
   if (!defined(entity)) {
@@ -107,33 +119,63 @@ export function SensorManager(options = {}) {
 
   // Détection interne unique, lancée une fois à l'initialisation du manager.
   // Le producteur reste sur CPU jusqu'à la résolution ; aucun choix n'est
-  // exposé en option publique.
+  // exposé en option publique. Les injections internes ci-dessous servent
+  // uniquement aux tests : elles ne sélectionnent pas un backend depuis l'API.
   this._computeBackend = createCpuComputeBackend();
   this._computeInstance = null;
-  this._computeBackendReady = detectComputeBackend()
+  this._computeNiveau = null;
+  this._computeDetection =
+    typeof options._computeDetection === "function"
+      ? options._computeDetection
+      : detectComputeBackend;
+  this._computeEnvironment = options._computeEnvironment || {};
+  const manager = this;
+  this._signalComputeFailure = function (instance) {
+    manager._onComputeFailure(instance);
+  };
+  this._computeBackendReady = Promise.resolve()
+    .then(() => this._computeDetection())
     .then(async (backend) => {
       if (this._destroyed) {
-        backend.webgpu?.device?.destroy?.();
+        detruireDeviceWebgpu(backend.webgpu?.device);
         return backend;
       }
       const prepare = await prepareComputeBackend(backend);
       if (this._destroyed) {
-        prepare.webgpu?.device?.destroy?.();
+        detruireDeviceWebgpu(prepare.webgpu?.device);
         return prepare;
       }
-      this._computeBackend = prepare;
-      const instance = createComputeBackend(prepare);
+      const niveau = this._computeNiveau ?? prepare.niveau;
+      const effectif = restreindreDescripteur(prepare, niveau);
+      const instance = createComputeBackendForNiveau(
+        effectif,
+        niveau,
+        this._computeEnvironment,
+      );
       if (instance) {
+        if (niveau !== "webgpu") {
+          detruireDeviceWebgpu(prepare.webgpu?.device);
+        }
+        this._computeBackend = effectif;
+        this._computeNiveau = niveau;
         this._computeInstance = instance;
-        this._sensors.forEach(function (_etat, senseur) {
+        this._sensors.forEach((_etat, senseur) => {
           senseur._setComputeBackend?.(instance);
+          senseur._setComputeFailure?.(manager._signalComputeFailure);
         });
+      } else {
+        detruireDeviceWebgpu(prepare.webgpu?.device);
+        this._computeBackend = restreindreDescripteur(effectif, "cpu");
+        this._computeNiveau = "cpu";
       }
-      return prepare;
+      return this._computeBackend;
     })
-    .catch(() => this._computeBackend);
+    .catch(() => {
+      this._computeBackend = createCpuComputeBackend();
+      this._computeNiveau = "cpu";
+      return this._computeBackend;
+    });
 
-  const manager = this;
   this._registryChangedRemover = this._registry.changed.addEventListener(
     function (registry, added, removed, changed) {
       manager._onRegistryChanged(added, removed, changed);
@@ -191,6 +233,7 @@ SensorManager.prototype.addSensor = function (sensor, options = {}) {
   ownership.set(sensor, this);
   if (this._computeInstance) {
     sensor._setComputeBackend?.(this._computeInstance);
+    sensor._setComputeFailure?.(this._signalComputeFailure);
   }
   this._refreshSensor(sensor);
   return true;
@@ -210,6 +253,8 @@ SensorManager.prototype.removeSensor = function (sensor) {
   if (ownership.get(sensor) === this) {
     ownership.delete(sensor);
   }
+  sensor._setComputeBackend?.(undefined);
+  sensor._setComputeFailure?.(undefined);
   return true;
 };
 
@@ -584,6 +629,78 @@ SensorManager.prototype._refreshSensor = function (sensor) {
 };
 
 /**
+ * Applique un niveau de calcul une seule fois, en détruisant l'instance
+ * précédente avant d'en créer une nouvelle. Aucun senseur ne garde l'ancien
+ * backend : les lots en vol sont annulés par `_setComputeBackend`. Si le niveau
+ * demandé ne peut pas être instancié, la chaîne descend jusqu'au CPU.
+ *
+ * @param {string} niveau Niveau visé : `webgpu`, `webgl2` ou `cpu`.
+ * @private
+ */
+SensorManager.prototype._appliquerNiveauCompute = function (niveau) {
+  if (this._destroyed || this._computeNiveau === niveau) {
+    return;
+  }
+  const precedent = this._computeInstance;
+  if (precedent && typeof precedent.destroy === "function") {
+    precedent.destroy();
+  }
+  this._computeInstance = null;
+
+  // Un device obtenu lors de la détection peut exister sans être possédé par
+  // l'instance courante. Il est détruit ici, sauf si l'instance WebGPU venait
+  // de le détruire elle-même.
+  if (precedent?.niveau !== "webgpu" && niveau !== "webgpu") {
+    detruireDeviceWebgpu(this._computeBackend?.webgpu?.device);
+  }
+
+  const effectif = restreindreDescripteur(this._computeBackend, niveau);
+  this._computeBackend = effectif;
+  this._computeNiveau = niveau;
+  const instance = createComputeBackendForNiveau(
+    effectif,
+    niveau,
+    this._computeEnvironment,
+  );
+  if (!instance && niveau !== "cpu") {
+    this._appliquerNiveauCompute("cpu");
+    return;
+  }
+  if (instance) {
+    this._computeInstance = instance;
+  }
+  this._sensors.forEach((_etat, senseur) => {
+    senseur._setComputeBackend?.(instance || undefined);
+    senseur._setComputeFailure?.(
+      instance ? this._signalComputeFailure : undefined,
+    );
+  });
+};
+
+/**
+ * Reçoit un échec de calcul d'un senseur. L'identité de l'instance garantit
+ * qu'un seul repli est appliqué par niveau : les autres senseurs qui échouent
+ * dans la même frame portent encore l'ancienne instance et sont ignorés.
+ *
+ * @param {object} instance Instance ayant échoué.
+ * @private
+ */
+SensorManager.prototype._onComputeFailure = function (instance) {
+  if (
+    this._destroyed ||
+    !instance ||
+    instance !== this._computeInstance ||
+    this._computeNiveau === null ||
+    this._computeNiveau === "cpu"
+  ) {
+    return;
+  }
+  this._appliquerNiveauCompute(
+    this._computeNiveau === "webgpu" ? "webgl2" : "cpu",
+  );
+};
+
+/**
  * Recalcule les senseurs sales dans la limite d'un budget temps par frame.
  *
  * @param {number} [timeBudgetMs=2] Budget temps.
@@ -649,10 +766,13 @@ SensorManager.prototype.destroy = function () {
     if (ownership.get(sensor) === self) {
       ownership.delete(sensor);
     }
+    sensor._setComputeBackend?.(undefined);
+    sensor._setComputeFailure?.(undefined);
   });
   this._sensors.clear();
   this._tiles3D.clear();
   this._registry.destroy();
+  const instanceNiveau = this._computeInstance?.niveau;
   if (
     this._computeInstance &&
     typeof this._computeInstance.destroy === "function"
@@ -660,6 +780,11 @@ SensorManager.prototype.destroy = function () {
     this._computeInstance.destroy();
   }
   this._computeInstance = null;
+  if (instanceNiveau !== "webgpu" && this._computeBackend?.webgpu?.device) {
+    detruireDeviceWebgpu(this._computeBackend.webgpu.device);
+    this._computeBackend.webgpu.device = null;
+  }
+  this._computeNiveau = "cpu";
 };
 
 SensorManager.prototype.isDestroyed = function () {

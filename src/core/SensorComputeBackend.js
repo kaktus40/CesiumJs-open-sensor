@@ -256,6 +256,83 @@ export async function prepareComputeBackend(descripteur) {
 }
 
 /**
+ * Instancie strictement un niveau de calcul. Contrairement à
+ * {@link createComputeBackend}, cette fonction ne descend pas d'un niveau : elle
+ * sert au manager à appliquer un repli décidé une seule fois. Le pipeline
+ * WebGPU restant paresseux, un shader en échec est signalé plus tard par la
+ * soumission, puis ramené au niveau inférieur par le manager.
+ *
+ * @param {object} descripteur Résultat de {@link detectComputeBackend}.
+ * @param {string} niveau Niveau voulu : `webgpu`, `webgl2` ou `cpu`.
+ * @param {object} [environment] Injection du document pour les tests.
+ * @returns {object|null} Backend du niveau demandé, ou null s'il est indisponible.
+ */
+export function createComputeBackendForNiveau(
+  descripteur,
+  niveau,
+  environment = {},
+) {
+  if (!descripteur) {
+    return null;
+  }
+  if (
+    niveau === "webgpu" &&
+    descripteur.webgpu?.disponible &&
+    descripteur.webgpu.device
+  ) {
+    try {
+      return createWebGPUComputeBackend(descripteur.webgpu.device);
+    } catch {
+      return null;
+    }
+  }
+  if (niveau === "webgl2" && descripteur.webgl2?.disponible) {
+    return createWebGL2ComputeBackend(environment);
+  }
+  return null;
+}
+
+/**
+ * Restreint le descripteur au niveau effectivement retenu après un repli. Le
+ * device WebGPU est retiré du descripteur : sa destruction est faite par le
+ * manager, propriétaire de l'instance, avant l'appel à cette fonction.
+ *
+ * @param {object} descripteur Descripteur courant.
+ * @param {string} niveau Niveau effectif.
+ * @returns {object} Descripteur cohérent avec le niveau effectif.
+ */
+export function restreindreDescripteur(descripteur, niveau) {
+  if (!descripteur) {
+    return createCpuComputeBackend();
+  }
+  if (niveau === "webgpu") {
+    return descripteur;
+  }
+  if (niveau === "webgl2") {
+    return {
+      ...descripteur,
+      niveau: "webgl2",
+      webgpu: {
+        ...descripteur.webgpu,
+        disponible: false,
+        raison: "repli WebGL2",
+        adaptateur: null,
+        device: null,
+      },
+    };
+  }
+  return {
+    ...createCpuComputeBackend(),
+    webgl2: {
+      disponible: false,
+      raison: "repli CPU",
+      renderer: descripteur.webgl2?.renderer ?? null,
+      timer: false,
+    },
+  };
+}
+
+/**
  * Instancie le backend de calcul à partir de la détection interne. L'ordre est
  * figé : WebGPU avec device, puis WebGL2, puis le producteur CPU. Un backend
  * WebGPU détecté mais dont le pipeline ne peut pas être créé descend vers
@@ -266,18 +343,18 @@ export async function prepareComputeBackend(descripteur) {
  * @returns {object|null} Backend instancié, ou null pour le producteur CPU.
  */
 export function createComputeBackend(descripteur, environment = {}) {
-  if (!descripteur) {
-    return null;
+  const webgpu = createComputeBackendForNiveau(
+    descripteur,
+    "webgpu",
+    environment,
+  );
+  if (webgpu) {
+    return webgpu;
   }
-  if (descripteur.webgpu?.disponible && descripteur.webgpu.device) {
-    try {
-      return createWebGPUComputeBackend(descripteur.webgpu.device);
-    } catch {
-      // Pipeline ou shader en échec : la chaîne descend d'un niveau.
-    }
-  }
-  if (descripteur.webgl2?.disponible) {
-    return createWebGL2ComputeBackend(environment);
-  }
-  return null;
+  const webgl2 = createComputeBackendForNiveau(
+    descripteur,
+    "webgl2",
+    environment,
+  );
+  return webgl2 || null;
 }

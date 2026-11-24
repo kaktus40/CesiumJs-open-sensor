@@ -1,6 +1,8 @@
 import {
+  createComputeBackendForNiveau,
   createCpuComputeBackend,
   detectComputeBackend,
+  restreindreDescripteur,
 } from "../src/core/SensorComputeBackend.js";
 import { SensorManager } from "../src/core/SensorManager.js";
 
@@ -152,6 +154,38 @@ describe("SensorComputeBackend", function () {
     const cpu = createCpuComputeBackend();
     expect(cpu.niveau).toBe("cpu");
     expect(cpu.ordre.join(">")).toBe("webgpu>webgl2>cpu");
+  });
+
+  it("instancit strictement le niveau demandé", function () {
+    const descripteur = {
+      niveau: "webgpu",
+      webgpu: { disponible: true, device: { destroy() {} } },
+      webgl2: { disponible: true },
+    };
+    expect(createComputeBackendForNiveau(descripteur, "webgl2").niveau).toBe(
+      "webgl2",
+    );
+    expect(createComputeBackendForNiveau(descripteur, "cpu")).toBeNull();
+    const sansWebgl2 = {
+      ...descripteur,
+      webgl2: { disponible: false },
+    };
+    expect(createComputeBackendForNiveau(sansWebgl2, "webgl2")).toBeNull();
+  });
+
+  it("restreint le descripteur au niveau replié sans muter l'original", function () {
+    const device = { destroy() {} };
+    const descripteur = {
+      niveau: "webgpu",
+      webgpu: { disponible: true, device, adaptateur: {} },
+      webgl2: { disponible: true, renderer: "ANGLE (Intel)" },
+    };
+    const restreint = restreindreDescripteur(descripteur, "webgl2");
+    expect(restreint.niveau).toBe("webgl2");
+    expect(restreint.webgpu.device).toBeNull();
+    expect(restreint.webgpu.adaptateur).toBeNull();
+    expect(descripteur.webgpu.device).toBe(device);
+    expect(restreindreDescripteur(descripteur, "cpu").niveau).toBe("cpu");
   });
 });
 
