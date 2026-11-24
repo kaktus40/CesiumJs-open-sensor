@@ -1,5 +1,9 @@
 import { getCesium } from "../cesium.js";
 
+import {
+  createCpuComputeBackend,
+  detectComputeBackend,
+} from "./SensorComputeBackend.js";
 import { isOccluderEntity, OccluderRegistry } from "./OccluderRegistry.js";
 import { cylinderIntersectsSphere, descriptorToLocal } from "./SensorBounds.js";
 import {
@@ -98,6 +102,19 @@ export function SensorManager(options = {}) {
   this._destroyed = false;
   this._eventRemovers = [];
   this._changed = new Event();
+
+  // Détection interne unique, lancée une fois à l'initialisation du manager.
+  // Le producteur reste sur CPU jusqu'à la résolution ; aucun choix n'est
+  // exposé en option publique.
+  this._computeBackend = createCpuComputeBackend();
+  this._computeBackendReady = detectComputeBackend()
+    .then((backend) => {
+      if (!this._destroyed) {
+        this._computeBackend = backend;
+      }
+      return backend;
+    })
+    .catch(() => this._computeBackend);
 
   const manager = this;
   this._registryChangedRemover = this._registry.changed.addEventListener(
@@ -616,6 +633,9 @@ SensorManager.prototype.destroy = function () {
   this._sensors.clear();
   this._tiles3D.clear();
   this._registry.destroy();
+  if (typeof this._computeBackend?.destroy === "function") {
+    this._computeBackend.destroy();
+  }
 };
 
 SensorManager.prototype.isDestroyed = function () {

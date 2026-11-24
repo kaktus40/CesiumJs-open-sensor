@@ -101,6 +101,7 @@ await import("./Specs/SpatialIndexSpec.js");
 await import("./Specs/DetailedSensorSpec.js");
 await import("./Specs/RayTangencySpec.js");
 await import("./Specs/SensorManagerSpec.js");
+await import("./Specs/SensorComputeBackendSpec.js");
 await import("./Specs/SensorTypesSpec.js");
 await import("./Specs/DetailedSensorViewSpec.js");
 await import("./Specs/SensorBenchmarkSpec.js");
