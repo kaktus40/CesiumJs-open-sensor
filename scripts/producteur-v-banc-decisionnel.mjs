@@ -788,7 +788,12 @@ function assemblerRapports(campagne, portes) {
             lod: enregistrement.lod,
             palier: enregistrement.palier,
             semantique: enregistrement.semantique,
-            oracle: enregistrement.oracle,
+            // Seuls les résultats d'oracle entrent dans l'empreinte : `ms` est
+            // un temps CPU variable et n'est pas un résultat déterministe.
+            oracle: {
+              echantillons: enregistrement.oracle.echantillons,
+              desaccords: enregistrement.oracle.desaccords,
+            },
             rendu: enregistrement.rendu,
           })),
         ),
