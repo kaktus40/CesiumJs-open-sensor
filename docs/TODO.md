@@ -154,41 +154,40 @@ ni l'ADR-0012.
       reproductible, rapport conforme à l'exécution qui l'a produit, aucune
       métrique comparant des états de chargement différents.
 
-## Reprise de session — 24 novembre 2026
+## Consolidation sur la branche principale — 25 novembre 2026
 
-Le travail de cette session est enregistré dans le commit local courant :
-routage réécrit depuis zéro (`/` = accueil, scènes sous `/prototype/`,
-anciennes URL redirigées, échec explicite si le port est occupé), accueil à deux
-liens avec un CSS dédié, navigation et panneau « Que regarder ? » communs aux
-deux scènes, exemples des 70 exports, specs d'occulteurs toutes familles et
-tests e2e associés. Aucun push ni merge.
+Tout le travail local est désormais sur `open-sensor/bootstrap`, dans le seul
+worktree `/home/abdou/workspace/cesium-sensors`. La branche principale a été
+avancée localement sur la refonte du routage et de l'accueil (`reset --hard`,
+sans merge ni push) ; le worktree et la branche `producteur-v-backend` ont été
+supprimés. Le worktree du POC GPU a également été retiré, mais sa branche
+`poc/producteur-v-gpu` reste conservée comme archive d'un banc clos et non
+adopté : aucune campagne GPU, aucun gain adopté, aucune ADR rouverte.
 
-Déjà vérifié avant l'interruption de la session :
+Contenu livré : routage réécrit depuis zéro (`/` = accueil, scènes sous
+`/prototype/`, anciennes URL redirigées, échec explicite si le port est occupé),
+accueil à deux liens avec un CSS dédié, navigation et panneau « Que regarder ? »
+communs aux deux scènes, exemples des 70 exports, specs d'occulteurs toutes
+familles et tests e2e associés.
+
+Vérifié depuis la branche principale le 25 novembre :
 
 - `npm test` : 313/313 ; `npm run lint`, `npm run preflight`,
   `npx prettier --check .` et `git diff --check` : verts.
-- e2e ciblé `tests/e2e/antennes.spec.js` : 5/5.
-- Parcours manuel avec `npm run start:prototype` depuis ce worktree : la racine
-  n'affiche que **Pylônes** et **Antennes**, les deux clics ouvrent les scènes,
-  les statuts atteignent « Prêt », la navigation courante et le guide sont
-  présents, le retour à l'accueil fonctionne, aucune erreur console.
-- `docs/performance/runs/visual-metrics.json` est intact (référence 1920×1080
-  du 23 novembre).
+- Parcours manuel avec `npm run start:prototype` : la racine n'affiche que
+  **Pylônes** et **Antennes**, les deux clics ouvrent les scènes, les statuts
+  atteignent « Prêt », la navigation courante et le guide sont présents, le
+  retour à l'accueil fonctionne, aucune erreur console.
+- e2e ciblé `tests/e2e/antennes.spec.js` : 5/5 ; rapport
+  `docs/performance/runs/visual-metrics.json` intact (référence 1920×1080 du
+  23 novembre).
 
-À faire en priorité à la reprise :
+En attente :
 
-1. Rejouer `npm run test:e2e` en entier. Le run a été interrompu par
-   l'utilisateur après 13 tests sur 43, sans échec constaté ; restaurer le
-   rapport de métriques s'il est de nouveau écrasé.
-2. Aligner le worktree principal `/home/abdou/workspace/cesium-sensors` sur le
-   commit courant. Il est encore à `e9098d4`, ancêtre de ce commit : c'est la
-   cause du symptôme « Racine affiche l'ancien index » lorsque
-   `npm run start:prototype` est lancé depuis ce dossier. Vérifier qu'il est
-   propre, puis avancer sa branche localement (`git -C … reset --hard <sha>`),
-   sans push ni merge.
-3. Refaire le test manuel depuis le worktree principal et vérifier qu'aucun
-   ancien serveur n'occupe le port 5173.
-4. R1, R2 et R3 restent ouvertes ; aucun correctif de `src/` n'est à appliquer
+1. Rejouer `npm run test:e2e` en entier. Le run du 24 novembre a été interrompu
+   après 13 tests sur 43, sans échec constaté ; restaurer le rapport de
+   métriques s'il est de nouveau écrasé.
+2. R1, R2 et R3 restent ouvertes ; aucun correctif de `src/` n'est à appliquer
    dans le cadre de cette remise en état.
 
 ## Révision du dessin de V avec GPU compute — point fondamental
