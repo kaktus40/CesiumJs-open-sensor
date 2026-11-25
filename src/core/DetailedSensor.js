@@ -198,6 +198,10 @@ export function DetailedSensor(options = {}) {
   this._gpuPending = undefined;
   this._gpuFallbacks = 0;
   this._mesh = { positions: new Float32Array(0), indices: new Uint32Array(0) };
+  // Publication CPU -> rendu : distances de premier hit sur la grille de V.
+  // Aucun buffer n'est partagé avec Cesium : le volume encode ce tableau dans
+  // sa propre texture, exactement comme il le fait pour l'horizon terrain.
+  this._sceneHits = undefined;
   this._stats = {
     rays: 0,
     candidates: 0,
@@ -496,6 +500,13 @@ DetailedSensor.prototype._beginScan = function () {
     outerDistances: new Float64Array(
       grid.clocks.length * grid.elevations.length,
     ),
+    // RG : distance normalisée sur 16 bits, B : famille du bloqueur, A : 255.
+    sceneHitBytes: new Uint8Array(
+      grid.clocks.length * grid.elevations.length * 4,
+    ),
+    // Le plus long rayon de la grille sert d'échelle fixe à l'encodage : la
+    // texture stocke des distances locales absolues, pas des ratios par rayon.
+    maximumDistance: this.zMax / Math.max(Math.sin(grid.elevations[0]), 1e-6),
     cursor: 0,
   };
   this._stats.candidates = candidates.length;
@@ -787,6 +798,25 @@ DetailedSensor.prototype._publierMaillage = function (grid, distances) {
 DetailedSensor.prototype._finalizeMesh = function () {
   const scan = this._scan;
   this._publierMaillage(scan.grid, scan.outerDistances);
+  const grid = scan.grid;
+  const basis = [
+    Matrix4.getColumn(this.modelMatrix, 0, new Cartesian3()),
+    Matrix4.getColumn(this.modelMatrix, 1, new Cartesian3()),
+    Matrix4.getColumn(this.modelMatrix, 2, new Cartesian3()),
+  ];
+  this._sceneHits = {
+    data: scan.sceneHitBytes,
+    width: grid.clocks.length,
+    height: grid.elevations.length,
+    clockMin: grid.clocks[0],
+    clockSpan: grid.clocks[grid.clocks.length - 1] - grid.clocks[0],
+    elevationMin: grid.elevations[0],
+    elevationSpan:
+      grid.elevations[grid.elevations.length - 1] - grid.elevations[0],
+    maximumDistance: scan.maximumDistance,
+    worldScale: Math.max(Cartesian3.magnitude(basis[0]), 1e-6),
+    basis: basis,
+  };
   this._scan = undefined;
 };
 
@@ -1048,9 +1078,25 @@ DetailedSensor.prototype.update = function (budgetMs) {
     const elevation = grid.elevations[row];
     directionAt(grid.clocks[column], elevation, scratchLocalDirection);
     const tMax = this.zMax / Math.sin(elevation);
-    const hit = this._firstHit(scratchLocalDirection, tMax);
+    const info = this._firstHitInfo(scratchLocalDirection, tMax);
+    const hit = info === null ? null : info.distance;
     scan.outerDistances[scan.cursor] =
       hit === null ? tMax : Math.min(tMax, hit);
+    const byteOffset = scan.cursor * 4;
+    if (info !== null && hit < tMax) {
+      const ratio = Math.max(0.0, Math.min(1.0, hit / scan.maximumDistance));
+      const encoded = Math.round(ratio * 65535.0);
+      scan.sceneHitBytes[byteOffset] = (encoded >> 8) & 0xff;
+      scan.sceneHitBytes[byteOffset + 1] = encoded & 0xff;
+      scan.sceneHitBytes[byteOffset + 2] =
+        info.kind === "terrain" ? 2 : info.kind === "tiles3D" ? 3 : 1;
+    } else {
+      // Zéro : aucune décision de premier hit sur cette direction.
+      scan.sceneHitBytes[byteOffset] = 0;
+      scan.sceneHitBytes[byteOffset + 1] = 0;
+      scan.sceneHitBytes[byteOffset + 2] = 0;
+    }
+    scan.sceneHitBytes[byteOffset + 3] = 255;
     scan.cursor++;
     this._stats.rays++;
     if (defined(limit) && limit >= 0 && performance.now() - started >= limit) {
@@ -1211,6 +1257,17 @@ DetailedSensor.prototype.getMeshVersion = function () {
 };
 
 /**
+ * Champ CPU de premier hit publié pour le rendu, sur la même grille que V.
+ * `@private` : aucun appelant public n'est nécessaire, seul le volume lit
+ * cette publication pour construire sa texture interne.
+ *
+ * @returns {object|undefined} Publication `{ data, width, height, ... }`.
+ */
+DetailedSensor.prototype.getSceneHitPublication = function () {
+  return this._sceneHits;
+};
+
+/**
  * Libère les références détenues par le senseur.
  */
 DetailedSensor.prototype.destroy = function () {
@@ -1228,6 +1285,7 @@ DetailedSensor.prototype.destroy = function () {
   this._terrainSampler = undefined;
   this._tiles3DSampler = undefined;
   this._scan = undefined;
+  this._sceneHits = undefined;
   this._mesh = { positions: new Float32Array(0), indices: new Uint32Array(0) };
   this._meshEmpreintes.clear();
 };

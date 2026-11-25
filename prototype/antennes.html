@@ -35,17 +35,42 @@
       </div>
       <div class="scene-guide">
         <strong>Que regarder ?</strong>
-        <p>
-          Le volume translucide est le lobe principal ; les lobes secondaires et
-          le lobe arrière apparaissent avec les réglages. Les trois repères à
+        <p id="guide-antenna">
+          Le volume bleu est le lobe principal, entouré des lobes secondaires
+          verts et du lobe arrière rose. Les repères jaunes à
           <code>r0</code>, <code>2·r0</code> et <code>3·r0</code> montrent
-          l’atténuation <code>1/(1+(r/r0)²)</code>. « Occulteur manager » doit
-          couper le volume derrière le mur et <code>viewOf()</code> doit nommer
-          l’obstacle dans <code>occludedBy</code>.
-          <span class="guide-status">
-            Lisibilité des lobes et des repères à finaliser (TODO R2).
-          </span>
+          l’atténuation <code>1/(1+(r/r0)²)</code>. « Mur occulteur » coupe le
+          volume derrière l’obstacle et <code>viewOf()</code> le nomme dans
+          <code>occludedBy</code>.
         </p>
+        <p id="guide-omni" hidden>
+          Le type <code>omni</code> n’a qu’une bande d’horizon à 360°, sans lobe
+          secondaire ni lobe arrière : seuls les repères verts matérialisent la
+          bande. Les cibles jaunes montrent toujours l’atténuation avec la
+          distance.
+        </p>
+        <ul id="scene-legend" class="scene-legend">
+          <li id="legend-main">
+            <span class="swatch swatch-main"></span>Lobe principal
+          </li>
+          <li id="legend-side">
+            <span class="swatch swatch-side"></span>Lobes secondaires
+          </li>
+          <li id="legend-back">
+            <span class="swatch swatch-back"></span>Lobe arrière
+          </li>
+          <li id="legend-omni" hidden>
+            <span class="swatch swatch-side"></span>Bande horizon 360°
+          </li>
+          <li>
+            <span class="swatch swatch-target"></span>Cibles r0 / 2·r0 / 3·r0
+          </li>
+          <li>
+            <span class="swatch swatch-wall"></span>Mur occulteur «
+            antennes-wall »
+          </li>
+        </ul>
+        <p id="guide-count" class="guide-status"></p>
       </div>
       <div class="button-row">
         <label>Type</label>
@@ -125,13 +150,16 @@
         <output id="r0-value">10 km</output>
       </div>
       <div class="button-row">
-        <button id="btn-attenuation">Atténuation r² : ON</button>
-        <button id="btn-occluder">Occulteur manager : OFF</button>
-        <button id="btn-query">Query cible (viewOf)</button>
+        <button id="btn-attenuation">
+          Fondu r² (alpha diminue avec r) : ON
+        </button>
+        <button id="btn-occluder">Mur occulteur du manager : OFF</button>
+        <button id="btn-query">Tester viewOf() sur la cible à r0</button>
       </div>
       <div class="button-row">
-        <button id="btn-view-sensor">Vue senseur</button>
-        <button id="btn-view-target">Vue cible</button>
+        <button id="btn-view-sensor">Vue d’ensemble (90 km)</button>
+        <button id="btn-view-target">Zoom sur la cible (20 km)</button>
+        <button id="btn-view-reset">Revenir à la vue de départ</button>
       </div>
       <div id="status">Chargement du prototype antenne…</div>
       <div id="query-results"></div>

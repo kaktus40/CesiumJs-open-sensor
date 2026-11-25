@@ -1,8 +1,9 @@
 # Todo — open-sensor
 
-État réconcilié le **24 novembre 2026**, après la suppression définitive de la
+État réconcilié le **25 novembre 2026**, après la suppression définitive de la
 surface legacy, l'exposition des fabriques `DetailedSensor.conic()` /
-`DetailedSensor.rectangular()` et la clôture du POC GPU measure-only. Les lots
+`DetailedSensor.rectangular()`, la clôture du POC GPU measure-only et la livraison
+des remises en état R1, R2 et R3. Les lots
 historiques sont résumés en fin de document : ils ne décrivent plus l'état
 courant et ne doivent pas être repris tels quels. Le POC est clos sans adoption
 du backend ; les cases GPU encore ouvertes sont conditionnées à une décision
@@ -14,8 +15,8 @@ explicite.
   le 22 novembre 2026 par remplacement forcé de la pointe distante (`2b6d6ac`).
   Depuis, les preuves du POC, la réconciliation de cette todo, la revue
   algorithmique, le cadrage du producteur et le protocole measure-only ont été
-  ajoutés. La branche locale est **en avance de 39 commits** sur
-  `origin/open-sensor/bootstrap` au 24 novembre 2026 (à vérifier avec
+  ajoutés, puis R1, R2 et R3. La branche locale est **en avance de 42 commits**
+  sur `origin/open-sensor/bootstrap` au 25 novembre 2026 (à vérifier avec
   `git rev-list --count origin/open-sensor/bootstrap..HEAD`) ; aucun push ni
   merge n'est effectué depuis. Le détail des lots reste dans `docs/work-log/`.
   L'ancienne version est conservée sur `legacy/cesium-sensors-legacy` et sur le
@@ -36,12 +37,12 @@ explicite.
   options 1 (terrain) et 2 (occlusion 3D Tiles), aucune assertion e2e dépendante
   du timing ou de la première frame.
 - Validations : `npm run lint`, `npm run preflight`, `npx prettier --check .` et
-  `git diff --check` sont verts sur `open-sensor/bootstrap`. `npm test` y est
-  instable : **246/0** lors d'un rejeu, puis **245/1** sur trois rejeus
-  consécutifs ; l'échec `DetailedSensorVisualizer rendering / adds and removes
-the volume primitive with its entity` est préexistant et reproduit sur
-  `d12733a`. Les résultats `build` / `test:e2e` **38/38** / `docs` du 23
-  novembre restent la dernière référence complète connue.
+  `git diff --check` sont verts sur `open-sensor/bootstrap`. `npm test` est
+  désormais stable à **313/313** ; l'instabilité historique de
+  `DetailedSensorVisualizer rendering / adds and removes the volume primitive
+with its entity` (246/0 puis 245/1) et les anciens résultats `test:e2e`
+  **38/38** ne décrivent plus l'état courant. La dernière référence e2e est
+  donnée dans la section « État courant » ci-dessous.
 - Outillage nettoyé le 21 novembre : suppression de la configuration Karma et
   des bundles de test jamais utilisés (le runner Node fait foi), retrait du
   script `build:release` et de la déclaration `types` sans fichier généré,
@@ -84,17 +85,18 @@ the volume primitive with its entity` est préexistant et reproduit sur
 | 9     | Senseur dédié aux lobes d’antennes téléphoniques                               | Fait               | ADR-0011 amendée, types `antenna` / `omni`, prototype dédié et matériau r² isolé, sans ADR rouverte                            |
 | 10    | POC GPU measure-only                                                           | Clos               | G4 KO, G5 négative requalifiée, G6 non ouverte, ADR-0018 cadrée ; backend non adopté, worktree supprimé, branche gardée        |
 | 11    | Routage des prototypes et page d’accueil                                       | Fait               | `/` sert l'accueil, les scènes restent sous `/prototype/`, les anciennes URL racines redirigent ; liens corrigés et testés     |
-| 12    | Régression d’occlusion visible dans la scène pylônes                           | À faire            | Remise en état R1 : mur, bâtiments 3D et relief ; voir la section dédiée ci-dessous                                            |
-| 13    | Ergonomie de la page antennes                                                  | Partiellement fait | Remise en état R2 : navigation et guide communs livrés ; repères dans la scène encore à finaliser                              |
-| 14    | Fiabilité des captures e2e et des rapports générés                             | À faire            | Remise en état R3 : `globe.tilesLoaded` en suite complète et rapport écrasé par un run incomplet                               |
+| 12    | Régression d’occlusion visible dans la scène pylônes                           | Fait               | R1 : la décision CPU de premier hit est publiée au shader via une texture interne par senseur ; e2e visuel des trois familles  |
+| 13    | Ergonomie de la page antennes                                                  | Fait               | R2 : légende, repères de lobes, guide conditionné, libellés explicites, `viewOf()` dans `#status` et retour à la vue de départ |
+| 14    | Fiabilité des captures e2e et des rapports générés                             | Fait               | R3 : caméra fixe, `terrainRefinementReady`, trois frames stables et archive conditionnée à une exécution recevable             |
 
 ## Remises en état consignées le 24 novembre 2026
 
 Ces constats viennent du lancement des prototypes servis par `server.js`. Le
-routage et l'accueil sont traités dans la foulée ; **aucun correctif de la
-bibliothèque n'est appliqué**. Les cases ouvertes décrivent le travail à mener
-et ses critères d'acceptation ; elles ne rouvrent ni le POC GPU, ni l'ADR-0008,
-ni l'ADR-0012.
+routage et l'accueil ont d'abord été traités sans correctif de la bibliothèque.
+Le choix ultérieur « R1 + R2 + R3 » a levé cette consigne pour ces trois
+remises en état : R1 modifie `src/` (publication CPU au rendu), R2 reste local
+à `prototype/` et R3 ne touche que le test e2e. Aucune de ces remises ne rouvre
+le POC GPU, l'ADR-0008 ou l'ADR-0012, et aucune campagne GPU n'est relancée.
 
 - [x] **Routage et accueil** — `server.js` sert désormais `index.html` sous
       `/`, conserve l'index sous `/prototype/index.html` et redirige les cinq
@@ -108,54 +110,46 @@ ni l'ADR-0012.
       placé au même endroit dans `#toolbar`. Le test e2e vérifie le nombre et
       la cible des liens, la structure commune, l'accessibilité des scènes et
       les redirections.
-- [ ] **R1 — régression d'occlusion visible dans la scène pylônes.** Symptôme :
-      dans `prototype/pylones.html`, les volumes traversent le mur opaque, les
-      bâtiments 3D et la crête du relief, alors que `viewOf()` rapporte bien
-      l'occlusion dans les tests ciblés. Auditer dans cet ordre : 1. le câblage du prototype (`prototype/main.js`) : options du
-      `DetailedSensorVisualizer`, `addOccluder(buildingEntity)`,
-      `attachTilesetToManager()`, `setTerrainOcclusion()` et boutons ON/OFF —
-      vérifier que registres, samplers et versions atteignent bien le
-      `SensorManager` puis chaque `DetailedSensorVolume` ; 2. le shader de frontière (`src/core/ShaderOccluderSet.js`,
-      `src/core/SensorBoundaryShader.js`, `src/DetailedSensorVolume.js`) :
-      sélection des occulteurs analytiques, passage monde → local, texture
-      d'horizon, découpage du volume **et** du liseré ; 3. les samplers `src/core/TerrainOcclusion.js` et
-      `src/core/Tiles3DOcclusion.js` : cohérence entre la décision CPU de
-      `viewOf()` et le masque envoyé au rendu, sur la même carte d'horizon.
-      Critères : vue fixe sans hasard ni timing, aucun pixel de volume ni de
-      liseré derrière le mur ou les bâtiments, crête du relief qui coupe le
-      faisceau dans la vue par défaut, décision `viewOf()` identique au rendu
-      pour les trois familles (entité, terrain, 3D Tiles), test e2e de
-      non-régression visuelle ajouté et suite complète verte.
-- [ ] **R2 — page antennes encore peu lisible.** Fait dans la foulée du
-      routage : navigation commune avec la scène pylônes et panneau « Que
-      regarder ? » décrivant lobe principal, lobes secondaires, lobe arrière,
-      repères à `r0`/`2·r0`/`3·r0` et rôle de l'occulteur. Reste à rendre ces
-      repères identifiables directement dans la scène (étiquettes ou couleurs
-      légendées), à expliciter l'effet de chaque bouton (`btn-attenuation`,
-      `btn-occluder`, `btn-query`, `btn-view-sensor`, `btn-view-target`), à
-      afficher l'état courant de `viewOf()` avec `occludedBy` et à prévoir un
-      retour à la vue de départ, pour `antenna` comme pour `omni`. Le matériau
-      r² reste local à `prototype/antennes.js` et n'entre dans aucun shader de
-      `src/`. Critères : un utilisateur nomme le phénomène visible en moins
-      d'une minute sans documentation, les transitions ON/OFF sont visibles
-      dans la scène et dans `#status`, les cinq tests e2e de
-      `tests/e2e/antennes.spec.js` restent verts.
-- [ ] **R3 — fiabilité des captures e2e et des rapports générés.** Symptômes :
-      `tests/e2e/performance-visual-metrics.spec.js` échoue en suite complète
-      sur `globe.tilesLoaded` alors qu'il passe isolément (délai porté de 10 s
-      à 30 s sans relâcher la condition d'échec), et
-      `docs/performance/runs/visual-metrics.json` a été écrasé par un run
-      incomplet (canvas 1280×720, `tilesLoaded: false`) au lieu des 1920×1080
-      archivés. Rendre la fin de chargement déterministe (caméra ou fixture
-      fixe, attente explicite de stabilisation, pas un simple allongement du
-      délai), n'écraser le rapport archivé qu'après une exécution complète
-      recevable, restaurer la référence du 23 novembre avant publication et
-      rejouer deux fois la suite e2e complète. Deux suites complètes sont vertes
-      (24 et 25 novembre, 43/43) et la référence du 23 novembre a été restaurée,
-      mais l'écrasement du rapport reste manuel et la fin de chargement n'est
-      pas encore déterministe. Critères : suite verte de façon reproductible,
-      rapport conforme à l'exécution qui l'a produit, aucune métrique comparant
-      des états de chargement différents.
+- [x] **R1 — régression d'occlusion visible dans la scène pylônes.** Causes
+      identifiées : le lot analytique du shader ignorait les murs triangulés et
+      les proxies 3D Tiles, et le prélèvement `NEAREST` de la carte d'horizon
+      divergeait de l'interpolation CPU. Retenu : publier la **décision CPU de
+      premier hit** au fragment shader, sans backend GPU ni nouvelle API
+      publique. `DetailedSensor._firstHitInfo()` alimente `_sceneHits`, une
+      grille encodée sur la même trame que V (distance 16 bits + famille sur 1
+      octet). `DetailedSensorVolume` la téléverse dans une texture **interne
+      par senseur**, échantillonnée en `NEAREST` ; le shader découpe le volume
+      et dessine un liseré prioritaire. Aucun buffer n'est partagé avec Cesium,
+      `viewOf()` reste synchrone et la publication CPU reste obligatoire.
+      Critères vérifiés par `tests/e2e/r1-occlusion-visible.spec.js` : vue
+      fixe, A/B sur `u_sceneHitEnabled` à maillage figé, `sans.vert > 0`,
+      `avec.vert === 0`, `avec` avec liseré et `sans` sans liseré, pour les
+      trois familles (entité, terrain, 3D Tiles).
+- [x] **R2 — page antennes encore peu lisible.** Légende et repères ajoutés
+      dans la scène (lobe principal, lobes secondaires, lobe arrière, bande
+      horizon 360°, cibles et mur), guide conditionné à `antenna` / `omni`,
+      libellés de boutons explicites, état `viewOf()` avec `occludedBy`
+      affiché dans `#status` et bouton `#btn-view-reset` restaurant la vue de
+      départ. `r0` ne reconstruit pas le senseur quand l'occulteur est OFF.
+      Le matériau r² reste local à `prototype/antennes.js` : aucun shader de
+      `src/` n'est modifié pour R2. Critères vérifiés : transitions ON/OFF
+      visibles dans la scène et dans `#status`, `errors === []`, et
+      `tests/e2e/antennes.spec.js` vert **7/7** (5 tests existants + 2 tests
+      R2).
+- [x] **R3 — fiabilité des captures e2e et des rapports générés.** Symptômes
+      traités : `globe.tilesLoaded` retombait à faux en suite complète et un
+      run incomplet écrasait l'archive 1920×1080 du 23 novembre. La caméra est
+      désormais fixée sur la fixture, l'attente passe par
+      `terrainRefinementReady` puis **trois frames consécutives** avec
+      `globe.tilesLoaded`, sans délai fixe ni dépendance à la première frame.
+      Le rapport de run est écrit sous `.tmp/visual/...` ; l'archive
+      `docs/performance/runs/visual-metrics.json` n'est remplacée que si
+      `OPEN_SENSOR_VISUAL_METRICS_REPORT` est posée, après toutes les
+      assertions **et** le contrôle de résolution, ce qui supprime toute
+      restauration manuelle. Le viewport standard reste 1280×720 sous
+      SwiftShader : le forçage 1920×1080 échoue (`tilesLoaded` faux à l'échelle
+      1, 81 % de pixels éloignés). Critères vérifiés : test isolé vert,
+      archive non réécrite, suite e2e complète reproductible.
 
 ## Consolidation sur la branche principale — 25 novembre 2026
 
@@ -181,19 +175,16 @@ Vérifié depuis la branche principale le 25 novembre :
   **Pylônes** et **Antennes**, les deux clics ouvrent les scènes, les statuts
   atteignent « Prêt », la navigation courante et le guide sont présents, le
   retour à l'accueil fonctionne, aucune erreur console.
-- e2e ciblé `tests/e2e/antennes.spec.js` : 5/5.
-- Suite e2e complète rejouée le 25 novembre : **43/43** en 10,9 min, sans
-  échec de `globe.tilesLoaded`. Le rapport
-  `docs/performance/runs/visual-metrics.json` a été restauré après le run
-  (référence 1920×1080 du 23 novembre).
+- e2e ciblés : `tests/e2e/antennes.spec.js` **7/7**,
+  `tests/e2e/r1-occlusion-visible.spec.js` **1/1** et
+  `tests/e2e/performance-visual-metrics.spec.js` **1/1**.
+- Suite e2e complète rejouée le 25 novembre : **46/46** en 13,1 min, sans échec
+  de `globe.tilesLoaded`. Le rapport `docs/performance/runs/visual-metrics.json`
+  n'est plus restauré manuellement : l'archive 1920×1080 du 23 novembre reste
+  intacte tant que `OPEN_SENSOR_VISUAL_METRICS_REPORT` n'est pas posée.
 
-En attente :
-
-1. R3 : rendre la fin de chargement déterministe et n'écraser le rapport
-   archivé qu'après une exécution recevable, au lieu d'une restauration
-   manuelle.
-2. R1 et R2 restent ouvertes ; aucun correctif de `src/` n'est à appliquer dans
-   le cadre de cette remise en état.
+En attente : aucune. R1, R2 et R3 sont livrés, la suite complète est verte et le
+worktree est propre après le commit local.
 
 ## Révision du dessin de V avec GPU compute — point fondamental
 

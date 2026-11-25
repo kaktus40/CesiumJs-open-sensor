@@ -6,6 +6,7 @@ const {
   BoundingSphere = Cesium.BoundingSphere,
   Cartesian2 = Cesium.Cartesian2,
   Cartesian3 = Cesium.Cartesian3,
+  Cartesian4 = Cesium.Cartesian4,
   ColorGeometryInstanceAttribute = Cesium.ColorGeometryInstanceAttribute,
   ComponentDatatype = Cesium.ComponentDatatype,
   defined = Cesium.defined,
@@ -136,6 +137,35 @@ function releaseHorizonTexture(context, key) {
 }
 
 /**
+ * Texture interne d'un senseur pour la décision CPU de premier hit. Elle est
+ * possédée par le volume : aucun buffer n'est partagé avec Cesium ni avec un
+ * autre volume. L'échantillonnage est `NEAREST` pour coller à la direction de
+ * la grille CPU plutôt qu'à une interpolation inventée côté GPU.
+ * @private
+ */
+function createSceneHitTexture(context, publication) {
+  return new Texture({
+    context: context,
+    width: publication.width,
+    height: publication.height,
+    pixelFormat: PixelFormat.RGBA,
+    pixelDatatype: PixelDatatype.UNSIGNED_BYTE,
+    flipY: false,
+    sampler: new Sampler({
+      wrapS: TextureWrap.CLAMP_TO_EDGE,
+      wrapT: TextureWrap.CLAMP_TO_EDGE,
+      minificationFilter: TextureMinificationFilter.NEAREST,
+      magnificationFilter: TextureMagnificationFilter.NEAREST,
+    }),
+    source: {
+      width: publication.width,
+      height: publication.height,
+      arrayBufferView: publication.data,
+    },
+  });
+}
+
+/**
  * Qualité de rendu d'un volume (P12.1).
  *
  * `HIGH` conserve strictement le découpage et le liseré P11.11d. `AUTO` réduit
@@ -213,6 +243,8 @@ export function DetailedSensorVolume(options = {}) {
   this._horizonMap = undefined;
   this._horizonEncoding = undefined;
   this._horizonShareKey = undefined;
+  this._sceneHitPublication = undefined;
+  this._sceneHitTexture = undefined;
   // Dernière valeur écrite sur primitive.show : évite d'écraser un masquage
   // manuel (tests e2e, outils d'inspection) tant que l'état calculé est stable.
   this._renderEnabled = undefined;
@@ -221,6 +253,7 @@ export function DetailedSensorVolume(options = {}) {
 
   if (this._useContext) {
     this._horizonTexture = createMaskPlaceholder(this._context);
+    this._sceneHitTexture = createMaskPlaceholder(this._context);
   }
 }
 
@@ -334,6 +367,14 @@ DetailedSensorVolume.prototype._createUniforms = function () {
     uniforms.u_terrainHorizonRange = new Cartesian2(0.0, 1.0);
     uniforms.u_terrainHorizonRadius = 1.0;
     uniforms.u_terrainHorizonEpsilon = 1e-4;
+    uniforms.u_sceneHitEnabled = false;
+    uniforms.u_sceneHitTexture = this._sceneHitTexture;
+    uniforms.u_sceneHitClockRange = new Cartesian4(0.0, 1.0, 0.0, 1.0);
+    uniforms.u_sceneHitAxis = Cartesian3.clone(Cesium.Cartesian3.UNIT_Z);
+    uniforms.u_sceneHitEast = Cartesian3.clone(Cesium.Cartesian3.UNIT_X);
+    uniforms.u_sceneHitNorth = Cartesian3.clone(Cesium.Cartesian3.UNIT_Y);
+    uniforms.u_sceneHitMaxDistance = 1.0;
+    uniforms.u_sceneHitWorldScale = 1.0;
   }
   return uniforms;
 };
@@ -383,6 +424,59 @@ DetailedSensorVolume.prototype._uploadHorizonTexture = function (
   this._disposeHorizonTexture();
   this._horizonTexture = acquireHorizonTexture(this._context, encoded, key);
   this._horizonShareKey = key;
+};
+
+DetailedSensorVolume.prototype._disposeSceneHitTexture = function () {
+  const texture = this._sceneHitTexture;
+  if (
+    defined(texture) &&
+    !(typeof texture.isDestroyed === "function" && texture.isDestroyed())
+  ) {
+    texture.destroy();
+  }
+  this._sceneHitTexture = undefined;
+};
+
+/**
+ * Publie le champ CPU de premier hit au fragment shader. C'est le seul chemin
+ * par lequel un mur triangulé, un proxy 3D Tiles ou la crête interpolated par
+ * le CPU peuvent découper le rendu : la texture ne contient que des décisions
+ * déjà prises par `viewOf()` et par le maillage V.
+ * @private
+ */
+DetailedSensorVolume.prototype._applySceneHits = function (uniforms) {
+  if (!this._useContext || !uniforms) {
+    return;
+  }
+  const sensor = this._sensor;
+  const publication =
+    typeof sensor.getSceneHitPublication === "function"
+      ? sensor.getSceneHitPublication()
+      : undefined;
+  const enabled = Boolean(
+    publication && publication.data && publication.data.length > 0,
+  );
+  uniforms.u_sceneHitEnabled = enabled;
+  if (!enabled) {
+    uniforms.u_sceneHitTexture = this._sceneHitTexture;
+    return;
+  }
+  if (publication !== this._sceneHitPublication) {
+    this._disposeSceneHitTexture();
+    this._sceneHitTexture = createSceneHitTexture(this._context, publication);
+    this._sceneHitPublication = publication;
+  }
+  const basis = publication.basis;
+  uniforms.u_sceneHitAxis = basis[2];
+  uniforms.u_sceneHitEast = basis[0];
+  uniforms.u_sceneHitNorth = basis[1];
+  uniforms.u_sceneHitClockRange.x = publication.clockMin;
+  uniforms.u_sceneHitClockRange.y = publication.clockSpan;
+  uniforms.u_sceneHitClockRange.z = publication.elevationMin;
+  uniforms.u_sceneHitClockRange.w = publication.elevationSpan;
+  uniforms.u_sceneHitMaxDistance = publication.maximumDistance;
+  uniforms.u_sceneHitWorldScale = publication.worldScale;
+  uniforms.u_sceneHitTexture = this._sceneHitTexture;
 };
 
 /**
@@ -552,6 +646,7 @@ DetailedSensorVolume.prototype._applyUniforms = function () {
   }
 
   this._applyTerrainHorizon(uniforms);
+  this._applySceneHits(uniforms);
 };
 
 /**
@@ -582,6 +677,8 @@ DetailedSensorVolume.prototype.destroy = function () {
   this._destroyed = true;
   this._removePrimitive();
   this._disposeHorizonTexture();
+  this._disposeSceneHitTexture();
+  this._sceneHitPublication = undefined;
   this._horizonMap = undefined;
   this._horizonEncoding = undefined;
 };

@@ -234,3 +234,131 @@ test(
   },
   { timeout: READY_TIMEOUT },
 );
+
+test(
+  "la légende, les repères et le statut viewOf() s'adaptent à antenna et omni",
+  async ({ page }) => {
+    test.setTimeout(READY_TIMEOUT);
+    await page.goto("/prototype/antennes.html");
+    await waitForReady(page, "antenna");
+    await waitForRenderedFrame(page);
+
+    await expect(page.locator("#scene-legend")).toBeVisible();
+    await expect(page.locator("#guide-antenna")).toBeVisible();
+    await expect(page.locator("#guide-omni")).toBeHidden();
+    await expect(page.locator("#legend-side")).toBeVisible();
+    await expect(page.locator("#legend-back")).toBeVisible();
+    await expect(page.locator("#legend-omni")).toBeHidden();
+    await expect(page.locator("#guide-count")).toContainText("3 repères");
+    await expect(page.locator("#status")).toContainText("viewOf(cible r0)");
+    await expect(page.locator("#status")).toContainText("occludedBy aucun");
+    await expect(page.locator("#btn-attenuation")).toContainText("Fondu r²");
+    await expect(page.locator("#btn-occluder")).toContainText("Mur occulteur");
+    await expect(page.locator("#btn-query")).toContainText("viewOf()");
+
+    const antenna = await page.evaluate(() => {
+      const prototype = window.openSensorAntennas;
+      const mur = prototype.markerEntities.find(
+        (entity) => entity.id === "antennes-wall-label",
+      );
+      const show = mur.label.show;
+      return {
+        ids: prototype.markerEntities.map((entity) => entity.id),
+        murVisible:
+          typeof show.getValue === "function" ? show.getValue() : show,
+        errors: prototype.errors,
+      };
+    });
+    expect(antenna.ids).toContain("antennes-lobe-main");
+    expect(antenna.ids).toContain("antennes-lobe-side-pos-1");
+    expect(antenna.ids).toContain("antennes-lobe-side-neg-1");
+    expect(antenna.ids).toContain("antennes-lobe-back");
+    expect(antenna.ids).toContain("antennes-wall-label");
+    expect(antenna.murVisible).toBe(false);
+
+    await page.click("#btn-occluder");
+    await expect(page.locator("#status")).toContainText("occulteur ON");
+    await expect(page.locator("#status")).toContainText(
+      "occludedBy entity/antennes-wall",
+    );
+    const murActif = await page.evaluate(() => {
+      const mur = window.openSensorAntennas.markerEntities.find(
+        (entity) => entity.id === "antennes-wall-label",
+      );
+      return mur.label.show.getValue();
+    });
+    expect(murActif).toBe(true);
+
+    await page.click('input[name="antenna-type"][value="omni"]');
+    await waitForReady(page, "omni");
+    await expect(page.locator("#guide-omni")).toBeVisible();
+    await expect(page.locator("#guide-antenna")).toBeHidden();
+    await expect(page.locator("#legend-omni")).toBeVisible();
+    await expect(page.locator("#legend-side")).toBeHidden();
+    await expect(page.locator("#legend-back")).toBeHidden();
+    await expect(page.locator("#status")).toContainText("Prêt — omni");
+
+    const omni = await page.evaluate(() => {
+      const prototype = window.openSensorAntennas;
+      return {
+        ids: prototype.markerEntities.map((entity) => entity.id),
+        errors: prototype.errors,
+      };
+    });
+    expect(omni.ids).toContain("antennes-omni-0");
+    expect(omni.ids.some((id) => id.startsWith("antennes-lobe-"))).toBe(false);
+    expect(omni.errors).toEqual([]);
+  },
+  { timeout: READY_TIMEOUT },
+);
+
+test(
+  "le bouton de retour restaure exactement la vue de départ",
+  async ({ page }) => {
+    test.setTimeout(READY_TIMEOUT);
+    await page.goto("/prototype/antennes.html");
+    await waitForReady(page, "antenna");
+
+    const lireCamera = () =>
+      page.evaluate(() => {
+        const { viewer } = window.openSensorAntennas;
+        const position = viewer.camera.positionWC;
+        const direction = viewer.camera.directionWC;
+        return {
+          position: [position.x, position.y, position.z],
+          direction: [direction.x, direction.y, direction.z],
+        };
+      });
+
+    const depart = await lireCamera();
+    await page.click("#btn-view-target");
+    await waitForRenderedFrame(page);
+    const zoom = await lireCamera();
+    const deplacement = Math.max(
+      ...zoom.position.map((value, index) =>
+        Math.abs(value - depart.position[index]),
+      ),
+    );
+    expect(deplacement).toBeGreaterThan(1000);
+
+    await page.click("#btn-view-reset");
+    await waitForRenderedFrame(page);
+    const retour = await lireCamera();
+    const ecartPosition = Math.max(
+      ...retour.position.map((value, index) =>
+        Math.abs(value - depart.position[index]),
+      ),
+    );
+    const ecartDirection = Math.max(
+      ...retour.direction.map((value, index) =>
+        Math.abs(value - depart.direction[index]),
+      ),
+    );
+    expect(ecartPosition).toBeLessThan(0.01);
+    expect(ecartDirection).toBeLessThan(1e-6);
+    expect(await page.evaluate(() => window.openSensorAntennas.errors)).toEqual(
+      [],
+    );
+  },
+  { timeout: READY_TIMEOUT },
+);

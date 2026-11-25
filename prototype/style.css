@@ -137,6 +137,50 @@ body {
   color: #aebfd0;
 }
 
+.scene-legend {
+  margin: 7px 0 2px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.scene-legend li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 0;
+  color: #c3d3e2;
+}
+
+/* `display: flex` ci-dessus l'emporte sur la règle UA de [hidden]. */
+.scene-guide [hidden] {
+  display: none;
+}
+
+.swatch {
+  flex: 0 0 12px;
+  width: 12px;
+  height: 4px;
+  border-radius: 2px;
+  background: #59c2ff;
+}
+
+.swatch-side {
+  background: #7ae7c7;
+}
+
+.swatch-back {
+  background: #ff7b9c;
+}
+
+.swatch-target {
+  background: #ffd166;
+}
+
+.swatch-wall {
+  background: #ff9f1c;
+}
+
 #etat {
   padding: 8px 12px;
   color: #d8ecff;

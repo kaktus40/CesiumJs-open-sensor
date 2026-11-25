@@ -76,6 +76,19 @@ export function createSensorShaderSources(useContext) {
     uniform vec2 u_terrainHorizonRange; // x élévation min, y amplitude
     uniform float u_terrainHorizonRadius;
     uniform float u_terrainHorizonEpsilon;
+
+    // Décision CPU de premier hit publiée sur la grille de V. Elle couvre
+    // toutes les familles d'occulteurs (entités, terrain, 3D Tiles) et évite
+    // que le shader puisse voir un mur triangulé ou un proxy ignoré du lot
+    // analytique. Aucun ray-marching par fragment.
+    uniform bool u_sceneHitEnabled;
+    uniform sampler2D u_sceneHitTexture;
+    uniform vec4 u_sceneHitClockRange; // min clock, span, min élévation, span
+    uniform vec3 u_sceneHitAxis;
+    uniform vec3 u_sceneHitEast;
+    uniform vec3 u_sceneHitNorth;
+    uniform float u_sceneHitMaxDistance;
+    uniform float u_sceneHitWorldScale;
 `
     : "";
   const horizonFunctions = useContext
@@ -127,6 +140,57 @@ export function createSensorShaderSources(useContext) {
       }
       return dominant / distance;
     }
+
+    // Compare la distance du fragment à la décision CPU stockée dans la
+    // texture. RG encode une distance locale sur 16 bits, B la famille du
+    // bloqueur (0 = aucun, 1 = entité, 2 = terrain, 3 = 3D Tiles).
+    float firstSceneHit(vec3 directionWC, float worldDistance) {
+      vec3 direction = normalize(directionWC);
+      float elevation = asin(clamp(dot(direction, u_sceneHitAxis), -1.0, 1.0));
+      float azimuth = atan(
+        dot(direction, u_sceneHitNorth),
+        dot(direction, u_sceneHitEast)
+      );
+      // Les motifs wrap peuvent placer clockMin hors de [0, 2pi] : ramener
+      // l'azimut dans la plage couverte par la texture. Hors grille, aucun hit
+      // n'est publié (le texture clamping pourrait en inventer un).
+      float clockSpan = u_sceneHitClockRange.y;
+      float elevationSpan = u_sceneHitClockRange.w;
+      float offset = mod(
+        azimuth - u_sceneHitClockRange.x,
+        6.283185307179586
+      );
+      if (offset < 0.0) {
+        offset += 6.283185307179586;
+      }
+      if (offset > clockSpan) {
+        return 2.0;
+      }
+      float elevationOffset =
+        (elevation - u_sceneHitClockRange.z) / max(elevationSpan, 1e-6);
+      if (elevationOffset < 0.0 || elevationOffset > 1.0) {
+        return 2.0;
+      }
+      vec4 cell = texture(
+        u_sceneHitTexture,
+        vec2(offset / max(clockSpan, 1e-6), elevationOffset)
+      );
+      // Le canal B porte un code sur 1 octet : le comparer après quantification
+      // sur 8 bits, pas à une valeur normalisée arbitraire.
+      float famille = floor(cell.b * 255.0 + 0.5);
+      if (famille < 0.5) {
+        return 2.0;
+      }
+      float encoded =
+        floor(cell.r * 255.0 + 0.5) * 256.0 +
+        floor(cell.g * 255.0 + 0.5);
+      float localHit = encoded / 65535.0 * u_sceneHitMaxDistance;
+      float localDistance = worldDistance / u_sceneHitWorldScale;
+      if (localDistance <= localHit || localDistance <= 1e-6) {
+        return 2.0;
+      }
+      return localHit / localDistance;
+    }
 `
     : "";
   const horizonBlock = useContext
@@ -134,6 +198,10 @@ export function createSensorShaderSources(useContext) {
       if (u_terrainEnabled) {
         vec3 rayWC = pointWC - u_sensorOriginWC;
         tTerrain = min(tTerrain, firstTerrainHorizonHit(rayWC, length(rayWC)));
+      }
+      if (u_sceneHitEnabled) {
+        vec3 rayWC = pointWC - u_sensorOriginWC;
+        tScene = min(tScene, firstSceneHit(rayWC, length(rayWC)));
       }
 `
     : "";
@@ -148,12 +216,36 @@ export function createSensorShaderSources(useContext) {
             pointWC - u_sensorOriginWC,
             horizonDominant
           );
-          if (isOnBoundary(horizonDelta) && tTerrain <= tOccluder) {
+          if (
+            isOnBoundary(horizonDelta) &&
+            tTerrain <= tOccluder &&
+            tTerrain <= tScene
+          ) {
             out_FragColor = u_intersectionColor;
             return;
           }
         }
     `
+    : "";
+  const sceneHitOutline = useContext
+    ? `
+        // Liseré de la décision CPU publiée : prioritaire sur les liserés
+        // analytiques dès qu'un mur, un bâtiment ou la crête arrive avant.
+        // isOnBoundary() suppose un champ analytique lisse ; le champ CPU est
+        // quantifié par texel. On utilise donc directement la dérivée écran de
+        // tScene pour garder un liseré de u_intersectionWidth pixels.
+        float sceneDelta = max(abs(dFdx(tScene)), abs(dFdy(tScene)));
+        float sceneBand = u_intersectionWidth * sceneDelta;
+        if (
+          u_sceneHitEnabled &&
+          tScene <= tOccluder &&
+          tScene <= tTerrain &&
+          abs(tScene - 1.0) <= max(sceneBand, 1e-5)
+        ) {
+          out_FragColor = u_intersectionColor;
+          return;
+        }
+`
     : "";
   const vertexShaderSource = `
     in vec3 position3DHigh;
@@ -409,6 +501,7 @@ ${horizonFunctions}
       // occluders analytiques, comme la requête viewOf().
       float tOccluder = 2.0;
       float tTerrain = 2.0;
+      float tScene = 2.0;
       if (u_shaderOccluders) {
         tOccluder = firstOccluderHit(pointWC - u_sensorOriginWC);
       }
@@ -422,7 +515,7 @@ ${horizonBlock}
       if (u_ellipsoidOcclusion && ellipsoidValue < 0.0) discard;
       // Premier bloqueur commun (objet ou relief) : tout fragment situé
       // au-delà est dans l'ombre et ne doit pas être rendu.
-      float tFirst = min(tOccluder, tTerrain);
+      float tFirst = min(tOccluder, min(tTerrain, tScene));
       if (tFirst < 0.99999) {
         discard;
       }
@@ -433,11 +526,13 @@ ${horizonOutline}
           out_FragColor = u_intersectionColor;
           return;
         }
-        // Liseré à la frontière du volume bloqué par le premier occluder,
-        // pourvu que le relief ne passe pas avant lui.
+${sceneHitOutline}
+        // Liseré à la frontière du volume bloqué par le premier occulteur
+        // analytique, pourvu que le relief ou le champ CPU ne passe pas avant.
         if (
           u_shaderOccluders &&
           tOccluder <= tTerrain &&
+          tOccluder <= tScene &&
           isOnBoundary(tOccluder - 1.0)
         ) {
           out_FragColor = u_intersectionColor;

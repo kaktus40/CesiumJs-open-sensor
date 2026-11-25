@@ -119,8 +119,13 @@ if (!Cesium) {
     manager: null,
     occluder: null,
     targetEntities: [],
+    markerEntities: [],
     queryResult: null,
   };
+  // Snapshot de la vue de départ, pris après le premier cadrage. Le bouton de
+  // retour restaure la position et l'orientation sans dépendre de la caméra
+  // verrouillée par `lookAt`.
+  let initialView = null;
 
   // Le manager possède le registre d'occulteurs et fournit les descripteurs
   // au senseur. Le même chemin alimente le maillage CPU et viewOf().
@@ -367,6 +372,170 @@ if (!Cesium) {
     });
   }
 
+  function removeMarkers() {
+    state.markerEntities.forEach((entity) => viewer.entities.remove(entity));
+    state.markerEntities = [];
+  }
+
+  /** Point du repère dans le repère local du senseur, ramené en monde. */
+  function localPointAt(clock, elevation, distance) {
+    const cosElevation = Math.cos(elevation);
+    const local = new Cartesian3(
+      cosElevation * Math.cos(clock) * distance,
+      cosElevation * Math.sin(clock) * distance,
+      Math.sin(elevation) * distance,
+    );
+    return Matrix4.multiplyByPoint(
+      state.sensor.modelMatrix,
+      local,
+      new Cartesian3(),
+    );
+  }
+
+  function addMarker(id, text, clock, elevation, colorCss) {
+    const color = Color.fromCssColorString(colorCss);
+    const entity = viewer.entities.add({
+      id: id,
+      position: localPointAt(
+        clock,
+        elevation,
+        Math.min(state.r0 * 0.8, MAXIMUM_RADIUS),
+      ),
+      point: {
+        pixelSize: 4.0,
+        color: color,
+      },
+      label: {
+        text: text,
+        font: "11px sans-serif",
+        fillColor: color,
+        outlineColor: Color.BLACK,
+        outlineWidth: 2,
+        style: LabelStyle.FILL_AND_OUTLINE,
+        pixelOffset: new Cartesian2(0.0, -12.0),
+        verticalOrigin: VerticalOrigin.BOTTOM,
+        showBackground: true,
+        backgroundColor: Color.BLACK.withAlpha(0.7),
+        disableDepthTestDistance: Number.POSITIVE_INFINITY,
+      },
+    });
+    state.markerEntities.push(entity);
+  }
+
+  /**
+   * Repères des centres de lobes, calculés avec les mêmes rapports que
+   * `antennaContours()` : les étiquettes désignent la géométrie réelle.
+   */
+  function updateMarkers() {
+    removeMarkers();
+    if (!state.sensor) {
+      return;
+    }
+    const vertical = CesiumMath.toRadians(state.verticalHalfAngleDeg);
+    const centrePrincipal = Math.PI * 0.5 - vertical * 0.5;
+    if (state.type === "omni") {
+      [0.0, 0.5, 1.0, 1.5].forEach((fraction, index) => {
+        addMarker(
+          `antennes-omni-${index}`,
+          "Bande horizon 360°",
+          fraction * Math.PI,
+          centrePrincipal,
+          "#7ae7c7",
+        );
+      });
+    } else {
+      const horizontal = CesiumMath.toRadians(state.horizontalHalfAngleDeg);
+      const largeurSecondaire = horizontal * SIDE_LOBE_RATIO;
+      const centreSecondaire = Math.PI * 0.5 - vertical * SIDE_LOBE_RATIO * 0.5;
+      addMarker(
+        "antennes-lobe-main",
+        "Lobe principal",
+        0.0,
+        centrePrincipal,
+        VOLUME_COLOR,
+      );
+      for (let i = 1; i <= state.sideLobeCount; i++) {
+        const centre = horizontal + i * 1e-3 + (2 * i - 1) * largeurSecondaire;
+        addMarker(
+          `antennes-lobe-side-pos-${i}`,
+          `Lobe secondaire +${i}`,
+          centre,
+          centreSecondaire,
+          "#7ae7c7",
+        );
+        addMarker(
+          `antennes-lobe-side-neg-${i}`,
+          `Lobe secondaire −${i}`,
+          -centre,
+          centreSecondaire,
+          "#7ae7c7",
+        );
+      }
+      addMarker(
+        "antennes-lobe-back",
+        "Lobe arrière",
+        Math.PI,
+        Math.PI * 0.5 - vertical * FRONT_TO_BACK_RATIO * 0.5,
+        "#ff7b9c",
+      );
+    }
+    const mur = viewer.entities.add({
+      id: "antennes-wall-label",
+      position: occluderPosition,
+      label: {
+        text: "Mur occulteur",
+        font: "11px sans-serif",
+        fillColor: Color.fromCssColorString("#ff9f1c"),
+        outlineColor: Color.BLACK,
+        outlineWidth: 2,
+        style: LabelStyle.FILL_AND_OUTLINE,
+        pixelOffset: new Cartesian2(0.0, -12.0),
+        verticalOrigin: VerticalOrigin.BOTTOM,
+        showBackground: true,
+        backgroundColor: Color.BLACK.withAlpha(0.7),
+        disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        show: state.occluderEnabled,
+      },
+    });
+    state.markerEntities.push(mur);
+    viewer.scene.requestRender();
+  }
+
+  /** Guide et légende adaptés au type et au nombre de cibles affichables. */
+  function updateGuide() {
+    const omni = state.type === "omni";
+    document.getElementById("guide-antenna").hidden = omni;
+    document.getElementById("guide-omni").hidden = !omni;
+    document.getElementById("legend-main").hidden = omni;
+    document.getElementById("legend-side").hidden = omni;
+    document.getElementById("legend-back").hidden = omni;
+    document.getElementById("legend-omni").hidden = !omni;
+    const cibles = [1, 2, 3].filter(
+      (factor) => state.r0 * factor <= MAXIMUM_RADIUS,
+    ).length;
+    document.getElementById("guide-count").textContent =
+      `${cibles} repère${cibles > 1 ? "s" : ""} de cible affiché${cibles > 1 ? "s" : ""} à ce r0.`;
+  }
+
+  /** État courant, avec le résultat viewOf() visible sans clic supplémentaire. */
+  function updateStatus() {
+    if (!state.sensor) {
+      return;
+    }
+    const triangles = state.sensor.getMesh().indices.length / 3;
+    const result = state.queryResult;
+    const viewOf = result
+      ? `viewOf(cible r0) : dans V ${result.inVolume ? "oui" : "non"}, ` +
+        `occluse ${result.occluded ? "oui" : "non"}, ` +
+        `occludedBy ${result.occludedBy ? `${result.occludedBy.kind}/${result.occludedBy.id}` : "aucun"}`
+      : "viewOf(cible r0) : en attente";
+    statusEl.textContent =
+      `Prêt — ${state.type}, ${triangles} triangles, ` +
+      `r0 = ${(state.r0 / 1000).toFixed(1).replace(".", ",")} km, ` +
+      `atténuation ${state.attenuation ? "ON" : "OFF"}, ` +
+      `occulteur ${state.occluderEnabled ? "ON" : "OFF"} — ${viewOf}`;
+  }
+
   function updateUniforms() {
     if (!state.primitive) {
       return;
@@ -398,10 +567,10 @@ if (!Cesium) {
     document.getElementById("r0-value").textContent =
       `${(state.r0 / 1000).toFixed(1).replace(".", ",")} km`;
     const attenuationBtn = document.getElementById("btn-attenuation");
-    attenuationBtn.textContent = `Atténuation r² : ${state.attenuation ? "ON" : "OFF"}`;
+    attenuationBtn.textContent = `Fondu r² (alpha diminue avec r) : ${state.attenuation ? "ON" : "OFF"}`;
     attenuationBtn.classList.toggle("active", !state.attenuation);
     const occluderBtn = document.getElementById("btn-occluder");
-    occluderBtn.textContent = `Occulteur manager : ${state.occluderEnabled ? "ON" : "OFF"}`;
+    occluderBtn.textContent = `Mur occulteur du manager : ${state.occluderEnabled ? "ON" : "OFF"}`;
     occluderBtn.classList.toggle("active", state.occluderEnabled);
   }
 
@@ -433,10 +602,36 @@ if (!Cesium) {
     viewer.scene.requestRender();
   }
 
+  function captureInitialView() {
+    initialView = {
+      position: Cartesian3.clone(viewer.camera.positionWC),
+      direction: Cartesian3.clone(viewer.camera.directionWC),
+      up: Cartesian3.clone(viewer.camera.upWC),
+    };
+  }
+
+  function resetView() {
+    if (!initialView) {
+      return;
+    }
+    // `lookAt` verrouille la caméra sur un repère local : `endTransform`
+    // restaure le repère monde avant d'appliquer la vue enregistrée.
+    viewer.camera.setView({
+      destination: initialView.position,
+      orientation: {
+        direction: initialView.direction,
+        up: initialView.up,
+      },
+      endTransform: Matrix4.IDENTITY,
+    });
+    viewer.scene.requestRender();
+  }
+
   function rebuild() {
     try {
       removePrimitive();
       removeTargets();
+      removeMarkers();
       if (state.sensor) {
         state.manager.removeSensor(state.sensor);
         if (typeof state.sensor.destroy === "function") {
@@ -455,15 +650,11 @@ if (!Cesium) {
       state.primitive = createAttenuationPrimitive(state.sensor);
       viewer.scene.primitives.add(state.primitive);
       updateTargets();
+      updateMarkers();
       updateControls();
-      state.queryResult = null;
-      queryResultsEl.innerHTML = "";
-      const triangles = state.sensor.getMesh().indices.length / 3;
-      statusEl.textContent =
-        `Prêt — ${state.type}, ${triangles} triangles, ` +
-        `r0 = ${(state.r0 / 1000).toFixed(1).replace(".", ",")} km, ` +
-        `atténuation ${state.attenuation ? "ON" : "OFF"}, ` +
-        `occulteur ${state.occluderEnabled ? "ON" : "OFF"}`;
+      updateGuide();
+      query();
+      updateStatus();
       viewer.scene.requestRender();
       return state.sensor;
     } catch (error) {
@@ -501,6 +692,7 @@ if (!Cesium) {
       `<div>Distance : ${result.distanceM === null ? "—" : `${(result.distanceM / 1000).toFixed(2)} km`}</div>` +
       `<div>Occulteur : ${result.occludedBy ? `${result.occludedBy.kind} / ${result.occludedBy.id}` : "aucun"}</div>` +
       `<div>Atténuation visuelle : ${attenuation.toFixed(3)}</div>`;
+    updateStatus();
     viewer.scene.requestRender();
     return result;
   }
@@ -550,8 +742,18 @@ if (!Cesium) {
     state.r0 = Number(r0Input.value) * 1000.0;
     document.getElementById("r0-value").textContent =
       `${(state.r0 / 1000).toFixed(1).replace(".", ",")} km`;
+    if (state.occluderEnabled) {
+      // Le maillage dépend de la position du mur : reconstruire dans ce cas.
+      rebuild();
+      return;
+    }
+    // Occulteur OFF : aucun rebuild, la version du maillage reste inchangée.
     updateUniforms();
     updateTargets();
+    updateMarkers();
+    updateGuide();
+    query();
+    updateStatus();
     viewer.scene.requestRender();
   });
 
@@ -559,6 +761,7 @@ if (!Cesium) {
     state.attenuation = !state.attenuation;
     updateUniforms();
     updateControls();
+    updateStatus();
     viewer.scene.requestRender();
   });
   document.getElementById("btn-occluder").addEventListener("click", () => {
@@ -571,6 +774,9 @@ if (!Cesium) {
   document
     .getElementById("btn-view-target")
     .addEventListener("click", () => setCameraView(20000.0));
+  document
+    .getElementById("btn-view-reset")
+    .addEventListener("click", resetView);
 
   window.openSensorAntennas = {
     viewer: viewer,
@@ -586,6 +792,9 @@ if (!Cesium) {
     },
     get occluder() {
       return state.occluder;
+    },
+    get markerEntities() {
+      return state.markerEntities;
     },
     get state() {
       return {
@@ -605,6 +814,7 @@ if (!Cesium) {
     rebuild: rebuild,
     query: query,
     setOccluder: setOccluder,
+    resetView: resetView,
     shaderSources: {
       vertex: MATERIAL_VERTEX_SHADER,
       fragment: MATERIAL_FRAGMENT_SHADER,
@@ -613,4 +823,5 @@ if (!Cesium) {
 
   rebuild();
   setCameraView(90000.0);
+  captureInitialView();
 }
