@@ -150,9 +150,12 @@ ni l'ADR-0012.
       fixe, attente explicite de stabilisation, pas un simple allongement du
       délai), n'écraser le rapport archivé qu'après une exécution complète
       recevable, restaurer la référence du 23 novembre avant publication et
-      rejouer deux fois la suite e2e complète. Critères : suite verte de façon
-      reproductible, rapport conforme à l'exécution qui l'a produit, aucune
-      métrique comparant des états de chargement différents.
+      rejouer deux fois la suite e2e complète. Deux suites complètes sont vertes
+      (24 et 25 novembre, 43/43) et la référence du 23 novembre a été restaurée,
+      mais l'écrasement du rapport reste manuel et la fin de chargement n'est
+      pas encore déterministe. Critères : suite verte de façon reproductible,
+      rapport conforme à l'exécution qui l'a produit, aucune métrique comparant
+      des états de chargement différents.
 
 ## Consolidation sur la branche principale — 25 novembre 2026
 
@@ -178,17 +181,19 @@ Vérifié depuis la branche principale le 25 novembre :
   **Pylônes** et **Antennes**, les deux clics ouvrent les scènes, les statuts
   atteignent « Prêt », la navigation courante et le guide sont présents, le
   retour à l'accueil fonctionne, aucune erreur console.
-- e2e ciblé `tests/e2e/antennes.spec.js` : 5/5 ; rapport
-  `docs/performance/runs/visual-metrics.json` intact (référence 1920×1080 du
-  23 novembre).
+- e2e ciblé `tests/e2e/antennes.spec.js` : 5/5.
+- Suite e2e complète rejouée le 25 novembre : **43/43** en 10,9 min, sans
+  échec de `globe.tilesLoaded`. Le rapport
+  `docs/performance/runs/visual-metrics.json` a été restauré après le run
+  (référence 1920×1080 du 23 novembre).
 
 En attente :
 
-1. Rejouer `npm run test:e2e` en entier. Le run du 24 novembre a été interrompu
-   après 13 tests sur 43, sans échec constaté ; restaurer le rapport de
-   métriques s'il est de nouveau écrasé.
-2. R1, R2 et R3 restent ouvertes ; aucun correctif de `src/` n'est à appliquer
-   dans le cadre de cette remise en état.
+1. R3 : rendre la fin de chargement déterministe et n'écraser le rapport
+   archivé qu'après une exécution recevable, au lieu d'une restauration
+   manuelle.
+2. R1 et R2 restent ouvertes ; aucun correctif de `src/` n'est à appliquer dans
+   le cadre de cette remise en état.
 
 ## Révision du dessin de V avec GPU compute — point fondamental
 
