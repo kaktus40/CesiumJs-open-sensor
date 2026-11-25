@@ -1,5 +1,10 @@
 # Qualification G3 — requête de visibilité globale
 
+> **Commandes historiques.** Les aliases `qualify:query` et `qualify:query:gpu`
+> ont été retirés de `package.json`. Les scripts `scripts/qualify-query.mjs` et
+> `scripts/qualify-query-gpu.mjs` subsistent et s'invoquent directement via
+> `node scripts/...` ; ce rapport reste une archive de la campagne close.
+
 ## Statut
 
 Porte G3 qualifiée le 23 novembre 2026. La qualification de référence est CPU et

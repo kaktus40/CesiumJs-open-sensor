@@ -1,5 +1,9 @@
 # Oracle révisé ADR-0015 révision 1
 
+> **Commandes historiques.** L'alias `benchmark:poc-oracle:revised` a été retiré
+> de `package.json`. Ce rapport reste une archive de la campagne close ; aucun
+> banc n'est relancé par défaut.
+
 ## Statut
 
 Lot 1 du [dossier d’implémentation](../technical/poc-gpu-implementation-dossier.md)

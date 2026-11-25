@@ -44,13 +44,13 @@ La cible CesiumJS enregistrée dans le nouveau `package.json` est `1.147.0`, ave
 - `npm run test:e2e` : 38/38 tests e2e Playwright passent ;
 - `npm run lint` : 0 erreur (eslint.config.js flat configuré) ;
 - `npm run docs` (JSDoc) génère la documentation sans erreur ;
-- `scripts/benchmark-getsensorsseeing.mjs` : 0.023/0.132/0.225/0.212 ms pour 1/100/400/500 senseurs.
+- `npm run benchmark` (`scripts/benchmark-visibility.mjs`) : visibilité CPU à 1/100/400/500 senseurs.
 
 ### P0 — prototype visuellement vérifiable (terminé)
 
 - `prototype/minimal.html` + `prototype/minimal.js` : scène minimale (1 capteur, caméra fixe, pas de 500 satellites, pas de fond atmosphérique) ;
-- Boutons occlusion ON/OFF avec captures `test-results/minimal-occlusion-on.png` / `minimal-occlusion-off.png` ;
-- `tests/e2e/minimal.spec.js` : 3 tests Playwright (capture OFF, capture ON, pas d'erreur shader WebGL).
+- Boutons occlusion ON/OFF vérifiés dans la scène minimale (les anciennes captures `test-results/minimal-occlusion-*.png` ne sont plus archivées) ;
+- `tests/e2e/minimal.spec.js` : 2 tests Playwright (chargement avec terrain et imagerie, absence d'erreur shader WebGL).
 
 ### P1 — contrôles développeur fiables (terminé)
 

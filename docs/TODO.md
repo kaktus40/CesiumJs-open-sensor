@@ -15,10 +15,10 @@ explicite.
   le 22 novembre 2026 par remplacement forcé de la pointe distante (`2b6d6ac`).
   Depuis, les preuves du POC, la réconciliation de cette todo, la revue
   algorithmique, le cadrage du producteur et le protocole measure-only ont été
-  ajoutés, puis R1, R2 et R3. La branche locale est **en avance de 42 commits**
-  sur `origin/open-sensor/bootstrap` au 25 novembre 2026 (à vérifier avec
-  `git rev-list --count origin/open-sensor/bootstrap..HEAD`) ; aucun push ni
-  merge n'est effectué depuis. Le détail des lots reste dans `docs/work-log/`.
+  ajoutés, puis R1, R2 et R3. La branche locale reste en avance sur
+  `origin/open-sensor/bootstrap` ; le compte exact se lit avec
+  `git rev-list --count origin/open-sensor/bootstrap..HEAD`. Aucun push ni merge
+  n'est effectué depuis. Le détail des lots reste dans `docs/work-log/`.
   L'ancienne version est conservée sur `legacy/cesium-sensors-legacy` et sur le
   tag `legacy`.
 - API publique : `DetailedSensor` et ses fabriques `conic()` / `rectangular()`,
@@ -66,30 +66,31 @@ with its entity` (246/0 puis 245/1) et les anciens résultats `test:e2e`
   3D ou le relief, et la page antennes ne dit pas ce qu'il faut observer. Le
   routage est corrigé : l'accueil à `/` ne propose que **Pylônes** et
   **Antennes**, et les deux scènes ont la même navigation et le même panneau
-  « Que regarder ? ». Les deux regressions restantes sont inscrites dans la
-  section « Remises en état » ci-dessous, sans correctif de `src/`.
+  « Que regarder ? ». Les deux régressions relevées alors sont inscrites dans la
+  section « Remises en état » ci-dessous : R1 a depuis modifié `src/` pour la
+  publication CPU du premier hit, R2 et R3 sont livrés.
 
 ## Priorités réévaluées
 
-| Ordre | Travail                                                                        | État               | Raison du rang                                                                                                                 |
-| ----- | ------------------------------------------------------------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| 0     | Révision du dessin de V avec GPU compute (producteur, kernels, publication)    | Clos               | Verdict `non_recevable` et diagnostic distinct du 24 novembre ; aucune adoption ni réouverture d'ADR, production CPU inchangée |
-| 1     | Dette documentaire (spec §§ 10–12, ADR-0008, protocole de benchmark)           | Fait               | Cohérence P12 rétablie, matrice incluse ; la dette `window.Cesium` est réglée (ADR-0010)                                       |
-| 2     | P12.0 — qualifier le banc de mesure GPU                                        | Fait               | Banc qualifié sur RTX 5060 / Chrome 158 ; 557 ms figés dans l'ADR-0008                                                         |
-| 3     | P12.1 à P12.3 — qualité de rendu, travaux inutiles, benchmark et fuite mémoire | Fait               | Les trois lots sont livrés ; P12.2 reste sans gain mesurable dans le scénario dense                                            |
-| 4     | Validations visuelles et mesures sur GPU matériel                              | G4 KO / clôturé    | Mesures measure-only qualifiées ; revue humaine G4 défavorable conservée, aucune nouvelle campagne visuelle                    |
-| 5     | 3D Tiles réels et raffinement des modèles concaves                             | Partiellement fait | b3dm réel qualifié measure-only (209 hits, 0 divergence) ; validation d'intégration et modèle concave encore ouverts           |
-| 6     | Push de la branche locale                                                      | Fait puis dépassé  | Force-push du 22 novembre ; 39 commits locaux depuis, aucun push ni merge ; `origin` en retard                                 |
-| 7     | Gestion des collections d’entités (occulteurs et cycle de vie)                 | Fait               | Suivi optionnel, managers distincts par source CZML et collisions d’identifiants rejetées ; ADR-0009 et tests en place         |
-| 8     | Pistes d’optimisation du code et des algorithmes employés                      | Partiellement fait | Profilage P12.0 fait ; P12.2 montre que le surdraw domine et que ses leviers n'apportent rien au scénario de référence         |
-| 9     | Senseur dédié aux lobes d’antennes téléphoniques                               | Fait               | ADR-0011 amendée, types `antenna` / `omni`, prototype dédié et matériau r² isolé, sans ADR rouverte                            |
-| 10    | POC GPU measure-only                                                           | Clos               | G4 KO, G5 négative requalifiée, G6 non ouverte, ADR-0018 cadrée ; backend non adopté, worktree supprimé, branche gardée        |
-| 11    | Routage des prototypes et page d’accueil                                       | Fait               | `/` sert l'accueil, les scènes restent sous `/prototype/`, les anciennes URL racines redirigent ; liens corrigés et testés     |
-| 12    | Régression d’occlusion visible dans la scène pylônes                           | Fait               | R1 : la décision CPU de premier hit est publiée au shader via une texture interne par senseur ; e2e visuel des trois familles  |
-| 13    | Ergonomie de la page antennes                                                  | Fait               | R2 : légende, repères de lobes, guide conditionné, libellés explicites, `viewOf()` dans `#status` et retour à la vue de départ |
-| 14    | Fiabilité des captures e2e et des rapports générés                             | Fait               | R3 : caméra fixe, `terrainRefinementReady`, trois frames stables et archive conditionnée à une exécution recevable             |
+| Ordre | Travail                                                                        | État               | Raison du rang                                                                                                                                                               |
+| ----- | ------------------------------------------------------------------------------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0     | Révision du dessin de V avec GPU compute (producteur, kernels, publication)    | Clos               | Verdict `non_recevable` et diagnostic distinct du 24 novembre ; aucune adoption ni réouverture d'ADR, publication CPU inchangée et détection WebGPU → WebGL2 → CPU conservée |
+| 1     | Dette documentaire (spec §§ 10–12, ADR-0008, protocole de benchmark)           | Fait               | Cohérence P12 rétablie, matrice incluse ; la dette `window.Cesium` est réglée (ADR-0010)                                                                                     |
+| 2     | P12.0 — qualifier le banc de mesure GPU                                        | Fait               | Banc qualifié sur RTX 5060 / Chrome 158 ; 557 ms figés dans l'ADR-0008                                                                                                       |
+| 3     | P12.1 à P12.3 — qualité de rendu, travaux inutiles, benchmark et fuite mémoire | Fait               | Les trois lots sont livrés ; P12.2 reste sans gain mesurable dans le scénario dense                                                                                          |
+| 4     | Validations visuelles et mesures sur GPU matériel                              | G4 KO / clôturé    | Mesures measure-only qualifiées ; revue humaine G4 défavorable conservée, aucune nouvelle campagne visuelle                                                                  |
+| 5     | 3D Tiles réels et raffinement des modèles concaves                             | Partiellement fait | b3dm réel qualifié measure-only (209 hits, 0 divergence) ; validation d'intégration et modèle concave encore ouverts                                                         |
+| 6     | Push de la branche locale                                                      | Fait puis dépassé  | Force-push du 22 novembre ; des commits locaux depuis (compte via `git rev-list --count origin/open-sensor/bootstrap..HEAD`), aucun push ni merge ; `origin` en retard       |
+| 7     | Gestion des collections d’entités (occulteurs et cycle de vie)                 | Fait               | Suivi optionnel, managers distincts par source CZML et collisions d’identifiants rejetées ; ADR-0009 et tests en place                                                       |
+| 8     | Pistes d’optimisation du code et des algorithmes employés                      | Partiellement fait | Profilage P12.0 fait ; P12.2 montre que le surdraw domine et que ses leviers n'apportent rien au scénario de référence                                                       |
+| 9     | Senseur dédié aux lobes d’antennes téléphoniques                               | Fait               | ADR-0011 amendée, types `antenna` / `omni`, prototype dédié et matériau r² isolé, sans ADR rouverte                                                                          |
+| 10    | POC GPU measure-only                                                           | Clos               | G4 KO, G5 négative requalifiée, G6 non ouverte, ADR-0018 adoptée mais backend en attente ; non adopté, worktree supprimé, branche gardée                                     |
+| 11    | Routage des prototypes et page d’accueil                                       | Fait               | `/` sert l'accueil, les scènes restent sous `/prototype/`, les anciennes URL racines redirigent ; liens corrigés et testés                                                   |
+| 12    | Régression d’occlusion visible dans la scène pylônes                           | Fait               | R1 : la décision CPU de premier hit est publiée au shader via une texture interne par senseur ; e2e visuel des trois familles                                                |
+| 13    | Ergonomie de la page antennes                                                  | Fait               | R2 : légende, repères de lobes, guide conditionné, libellés explicites, `viewOf()` dans `#status` et retour à la vue de départ                                               |
+| 14    | Fiabilité des captures e2e et des rapports générés                             | Fait               | R3 : caméra fixe, `terrainRefinementReady`, trois frames stables et archive conditionnée à une exécution recevable                                                           |
 
-## Remises en état consignées le 24 novembre 2026
+## Remises en état consignées les 24 et 25 novembre 2026
 
 Ces constats viennent du lancement des prototypes servis par `server.js`. Le
 routage et l'accueil ont d'abord été traités sans correctif de la bibliothèque.
@@ -183,8 +184,8 @@ Vérifié depuis la branche principale le 25 novembre :
   n'est plus restauré manuellement : l'archive 1920×1080 du 23 novembre reste
   intacte tant que `OPEN_SENSOR_VISUAL_METRICS_REPORT` n'est pas posée.
 
-En attente : aucune. R1, R2 et R3 sont livrés, la suite complète est verte et le
-worktree est propre après le commit local.
+En attente pour R1/R2/R3 : aucune. Ils sont livrés, la suite complète est verte
+et le worktree est propre après le commit local.
 
 ## Révision du dessin de V avec GPU compute — point fondamental
 
@@ -316,9 +317,10 @@ puis `60eca7a`).
   1 et matériel NVIDIA inchangés.
 - **G6** : non ouverte ; matrice des kernels restants non publiée.
 - **ADR-0014** : brouillon, non implémentée.
-- **ADR-0018** : en attente ; seule une révision formelle peut modifier ce
-  statut. Le cadrage documentaire porte sur le portage GPU de la predicate
-  d'occlusion, sans autorisation de modifier `src/`.
+- **ADR-0018** : adoptée le 23 novembre, mais le backend de requête GPU reste en
+  attente (`_enableQueryRasterGpu = false`) ; seule une révision formelle peut
+  modifier ce statut. Le cadrage documentaire porte sur le portage GPU de la
+  predicate d'occlusion, sans autorisation de modifier `src/`.
 - **Révision V** : le point fondamental est inscrit séparément plus haut. La
   clôture du POC ne couvre ni la réouverture des ADR-0006 / 0008 / 0012 ni toute
   modification de `src/`.
@@ -441,11 +443,13 @@ exige une décision explicite.
       32,48 % de désaccords sur 322 336 directions, cinq mécanismes isolés
       ([horizon-cpu-gpu-divergence.md](performance/horizon-cpu-gpu-divergence.md)).
       Aucun correctif appliqué ; l'arbitrage relève d'une ADR dédiée.
-- [ ] Mesurer le coût de l'horizon GPU et la précision angulaire effective du
-      liseré sur le banc qualifié (anciens P8.4b et P9.13), maintenant que la
-      divergence logique est chiffrée. Ajuster les constantes de
-      `TERRAIN_OCCLUSION_DEFAULTS` si nécessaire. ADR-0014 reste brouillon :
-      aucun correctif ni changement de `HIGH` sans adoption formelle.
+- [ ] **Conditionné, non actionnable par défaut** — mesurer le coût de l'horizon
+      GPU et la précision angulaire effective du liseré sur le banc qualifié
+      (anciens P8.4b et P9.13), maintenant que la divergence logique est
+      chiffrée. Ajuster les constantes de `TERRAIN_OCCLUSION_DEFAULTS` si
+      nécessaire. Depuis la clôture du POC, aucune mesure n'est lancée sans
+      décision explicite ; ADR-0014 reste brouillon et aucun correctif ni
+      changement de `HIGH` n'est autorisé sans adoption formelle.
 - [ ] Valider le découpage avec un vrai jeu de 3D Tiles, au-delà de la fixture
       fictive locale (ancien P8.6). La qualification measure-only sur b3dm réel
       est faite (10 OBB, 209 hits sur 2 048 rayons, 0 divergence) ; la
@@ -461,9 +465,10 @@ exige une décision explicite.
 ## 4. Gestion de branche
 
 - [x] Décider du push de `open-sensor/bootstrap` : force-push avec lease effectué
-      le 22 novembre. Depuis, 39 commits locaux ajoutent les preuves et les
-      décisions du POC ; `origin/open-sensor/bootstrap` est en retard et aucun
-      push ni merge n'est effectué.
+      le 22 novembre. Depuis, des commits locaux ajoutent les preuves, les
+      décisions du POC et R1/R2/R3 ; `origin/open-sensor/bootstrap` est en retard
+      et aucun push ni merge n'est effectué (compte exact via
+      `git rev-list --count origin/open-sensor/bootstrap..HEAD`).
 - [x] Arbitrer l’ancien stash `stash@{0}: On master: README.md` : il ne contenait
       que des changements de permissions et a été supprimé.
 - [x] Conserver l'exigence d'accord explicite avant tout commit et tout push :
@@ -623,7 +628,7 @@ refusées par une `Error` sans modifier le registre.
       `1 / (1 + (r / r0)²)`. Le shader est propre au prototype : ni `viewOf()`,
       ni `src/`, ni le shader de production ne sont modifiés, aucune ADR n’est
       rouverte et aucune campagne GPU n’est lancée. Le test e2e dédié passe
-      (4/4) et les références e2e/scripts pointent vers `pylones.html`.
+      (7/7 après R2) et les références e2e/scripts pointent vers `pylones.html`.
 
 ### 5.4 Correctifs de robustesse P0 (23 novembre 2026)
 
@@ -657,9 +662,15 @@ modifier les contrats figés ni la surface publique :
       est consigné.
 - [x] Rendre le seuil visuel ADR-0012 bloquant dans l'e2e : PSNR ≥ 30 dB,
       SSIM ≥ 0,95 et ≤ 5 % de pixels éloignés, uniquement à `0,5` et sans
-      3D Tiles ; `0,25` reste une dégradation assumée. Échec explicite si
-      `globe.tilesLoaded` expire, au lieu d'un timeout silencieux. Vérifié sur
-      le banc matériel dans les deux scénarios (avec et sans tuiles).
+      3D Tiles ; `0,25` reste une dégradation assumée. La fin de chargement est
+      déterministe : caméra fixe sur la fixture, `terrainRefinementReady` puis
+      trois frames consécutives avec `globe.tilesLoaded`. Le rapport de run est
+      écrit sous `.tmp/visual/...` ; l'archive
+      `docs/performance/runs/visual-metrics.json` n'est remplacée que si
+      `OPEN_SENSOR_VISUAL_METRICS_REPORT` est posée, après assertions et contrôle
+      de résolution. Échec explicite si la stabilisation expire, au lieu d'un
+      timeout silencieux. Vérifié sur le banc matériel dans les deux scénarios
+      (avec et sans tuiles).
 - [x] Décomposer le profilage CPU (`_beginScan`, boucle de rayons,
       `_finalizeMesh`, `raycast()`) sans hooks de production. Rapport :
       [cpu-phases.json](performance/runs/cpu-phases.json), interprétation dans
@@ -691,7 +702,9 @@ modifier les contrats figés ni la surface publique :
 - [x] Cadrer l'[ADR-0015](decisions/ADR-0015-contexte-gpu-independant-sensor-manager.md)
       : contexte WebGL2 propriété du manager, activation automatique si WebGL2,
       asynchrone N-1, réouverture de `viewOf()`/V et `HIGH`, oracle zéro désaccord
-      et gain net ≥ 25 %. Brouillon non implémenté, accord explicite requis.
+      et gain net ≥ 25 %. ADR révisée et composant implémenté sur la branche POC
+      archivée ; aucun accord d'adoption en production, accord explicite requis
+      pour toute reprise.
 - [x] Produire l'oracle CPU measure-only du sampler 3D Tiles : trois jeux
       déterministes, 6 144 rayons, 2 567 hits, tolérances figées et rapport
       archivé. Voir [tiles3d-cpu-oracle.md](performance/tiles3d-cpu-oracle.md).
@@ -702,12 +715,14 @@ modifier les contrats figés ni la surface publique :
       négatif sous SwiftShader. Aucune implémentation dans `src/`. Voir
       [tiles3d-gpu-microbench.md](performance/tiles3d-gpu-microbench.md).
 - [x] Clore l'arbitrage GPU : G5 reste négative après requalification avec rendu
-      Cesium actif (−5,91 % GPU/CPU pour un seuil ≥ 25 %), ADR-0018 est cadrée
-      mais en attente, et le backend n'est pas adopté. Aucun banc matériel
-      supplémentaire n'est autorisé par cette case ; toute révision passe par
-      une décision formelle distincte.
-- [ ] Réaliser ou retirer les scénarios 2D / Columbus / morph annoncés au plan
-      de tests, sans assertion dépendante du timing ni de la première frame.
+      Cesium actif (−5,91 % GPU/CPU pour un seuil ≥ 25 %), l'ADR-0018 est adoptée
+      mais son backend reste en attente, et aucun backend n'est adopté. Aucun
+      banc matériel supplémentaire n'est autorisé par cette case ; toute révision
+      passe par une décision formelle distincte.
+
+Note : l'ancienne case « Réaliser ou retirer les scénarios 2D / Columbus / morph
+annoncés au plan de tests » est fusionnée avec la case des environnements non
+couverts plus haut. Elle ne constitue plus une tâche distincte.
 
 ## Lots terminés — repères historiques
 

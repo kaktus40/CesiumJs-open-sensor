@@ -83,7 +83,7 @@ lecture des résultats et conserver la revue humaine comme critère complémenta
 
 ## Références
 
-- [ADR-0019](../decisions/ADR-0019-distance-sphere-proxies-sans-obb.md)
+- [ADR-0019](../../decisions/ADR-0019-distance-sphere-proxies-sans-obb.md)
 - [Rapport détaillé après correction](g4-tiles3d-distance-diagnosis-after-adr0019.json)
 - [Cause identifiée avant correction](g4-tiles3d-snapshot-divergence.md)
 - [Localisation pixel](g4-pixel-diff-localization.json)

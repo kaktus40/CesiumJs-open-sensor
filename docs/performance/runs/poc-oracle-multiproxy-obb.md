@@ -102,6 +102,6 @@ conservée telle quelle dans `scripts/poc-oracle.mjs`.
 - [Oracle révisé ADR-0015](../runs/poc-oracle-revised.json)
 - [Qualification GPU/OBB](tiles3d-gpu-obb-qualification.md)
 - [Qualification des jeux historiques](tiles3d-gpu-obb-historical-qualification.md)
-- [ADR-0019](../decisions/ADR-0019-distance-sphere-proxies-sans-obb.md)
-- [ADR-0020](../decisions/ADR-0020-exactitude-noyau-3dtiles-ob.md)
+- [ADR-0019](../../decisions/ADR-0019-distance-sphere-proxies-sans-obb.md)
+- [ADR-0020](../../decisions/ADR-0020-exactitude-noyau-3dtiles-ob.md)
 - [Journal du 24 novembre](../../work-log/2026-11-24.md)

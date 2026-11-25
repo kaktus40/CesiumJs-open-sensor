@@ -223,7 +223,9 @@ avant le chargement. Le détail des champs figure dans
 - Les proxies 3D Tiles ne couvrent que les tuiles vivantes dans le cache.
 - Le LOD pilote la résolution du calcul CPU, pas la qualité de rendu du shader.
 - Les requêtes de visibilité ne sont pas cullées par la caméra.
-- WebGPU n’est pas pris en charge.
+- Le producteur de V détecte WebGPU → WebGL2 → CPU en interne, avec publication
+  CPU obligatoire et aucun buffer partagé avec Cesium. Le rendu Cesium reste en
+  WebGL 2 et le POC measure-only n’est pas adopté comme optimisation.
 
 ## 10. Performance et qualité GPU
 

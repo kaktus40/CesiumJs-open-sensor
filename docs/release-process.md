@@ -27,7 +27,6 @@ Une release doit contenir :
 
 - package ESM ;
 - bundle éventuel de compatibilité si décidé ;
-- déclarations TypeScript ;
 - documentation API ;
 - changelog ;
 - matrice de compatibilité ;

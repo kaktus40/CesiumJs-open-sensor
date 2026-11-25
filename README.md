@@ -474,7 +474,7 @@ ON/OFF » pour explorer ce comportement.
 ```bash
 npm run build        # bundle esbuild -> dist/open-sensor.js
 npm test             # runner Node : 313 tests unitaires
-npm run test:e2e     # Playwright : 43 tests, environ 3 minutes
+npm run test:e2e     # Playwright : 46 tests, environ 13 minutes
 npm run lint         # ESLint
 npm run docs         # JSDoc -> dist/docs
 npm run preflight    # contrôle de l’environnement

@@ -1,5 +1,9 @@
 # ADR-0003 — Schéma CZML `openSensor_sensors`
 
+> **Document historique.** La clé canonique actuelle est `openSensor_sensor`,
+> avec l’alias `openSensor_model` ; voir
+> [le schéma CZML courant](../api/czml-schema.md).
+
 ## Statut
 
 Accepté.

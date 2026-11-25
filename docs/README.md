@@ -27,7 +27,7 @@
 - [Configuration Playwright](testing/playwright.md)
 - [Processus de publication](release-process.md)
 
-La suite active compte 246 tests unitaires (`npm test`) et 38 tests e2e
+La suite active compte 313 tests unitaires (`npm test`) et 46 tests e2e
 (`npm run test:e2e`) avec CesiumJS `1.147.0`.
 
 ## Règle de maintenance

@@ -4,7 +4,7 @@
 
 Retenue le 20 novembre 2026 pour le lot P11.11 ; P11.11a, P11.11b, P11.11c et P11.11d livrés le même jour.
 Complète [ADR-0006](ADR-0006-modele-senseur.md) et la
-[spécification du modèle](../../technical/spec-modele-senseur.md § 11).
+[spécification du modèle](../technical/spec-modele-senseur.md) § 11.
 
 ## Contexte
 
@@ -83,7 +83,7 @@ n'invalide les senseurs qu'à `remaining === 0` sur `tileLoadProgressEvent`, plu
 sur `terrainProviderChanged`. Les proxies 3D Tiles couvrent les tuiles déjà
 chargées à l'attachement et suivent `tileLoad`/`tileUnload` ; aucun
 `pickFromRay` par faisceau. Le détail et les chiffres sont en
-[spec § 11.3](../../technical/spec-modele-senseur.md).
+[spec § 11.3](../technical/spec-modele-senseur.md).
 
 La validation visuelle isole un volume et compare le comptage de pixels avant
 horizon, après injection de la carte, puis après désactivation du drapeau GPU :

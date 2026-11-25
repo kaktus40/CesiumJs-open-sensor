@@ -1,5 +1,9 @@
 # G4 — campagne visuelle de la nouvelle référence `HIGH`
 
+> **Commandes historiques.** L'alias `review:visual:g4` a été retiré de
+> `package.json`. Ce rapport reste une archive de la campagne close ; aucun banc
+> n'est relancé par défaut.
+
 ## Statut
 
 Campagne officielle exécutée le 23 novembre 2026 sur matériel NVIDIA, avec rendu

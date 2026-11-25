@@ -4,7 +4,7 @@
 
 **Adoptée le 24 novembre 2026 par décision explicite de l'utilisateur.** Elle
 succède au prototype measure-only clos en Phase 3
-(`docs/performance/producteur-v-webgl2.json`) et autorise l'accord séparé requis
+(`docs/performance/runs/producteur-v-webgl2-production.json`) et autorise l'accord séparé requis
 pour modifier `src/`. L'implémentation est progressive : la détection et le
 contrat de backend sont livrés en premier, les noyaux de calcul ensuite.
 
@@ -59,8 +59,9 @@ Phase 0.
    baseline CPU sur ce banc. Le gain intégré n'est calculé qu'après les trois
    niveaux et n'est jamais publié dans un rapport de phase intermédiaire.
 7. **Périmètre** : producteur de V uniquement. ADR-0014, ADR-0018, G4, G5 et G6
-   ne sont pas implementés ni rouverts implicitement. `README.md` reste inchangé
-   et aucun push ni merge n'est effectué.
+   ne sont pas implementés ni rouverts implicitement. Le `README.md` n'était pas
+   modifié par cette décision ; il a été réécrit depuis. Aucun push ni merge
+   n'est effectué.
 
 ## Conséquences
 
@@ -79,6 +80,6 @@ Phase 0.
 ## Références
 
 - [Prototype measure-only et protocole figé](../performance/protocole-producteur-v-measure-only.md)
-- [Rapport Phase 3](../performance/runs/producteur-v-webgl2.json)
+- [Rapport Phase 3](../performance/runs/producteur-v-webgl2-production.json)
 - [ADR-0015 — contexte GPU indépendant](ADR-0015-contexte-gpu-independant-sensor-manager.md)
 - [ADR-0018 — rasterisation GPU de la requête](ADR-0018-rasterisation-gpu-requete.md)

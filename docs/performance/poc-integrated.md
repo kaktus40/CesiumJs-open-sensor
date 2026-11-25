@@ -1,5 +1,10 @@
 # POC GPU d’occlusion — campagne intégrée
 
+> **Commandes historiques.** Les aliases `benchmark:poc-integrated` et
+> `benchmark:poc-integrated:hardware` ont été retirés de `package.json`. Ce
+> rapport reste une archive de la campagne close ; aucun banc n'est relancé par
+> défaut.
+
 ## Statut
 
 Phase 6 du [plan POC](../technical/poc-gpu-occlusion-plan.md) exécutée le

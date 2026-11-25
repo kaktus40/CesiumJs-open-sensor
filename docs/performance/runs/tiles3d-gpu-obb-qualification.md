@@ -122,4 +122,4 @@ l’ADR-0018.
 - [Qualification des jeux historiques](tiles3d-gpu-obb-historical-qualification.md)
 - [Oracle multi-proxies/OBB](poc-oracle-multiproxy-obb.md)
 - [Cartographie du coût intégré G5](g5-integrated-cost-mapping.md)
-- [ADR-0018](../decisions/ADR-0018-rasterisation-gpu-requete.md)
+- [ADR-0018](../../decisions/ADR-0018-rasterisation-gpu-requete.md)

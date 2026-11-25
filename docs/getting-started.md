@@ -269,6 +269,6 @@ Seules les tuiles vivantes dans le cache participent à l’occlusion. Voir
 ## 6. Vérification
 
 ```bash
-npm test          # 246 tests unitaires
-npm run test:e2e  # 38 tests Playwright
+npm test          # 313 tests unitaires
+npm run test:e2e  # 46 tests Playwright
 ```

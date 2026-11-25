@@ -202,4 +202,4 @@ senseur. Trois repères à `r0`, `2·r0` et `3·r0` rendent la décroissance lis
 Le prototype est measure-only : aucun fichier de `src/` n’est touché, aucune ADR
 n’est rouverte, aucune campagne GPU n’est rejouée. Le test e2e
 `tests/e2e/antennes.spec.js` couvre l’index, la loi r², les uniformes, le
-basculement `omni` et le maintien de `viewOf()` (4/4).
+basculement `omni` et le maintien de `viewOf()` (7/7 après R2).

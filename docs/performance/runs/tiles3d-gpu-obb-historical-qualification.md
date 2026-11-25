@@ -79,4 +79,4 @@ campagne visuelle n’est lancée et l’ADR-0018 reste en attente.
 - [Qualification OBB orientés](tiles3d-gpu-obb-qualification.md)
 - [Répétabilité OBB orientés](tiles3d-gpu-obb-repeatability.json)
 - [Oracle multi-proxies/OBB](poc-oracle-multiproxy-obb.md)
-- [ADR-0020](../decisions/ADR-0020-exactitude-noyau-3dtiles-ob.md)
+- [ADR-0020](../../decisions/ADR-0020-exactitude-noyau-3dtiles-ob.md)

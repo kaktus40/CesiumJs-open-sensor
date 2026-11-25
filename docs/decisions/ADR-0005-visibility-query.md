@@ -1,5 +1,8 @@
 # ADR-0005 — Requête de visibilité `getSensorsSeeing`
 
+> **Cadrage initial supplanté.** Le contrat courant est `viewOf()` synchrone sur
+> le senseur et le manager ; voir [la requête de visibilité](../queries/visibility-query.md).
+
 ## Statut
 
 Accepté — cadrage initial du 13 novembre 2026.
@@ -91,6 +94,6 @@ La distance est mesurée **le long du rayon**, de l'origine du senseur jusqu'au 
 ## Voir aussi
 
 - [ADR-0002 — Occlusion](ADR-0002-occlusion.md)
-- [Requête de visibilité](queries/visibility-query.md)
-- [Coût des requêtes de visibilité](performance/queries.md)
-- [API publique](api/open-sensor-api.md)
+- [Requête de visibilité](../queries/visibility-query.md)
+- [Coût des requêtes de visibilité](../performance/queries.md)
+- [API publique](../api/open-sensor-api.md)

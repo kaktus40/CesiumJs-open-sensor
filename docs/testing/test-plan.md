@@ -46,9 +46,6 @@ Vérifier le comportement fonctionnel, le rendu, les performances et le cycle de
 ## Tests Playwright
 
 - 3D ;
-- 2D ;
-- Columbus View ;
-- morphing ;
 - terrain en chargement ;
 - 3D Tiles en chargement ;
 - objet hors caméra ;
@@ -94,7 +91,14 @@ en navigateur réel via `npm run start:prototype`, selon la procédure décrite 
 
 ## Tests de non-régression
 
-Les scènes de référence seront conservées dans `Specs/fixtures` et les captures dans `Specs/e2e/snapshots`. Toute modification du shader devra fournir une justification et une comparaison visuelle.
+Les scènes de référence sont conservées dans `Specs/fixtures` et les captures
+générées sous `test-results/` (aucun répertoire `Specs/e2e/snapshots` n’est
+maintenu). Toute modification du shader devra fournir une justification et une
+comparaison visuelle.
+
+Les scénarios 2D, Columbus et morph ne sont pas couverts par la suite actuelle :
+ils restent à réaliser ou à retirer formellement, sans assertion dépendante du
+timing ni de la première frame.
 
 ## Tolérances
 

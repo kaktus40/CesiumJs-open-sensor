@@ -3,10 +3,10 @@
 ## Statut
 
 Cadrée le 22 novembre 2026, amendée le 24 novembre 2026 pour ajouter le type
-omnidirectionnel `omni`. **Non implémentée** : cette ADR fixe le contrat, les
-paramètres et la migration, sans modifier le code ni l’API publique existante.
-L’amendement ajoute une seconde fabrique et son discriminant sans changer le
-modèle binaire, le repère ni le pipeline V.
+omnidirectionnel `omni`. **Implémentée le 24 novembre 2026** : `DetailedSensor.antenna()`
+et `DetailedSensor.omni()` exposent les deux fabriques, avec les discriminants
+`type: "antenna"` / `"omni"` et la migration témoin du premier pylône. Le modèle
+binaire, le repère et le pipeline V restent inchangés.
 
 ## Contexte
 

@@ -2,7 +2,7 @@
 
 ## Principe
 
-La suite active compte 243 tests unitaires (`npm test`) et 38 tests e2e
+La suite active compte 313 tests unitaires (`npm test`) et 46 tests e2e
 (`npm run test:e2e`). Les scènes sont séparées en deux catégories :
 
 1. scènes déterministes sans réseau ;

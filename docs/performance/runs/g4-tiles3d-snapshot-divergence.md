@@ -1,5 +1,10 @@
 # Divergence du snapshot 3D Tiles — cause identifiée (24 novembre 2026)
 
+> **Commandes historiques.** L'alias `diagnose:tiles3d:g4` a été retiré de
+> `package.json` ; le script `scripts/diagnose-g4-tiles3d.mjs` subsiste et
+> s'invoque directement via `node scripts/...`. Ce rapport reste une archive de
+> la campagne close.
+
 Statut : **diagnostic en lecture seule, non décisionnel**. Aucun verdict de la
 porte G4 n’est réévalué, aucun seuil ni tolérance n’est modifié, aucun fichier de
 production n’est changé. La porte G4 reste KO et la porte G5 reste négative.

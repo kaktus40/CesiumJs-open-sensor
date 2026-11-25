@@ -102,15 +102,15 @@ n’est figé pour autant. Voir
 senseurs avec rendu Cesium actif. Les 146 écarts de distance avec l'oracle
 ADR-0015 subsistent sur les deux renderers. Le gain est confirmé sur matériel
 mais n'était pas retenu. Une
-[ADR-0016](ADR-0016-proposition-criteres-gpu-poc.md) avait été proposée ; elle a
+[ADR-0016](../decisions/ADR-0016-proposition-criteres-gpu-poc.md) avait été proposée ; elle a
 ensuite été adoptée par l'utilisateur, avec révision de l'ADR-0015. Voir
 [`docs/performance/poc-integrated.md`](../performance/poc-integrated.md) et
 [`docs/performance/poc-hardware-qualification.md`](../performance/poc-hardware-qualification.md).
 
 **Arbitrage du 23 novembre 2026** : l’utilisateur a adopté l’option A de l’
-[ADR-0016](ADR-0016-proposition-criteres-gpu-poc.md), figé `viewOf()` en snapshot
+[ADR-0016](../decisions/ADR-0016-proposition-criteres-gpu-poc.md), figé `viewOf()` en snapshot
 N-1 synchrone et demandé un commit local du POC. L’
-[ADR-0015](ADR-0015-contexte-gpu-independant-sensor-manager.md) a été révisée en
+[ADR-0015](../decisions/ADR-0015-contexte-gpu-independant-sensor-manager.md) a été révisée en
 conséquence : `d_cpu` désigne désormais le minimum exhaustif. Aucune
 implémentation dans `src/`, aucun push et aucun merge ne sont autorisés par cet
 arbitrage.

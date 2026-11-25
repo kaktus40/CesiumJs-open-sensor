@@ -1,5 +1,9 @@
 # POC GPU d’occlusion — qualification matérielle
 
+> **Commandes historiques.** Les aliases `benchmark:poc-*:hardware` ont été
+> retirés de `package.json`. Ce rapport reste une archive de la campagne close ;
+> aucun banc n'est relancé par défaut.
+
 ## Statut
 
 Campagne matérielle exécutée le 23 novembre 2026 sur GPU NVIDIA. Elle répond au

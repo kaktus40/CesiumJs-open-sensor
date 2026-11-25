@@ -6,7 +6,10 @@ Playwright sera utilisé pour les tests de rendu WebGL 2, les tests end-to-end e
 
 ## Navigateur principal
 
-Le benchmark de référence utilise Brave, basé sur Chromium. La CI peut utiliser Chromium si Brave n’est pas disponible, mais le rapport doit mentionner le navigateur réellement utilisé.
+La suite automatique utilise Chromium headless + SwiftShader
+(`tests/e2e/playwright.config.js`). Brave reste disponible localement, mais n’est
+plus le navigateur de référence ; le banc matériel Chrome est qualifié
+séparément dans `tests/e2e/playwright.hardware.config.js`.
 
 ## Séparation des tests
 

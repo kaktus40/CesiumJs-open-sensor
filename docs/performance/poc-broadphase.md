@@ -1,5 +1,9 @@
 # POC GPU d’occlusion — passe 1 conservative
 
+> **Commandes historiques.** L'alias `benchmark:poc-broadphase` a été retiré de
+> `package.json`. Ce rapport reste une archive de la campagne close ; aucun banc
+> n'est relancé par défaut.
+
 ## Statut
 
 Phase 2 du [plan POC](../technical/poc-gpu-occlusion-plan.md) exécutée le

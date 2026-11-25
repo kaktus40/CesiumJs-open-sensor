@@ -1,5 +1,9 @@
 # POC GPU d’occlusion — publication de V et contrats `ViewOf`
 
+> **Commandes historiques.** L'alias `benchmark:poc-view-contracts` a été retiré
+> de `package.json`. Ce rapport reste une archive de la campagne close ; aucun
+> banc n'est relancé par défaut.
+
 ## Statut
 
 Phase 4 du [plan POC](../technical/poc-gpu-occlusion-plan.md) exécutée le

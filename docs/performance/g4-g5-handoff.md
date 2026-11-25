@@ -1,5 +1,9 @@
 # Passation — fin de session du 23 novembre 2026 (G4 / G5)
 
+> **Commandes historiques.** Les aliases npm cités ci-dessous (`qualify:*`,
+> `review:*`) ont été retirés de `package.json`. Ce rapport reste une archive de
+> la campagne close ; aucun banc n'est relancé par défaut.
+
 ## Objet
 
 Ce document fixe l’état exact du POC à la fin de la session du 23 novembre 2026
