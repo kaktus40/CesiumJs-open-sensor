@@ -104,8 +104,10 @@ npm install
 npm run preflight        # contrôle Node.js + formatage Prettier
 npm test                 # tests unitaires Node (55) + contrôle d'injection Cesium
 npm run lint             # ESLint
-npm run build            # bundle ESM -> dist/open-sensor.js
+npm run typecheck        # vérification des déclarations TypeScript (.d.ts)
+npm run build            # bundle ESM -> dist/open-sensor.js + dist/open-sensor.d.ts
 npm run docs             # génération JSDoc -> dist/docs/ (servie sur /api/)
+npm run docs:pages       # assemblage site GitHub Pages -> dist/pages/
 npm run docs:pdf         # génération des 8 PDF A4 (Mermaid SVG + MathML) dans docs/
 npm run docs:screenshots # captures WebGL2 -> docs/screenshots/ (pour snippets.html)
 npm run test:e2e         # tests Playwright WebGL2/CesiumJS (19)

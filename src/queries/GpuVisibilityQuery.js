@@ -807,7 +807,7 @@ export class GpuVisibilityQuery {
     }
 
     if (
-      requestedBackend === GPU_BACKEND_LEVEL.WEBGL2 &&
+      requestedBackend !== GPU_BACKEND_LEVEL.CPU &&
       gl &&
       atlasGlTex &&
       metaGlTex

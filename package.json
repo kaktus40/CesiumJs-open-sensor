@@ -34,9 +34,11 @@
   },
   "main": "./dist/open-sensor.js",
   "module": "./dist/open-sensor.js",
+  "types": "./dist/open-sensor.d.ts",
   "sideEffects": false,
   "exports": {
     ".": {
+      "types": "./dist/open-sensor.d.ts",
       "import": "./dist/open-sensor.js"
     },
     "./package.json": "./package.json"
@@ -44,6 +46,7 @@
   "files": [
     "dist/open-sensor.js",
     "dist/open-sensor.js.map",
+    "dist/open-sensor.d.ts",
     "README.md",
     "LICENSE.md",
     "CHANGELOG.md"
@@ -71,10 +74,12 @@
     "build": "gulp build",
     "build:prototype": "vite build --config vite.config.js",
     "docs": "node scripts/build-jsdoc.mjs",
+    "docs:pages": "node scripts/build-pages.mjs",
     "docs:pdf": "node scripts/build-docs-pdf.mjs",
     "docs:screenshots": "node scripts/capture-snippets-screenshots.mjs",
     "generate:benchmark-fixture": "node scripts/generate-benchmark-fixture.mjs",
     "lint": "eslint \"src/**/*.js\" \"tests/**/*.js\" \"Specs/**/*.js\"",
+    "typecheck": "tsc -p tsconfig.types.json --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "preview:prototype": "vite preview --config vite.config.js",
@@ -83,6 +88,6 @@
     "test:e2e": "playwright test -c tests/e2e/playwright.config.js",
     "test:visual": "playwright test -c tests/e2e/playwright.visual.config.js",
     "preflight": "node scripts/preflight.mjs && npm run format:check",
-    "prepublishOnly": "npm run preflight && npm run lint && npm test && npm run build"
+    "prepublishOnly": "npm run preflight && npm run lint && npm run typecheck && npm test && npm run build"
   }
 }

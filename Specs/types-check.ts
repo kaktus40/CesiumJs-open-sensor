@@ -1,0 +1,173 @@
+/**
+ * Vérification stricte TypeScript de toutes les déclarations publiques
+ * exportées par `cesiumjs-open-sensor` (`types/open-sensor.d.ts`).
+ */
+
+import {
+  ATLAS_PROJECTION,
+  DetailedSensor,
+  DetailedSensorGraphics,
+  DetailedSensorVisualizer,
+  GPU_BACKEND_LEVEL,
+  GpuDeviceManager,
+  OCCLUDED_KIND,
+  OccluderRegistry,
+  RENDER_MODE,
+  SENSOR_TYPE,
+  SHADOW_HEIGHT_REFERENCE,
+  SHADOW_REASON,
+  SensorManager,
+  TerrainGpuField,
+  Tiles3DOcclusionGpu,
+  bakeTerrainFromGlobe,
+  configureCesium,
+  createSensorPattern,
+  getCesium,
+  initialize,
+  processDetailedSensor,
+  processSensorManager,
+  resetCesium,
+  resetCzml,
+} from "cesiumjs-open-sensor";
+import type {
+  ShadowZoneAnalysisResult,
+  ViewOfResult,
+  VisibilityBatchResult,
+} from "cesiumjs-open-sensor";
+
+async function verifyPublicApiTypes(): Promise<{
+  batch: VisibilityBatchResult;
+  hit: ViewOfResult | null;
+  shadow: ShadowZoneAnalysisResult;
+}> {
+  configureCesium({});
+  void getCesium();
+  resetCesium();
+
+  const pat = createSensorPattern([
+    [
+      { clock: 0, elevation: 0.1 },
+      { clock: 1, elevation: 0.1 },
+      { clock: 1, elevation: 0.9 },
+    ],
+  ]);
+  const sArb = new DetailedSensor({
+    pattern: pat,
+    projection: ATLAS_PROJECTION.OCTAHEDRAL,
+    zMax: 5000,
+  });
+  const sConic = DetailedSensor.conic({ outerHalfAngle: 0.5, zMax: 4000 });
+  const sRect = DetailedSensor.rectangular({
+    xHalfAngle: 0.3,
+    yHalfAngle: 0.2,
+    zMax: 4000,
+  });
+  const sAnt = DetailedSensor.antenna({ zMax: 10000, attenuationRadius: 5000 });
+  const sOmni = DetailedSensor.omni({ zMax: 8000 });
+  const s5g = DetailedSensor.beamforming({
+    maxHorizontalScan: 1.0,
+    maxVerticalScanUp: 0.15,
+    maxVerticalScanDown: 0.35,
+    zMax: 12000,
+  });
+  const sFh = DetailedSensor.parabolic({
+    origin: { x: 4500000, y: 500000, z: 4480000 },
+    target: { x: 4505000, y: 501000, z: 4481000 },
+    beamHalfAngle: 0.03,
+  });
+  const sBi = DetailedSensor.bidirectional({
+    lobeSeparation: Math.PI,
+    zMax: 3000,
+  });
+  const sYagi = DetailedSensor.yagi({ zMax: 9000 });
+  const sCard = DetailedSensor.cardioid({
+    horizontalHalfAngle: 2.1,
+    zMax: 15000,
+  });
+  const sMsi = DetailedSensor.fromRadiationPattern({
+    horizontalPattern: [
+      { angle: 0, attenuationDb: 0 },
+      { angle: 0.5, attenuationDb: -2 },
+      { angle: 3.14, attenuationDb: -20 },
+    ],
+    verticalPattern: [
+      { angle: -0.2, attenuationDb: -1 },
+      { angle: 0.2, attenuationDb: -1 },
+    ],
+    cutoffDb: -3,
+    zMax: 12000,
+  });
+
+  const gpu = new GpuDeviceManager({ backend: "webgl2" });
+  await gpu.init();
+  const manager = new SensorManager(null, {
+    backend: GPU_BACKEND_LEVEL.WEBGL2,
+    renderMode: RENDER_MODE.HEATMAP,
+    gpuManager: gpu,
+  });
+  for (const s of [
+    sArb,
+    sConic,
+    sRect,
+    sAnt,
+    sOmni,
+    s5g,
+    sFh,
+    sBi,
+    sYagi,
+    sCard,
+    sMsi,
+  ]) {
+    manager.add(s);
+  }
+
+  const tf = new TerrainGpuField({
+    rectangle: { west: 0.1, south: 0.7, east: 0.12, north: 0.72 },
+    width: 4,
+    height: 4,
+    heights: new Float32Array(16),
+  });
+  manager.setTerrainField(tf);
+  void bakeTerrainFromGlobe(null, {
+    west: 0.1,
+    south: 0.7,
+    east: 0.12,
+    north: 0.72,
+  });
+
+  const reg = new OccluderRegistry();
+  const t3d = new Tiles3DOcclusionGpu({ registry: reg });
+  t3d.destroy();
+  reg.destroy();
+
+  const hit = await s5g.viewOf({ x: 4500000, y: 500000, z: 4480000 });
+  const batch = await manager.queryVisibilityBatch([
+    { x: 4500000, y: 500000, z: 4480000 },
+  ]);
+  const shadow = await manager.analyzeShadowZones(
+    [
+      [6.0, 45.0],
+      [6.1, 45.0],
+      [6.1, 45.1],
+      [6.0, 45.1],
+    ],
+    {
+      height: 50,
+      heightReference: SHADOW_HEIGHT_REFERENCE.RELATIVE_TO_GROUND,
+      resolution: 200,
+    },
+  );
+
+  void new DetailedSensorGraphics({ type: SENSOR_TYPE.BEAMFORMING });
+  void new DetailedSensorVisualizer(null, null, { manager });
+  void initialize(null);
+  void processDetailedSensor;
+  void processSensorManager;
+  resetCzml();
+  void OCCLUDED_KIND.TERRAIN;
+  void SHADOW_REASON.OCCLUDED;
+
+  return { batch, hit, shadow };
+}
+
+void verifyPublicApiTypes;

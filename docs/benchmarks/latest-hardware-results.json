@@ -1,0 +1,68 @@
+{
+  "timestamp": "2026-11-26T16:40:36.413Z",
+  "renderer": "ANGLE (Intel, Mesa Intel(R) Graphics (ARL), OpenGL ES 3.2)",
+  "hardwareMode": true,
+  "renderResults": [
+    {
+      "count": 1,
+      "backend": "webgpu",
+      "bakeTotalMs": 124,
+      "moveOnePageMs": 114.9,
+      "medianFrameMs": 2.5,
+      "atlasVramBytes": 16777216,
+      "atlasAllocatedPages": 1,
+      "volumeDrawCalls": 1,
+      "deferredStages": 1
+    },
+    {
+      "count": 100,
+      "backend": "webgpu",
+      "bakeTotalMs": 382.4,
+      "moveOnePageMs": 4.8,
+      "medianFrameMs": 0,
+      "atlasVramBytes": 16777216,
+      "atlasAllocatedPages": 100,
+      "volumeDrawCalls": 1,
+      "deferredStages": 1
+    },
+    {
+      "count": 500,
+      "backend": "webgpu",
+      "bakeTotalMs": 1755.4,
+      "moveOnePageMs": 3,
+      "medianFrameMs": 0,
+      "atlasVramBytes": 16777216,
+      "atlasAllocatedPages": 500,
+      "volumeDrawCalls": 1,
+      "deferredStages": 1
+    }
+  ],
+  "queryResults": [
+    {
+      "pairs": 1000,
+      "backend": "webgl2",
+      "elapsedMs": 4.8,
+      "visible": 0,
+      "finishCalls": 0
+    },
+    {
+      "pairs": 10000,
+      "backend": "webgl2",
+      "elapsedMs": 5.4,
+      "visible": 80,
+      "finishCalls": 0
+    },
+    {
+      "pairs": 50000,
+      "backend": "webgl2",
+      "elapsedMs": 7.8,
+      "visible": 540,
+      "finishCalls": 0
+    }
+  ],
+  "lifecycle100Cycles": {
+    "glError": 0,
+    "heapBeforeMB": 39.58,
+    "heapAfterMB": 43.73
+  }
+}

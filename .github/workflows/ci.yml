@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Preflight & Prettier check
+        run: npm run preflight
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: TypeScript declarations check
+        run: npm run typecheck
+
+      - name: Unit tests & Cesium injection check
+        run: npm test
+
+      - name: Build production ESM bundle + .d.ts
+        run: npm run build
+
+      - name: Generate JSDoc & GitHub Pages site
+        run: npm run docs:pages
+
+      - name: Verify npm tarball contents
+        run: npm pack --dry-run

@@ -49,7 +49,12 @@ async function main() {
     await waitForServer(`http://localhost:${PORT}/`);
 
     const launchArgs = USE_HARDWARE
-      ? ["--enable-unsafe-webgpu"]
+      ? [
+          "--enable-unsafe-webgpu",
+          "--enable-features=Vulkan",
+          "--ignore-gpu-blocklist",
+          "--ozone-platform-hint=auto",
+        ]
       : [
           "--no-sandbox",
           "--use-gl=angle",
@@ -59,6 +64,8 @@ async function main() {
 
     browser = await chromium.launch({
       headless: !USE_HARDWARE,
+      executablePath:
+        process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || "/usr/bin/chromium",
       args: launchArgs,
     });
     const page = await browser.newPage({
@@ -325,8 +332,11 @@ async function main() {
 
     const outDir = path.join(ROOT, "docs", "benchmarks");
     fs.mkdirSync(outDir, { recursive: true });
+    const outName = USE_HARDWARE
+      ? "latest-hardware-results.json"
+      : "latest-results.json";
     fs.writeFileSync(
-      path.join(outDir, "latest-results.json"),
+      path.join(outDir, outName),
       `${JSON.stringify(metrics, null, 2)}\n`,
       "utf8",
     );
