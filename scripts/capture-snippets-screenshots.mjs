@@ -97,44 +97,72 @@ async function main() {
     });
     const page = await context.newPage();
 
-    if (want("pylones")) {
-      // 1. Pylônes — Empreinte + liseré + requête batch GPU
-      console.log("Capture 1/6 : pylones-footprint.png");
+    if (want("pylones") || want("shadow")) {
       await page.goto(`${BASE_URL}/prototype/pylones.html?count=40`, {
         waitUntil: "domcontentloaded",
       });
       await page.waitForFunction(() => Boolean(window.__openSensorPrototype), {
         timeout: 30000,
       });
-      await settleFrames(page, 20, 1800);
-      await page.click("#btn-query");
-      await settleFrames(page, 12, 800);
-      await page.screenshot({
-        path: path.join(OUT_DIR, "pylones-footprint.png"),
-        type: "png",
-      });
 
-      // 2. Pylônes — Heatmap N-couverture sur le relief alpin (enveloppes 3D
-      //    masquées pour laisser la rampe de chaleur N-couverture parfaitement lisible)
-      console.log("Capture 2/6 : pylones-heatmap.png");
-      await page.evaluate(() => {
-        window.__openSensorPrototype.manager.showVolumes = false;
-      });
-      await page.selectOption("#render-mode", "heatmap");
-      await settleFrames(page, 18, 1200);
-      await page.screenshot({
-        path: path.join(OUT_DIR, "pylones-heatmap.png"),
-        type: "png",
-      });
+      if (want("pylones")) {
+        // 1. Pylônes — Empreinte + liseré + requête batch GPU
+        console.log("Capture 1/7 : pylones-footprint.png");
+        await settleFrames(page, 20, 1800);
+        await page.click("#btn-query");
+        await settleFrames(page, 12, 800);
+        await page.screenshot({
+          path: path.join(OUT_DIR, "pylones-footprint.png"),
+          type: "png",
+        });
 
-      // 3. Pylônes — Viewshed (vert vu / rouge occulté) par relief, 3D Tiles & mur
-      console.log("Capture 3/6 : pylones-occlusion.png");
-      await page.selectOption("#render-mode", "viewshed");
-      await settleFrames(page, 18, 1200);
-      await page.screenshot({
-        path: path.join(OUT_DIR, "pylones-occlusion.png"),
-        type: "png",
-      });
+        // 2. Pylônes — Heatmap N-couverture sur le relief alpin (enveloppes 3D
+        //    masquées pour laisser la rampe de chaleur N-couverture parfaitement lisible)
+        console.log("Capture 2/7 : pylones-heatmap.png");
+        await page.evaluate(() => {
+          window.__openSensorPrototype.manager.showVolumes = false;
+        });
+        await page.selectOption("#render-mode", "heatmap");
+        await settleFrames(page, 18, 1200);
+        await page.screenshot({
+          path: path.join(OUT_DIR, "pylones-heatmap.png"),
+          type: "png",
+        });
+
+        // 3. Pylônes — Viewshed (vert vu / rouge occulté) par relief, 3D Tiles & mur
+        console.log("Capture 3/7 : pylones-occlusion.png");
+        await page.selectOption("#render-mode", "viewshed");
+        await settleFrames(page, 18, 1200);
+        await page.screenshot({
+          path: path.join(OUT_DIR, "pylones-occlusion.png"),
+          type: "png",
+        });
+      }
+
+      if (want("shadow")) {
+        // 7. Pylônes — Analyse de zones d'ombre sur un polygone plaqué au sol (+50 m AGL)
+        console.log("Capture 7/7 : pylones-shadow-zones.png");
+        await settleFrames(page, 18, 1400);
+        await page.evaluate(() => {
+          window.__openSensorPrototype.manager.showVolumes = false;
+          window.__openSensorPrototype.manager.showFootprints = false;
+        });
+        await page.click("#btn-shadow-zones");
+        await page.waitForFunction(
+          () => {
+            const el = document.getElementById("query-results");
+            return (
+              el && el.textContent && el.textContent.includes("Zones d'ombre")
+            );
+          },
+          { timeout: 30000 },
+        );
+        await settleFrames(page, 16, 1000);
+        await page.screenshot({
+          path: path.join(OUT_DIR, "pylones-shadow-zones.png"),
+          type: "png",
+        });
+      }
     }
 
     if (want("antennes") || want("omni")) {

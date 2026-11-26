@@ -63,7 +63,7 @@ test.describe("Lot L7 — Intégration CesiumJS (Entity / CZML) & Prototypes V2"
         }),
       ),
     );
-    expect(imgStatus.length).toBe(6);
+    expect(imgStatus.length).toBe(7);
     expect(imgStatus.every((i) => i.ok)).toBe(true);
     await page.fill("#snippet-filter", "heatmap");
     await expect(page.locator("#snippet-heatmap")).toBeVisible();

@@ -83,6 +83,18 @@
       </div>
       <button id="btn-query">Requête GPU batch (cible centrale)</button>
       <div class="button-row">
+        <label for="shadow-height">Ombre AGL (m)</label>
+        <input
+          id="shadow-height"
+          type="number"
+          min="0"
+          max="3000"
+          step="10"
+          value="50"
+        />
+        <button id="btn-shadow-zones">Zones d'ombre (polygone)</button>
+      </div>
+      <div class="button-row">
         <button id="btn-building">Mur : ON</button>
         <button id="btn-beams">Faisceaux : ON</button>
         <button id="btn-relief">Relief : ON</button>

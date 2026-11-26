@@ -427,4 +427,165 @@ test.describe("Lot L6 — Requêtes GPGPU (queryVisibilityBatch + viewOf + reque
     expect(report.finishCalls).toBe(0);
     expect(report.visiblePairs).toBeGreaterThan(500);
   });
+
+  test("analyse les zones d'ombre sur un polygone plaqué au sol sur WebGL2 (relief + entité)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.addScriptTag({
+      url: "/node_modules/cesium/Build/Cesium/Cesium.js",
+    });
+
+    const report = await page.evaluate(async () => {
+      const container = document.createElement("div");
+      container.id = "cesiumContainer";
+      container.style.width = "256px";
+      container.style.height = "192px";
+      document.body.appendChild(container);
+      window.CESIUM_BASE_URL = "/node_modules/cesium/Build/Cesium/";
+
+      const {
+        configureCesium,
+        DetailedSensor,
+        OCCLUDED_KIND,
+        SensorManager,
+        TerrainGpuField,
+      } = await import("/src/index.js");
+      configureCesium(window.Cesium);
+      const {
+        Cartesian3,
+        Math: CesiumMath,
+        Matrix4,
+        Rectangle,
+      } = window.Cesium;
+
+      const viewer = new window.Cesium.Viewer("cesiumContainer", {
+        animation: false,
+        baseLayerPicker: false,
+        geocoder: false,
+        homeButton: false,
+        infoBox: false,
+        sceneModePicker: false,
+        selectionIndicator: false,
+        timeline: false,
+        navigationHelpButton: false,
+        baseLayer: false,
+        requestRenderMode: true,
+        maximumRenderTimeChange: Infinity,
+        scene3DOnly: true,
+      });
+      viewer.scene.render();
+
+      const manager = new SensorManager(viewer.scene, {
+        atlasSize: 1024,
+        backend: "webgl2",
+        keepCpuMirror: false,
+        ellipsoidOcclusion: false,
+      });
+      await manager.initializeGpu();
+
+      // Crête terrain 64×64 culminant à 1 200 m au centre du polygone
+      const rect = Rectangle.fromDegrees(6.18, 44.86, 6.26, 44.94);
+      const W = 64;
+      const H = 64;
+      const heights = new Float32Array(W * H);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const u = (x + 0.5) / W;
+          heights[y * W + x] = Math.abs(u - 0.5) < 0.08 ? 1200.0 : 200.0;
+        }
+      }
+      manager.setTerrainField(
+        new TerrainGpuField({ rectangle: rect, width: W, height: H, heights }),
+      );
+
+      const origin = Cartesian3.fromDegrees(6.19, 44.9, 800.0);
+      const look = Cartesian3.fromDegrees(6.25, 44.9, 500.0);
+      const dir = Cartesian3.normalize(
+        Cartesian3.subtract(look, origin, new Cartesian3()),
+        new Cartesian3(),
+      );
+      const right = Cartesian3.normalize(
+        Cartesian3.cross(new Cartesian3(0, 0, 1), dir, new Cartesian3()),
+        new Cartesian3(),
+      );
+      const up = Cartesian3.cross(dir, right, new Cartesian3());
+      const pose = new Matrix4(
+        right.x,
+        up.x,
+        dir.x,
+        origin.x,
+        right.y,
+        up.y,
+        dir.y,
+        origin.y,
+        right.z,
+        up.z,
+        dir.z,
+        origin.z,
+        0,
+        0,
+        0,
+        1,
+      );
+
+      const sensor = DetailedSensor.conic({
+        id: "shadow-e2e-radar",
+        modelMatrix: pose,
+        outerHalfAngle: CesiumMath.toRadians(50),
+        zMax: 8000,
+        lod: 1,
+      });
+      manager.add(sensor);
+
+      const poly = Cartesian3.fromDegreesArray([
+        6.2, 44.89, 6.245, 44.89, 6.245, 44.91, 6.2, 44.91,
+      ]);
+
+      const lowRes = await manager.analyzeShadowZones(poly, {
+        height: 50,
+        gridWidth: 24,
+        gridHeight: 16,
+      });
+      const highRes = await manager.analyzeShadowZones(poly, {
+        height: 1400,
+        gridWidth: 24,
+        gridHeight: 16,
+      });
+
+      const glError = viewer.scene.context._gl.getError();
+      const terrainZone = lowRes.shadowZones.find(
+        (z) => z.dominantOccludedKind === OCCLUDED_KIND.TERRAIN,
+      );
+
+      manager.destroy();
+      sensor.destroy();
+      viewer.destroy();
+
+      return {
+        glError,
+        backend: lowRes.backend,
+        lowVisible: lowRes.summary.visibleCells,
+        lowOccluded: lowRes.summary.occludedCells,
+        lowTerrain: lowRes.summary.occludedByBreakdown.terrain,
+        lowZoneCount: lowRes.shadowZones.length,
+        hasTerrainZone: Boolean(terrainZone),
+        terrainZoneVerts: terrainZone?.positions.length || 0,
+        highOccluded: highRes.summary.occludedCells,
+        highCoverageRatio: highRes.summary.coverageRatio,
+        lowCoverageRatio: lowRes.summary.coverageRatio,
+      };
+    });
+
+    expect(report.glError).toBe(0);
+    expect(report.backend).toBe("webgl2");
+    expect(report.lowVisible).toBeGreaterThan(20);
+    expect(report.lowOccluded).toBeGreaterThan(20);
+    expect(report.lowTerrain).toBeGreaterThan(20);
+    expect(report.lowZoneCount).toBeGreaterThan(0);
+    expect(report.hasTerrainZone).toBe(true);
+    expect(report.terrainZoneVerts).toBeGreaterThan(3);
+    expect(report.highOccluded).toBeLessThan(report.lowOccluded);
+    expect(report.highCoverageRatio).toBeGreaterThan(report.lowCoverageRatio);
+  });
 });

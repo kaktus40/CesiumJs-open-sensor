@@ -344,6 +344,7 @@
           <a href="#snippet-antenna">4. Antenne r² &amp; viewOf()</a>
           <a href="#snippet-omni">5. Émetteur omni 360°</a>
           <a href="#snippet-czml">6. CZML &amp; Batch 50 000</a>
+          <a href="#snippet-shadow-zones">7. Zones d’ombre (polygone)</a>
         </div>
       </div>
 
@@ -848,6 +849,104 @@ console.log(`${batch.sensorCount * batch.targetCount} paires (${batch.backend})`
                 <span
                   ><code>benchmark-500.czml</code> · 500 senseurs · batch 50k
                   GPU</span
+                >
+                <span>Cliquer pour agrandir</span>
+              </figcaption>
+            </figure>
+          </div>
+        </article>
+
+        <!-- 7. Analyse de zones d'ombre sur un polygone plaqué au sol -->
+        <article
+          id="snippet-shadow-zones"
+          class="fiche-snippet"
+          data-keywords="shadow ombre zones analyzeShadowZones polygone polygon relief terrain agl hauteur PolygonHierarchy"
+        >
+          <div class="fiche-entete">
+            <h2>
+              7. Analyse des zones d’ombre sur un polygone plaqué au sol
+              (<code>analyzeShadowZones</code>)
+            </h2>
+            <div class="badges">
+              <span class="badge">analyzeShadowZones</span>
+              <span class="badge">AGL + Relief Hi-Z</span>
+              <span class="badge">Polygones vectoriels</span>
+            </div>
+          </div>
+          <p class="fiche-resume">
+            Évalue la couverture de tous les senseurs enregistrés sur un
+            polygone plaqué au sol à une hauteur donnée (ex.
+            <code>+50 m AGL</code>) en intégrant tous les occulteurs actifs
+            (relief, 3D Tiles, murs, ellipsoïde), puis extrait les poches
+            d’ombre vectorielles (contour extérieur + trous intérieurs).
+          </p>
+          <div class="fiche-corps">
+            <div>
+              <div class="bloc-code">
+                <div class="barre-code">
+                  <span>JavaScript (ESM)</span>
+                  <button class="btn-copier" type="button">Copier</button>
+                </div>
+                <pre><code>import { SHADOW_HEIGHT_REFERENCE } from "open-sensor";
+
+// Polygone [lonDeg, latDeg][] (accepte aussi Cartesian3[], Cartographic[], PolygonHierarchy)
+const zone = [
+  [6.235, 44.88],
+  [6.325, 44.88],
+  [6.325, 44.94],
+  [6.235, 44.94],
+];
+
+const res = await manager.analyzeShadowZones(zone, {
+  height: 50, // 50 m au-dessus du relief (AGL)
+  heightReference: SHADOW_HEIGHT_REFERENCE.RELATIVE_TO_GROUND,
+  resolution: 150, // pas d'échantillonnage (m)
+  minCoverage: 1, // < 1 senseur voyant le point => zone d'ombre
+  extractPolygons: true,
+});
+
+console.log(res.summary); // coverageRatio, shadowRatio, occludedByBreakdown
+
+for (const pocket of res.shadowZones) {
+  viewer.entities.add({
+    polygon: {
+      hierarchy: new Cesium.PolygonHierarchy(
+        pocket.positions,
+        pocket.holes.map((h) => new Cesium.PolygonHierarchy(h)),
+      ),
+      material: Cesium.Color.CRIMSON.withAlpha(0.42),
+      perPositionHeight: true,
+    },
+  });
+}</code></pre>
+              </div>
+              <div class="liens-fiche">
+                <a href="/prototype/pylones.html"
+                  >Tester sur le prototype Pylônes →</a
+                >
+                <a href="/api/module-queries_ShadowZoneAnalyzer.html"
+                  >JSDoc ShadowZoneAnalyzer</a
+                >
+                <a href="/api/module-core_SensorManager.SensorManager.html"
+                  >JSDoc SensorManager</a
+                >
+              </div>
+            </div>
+            <figure class="figure-capture">
+              <button
+                class="bouton-zoom"
+                type="button"
+                data-caption="Analyse des zones d'ombre à +50 m AGL dans un polygone cyan sur les Écrins — poches d'ombre vectorielles rouges extraites avec ventilation relief / 3D Tiles / mur."
+              >
+                <img
+                  src="/docs/screenshots/pylones-shadow-zones.png"
+                  alt="Polygones de zones d'ombre extraits sur le relief des Écrins à +50 m AGL"
+                />
+              </button>
+              <figcaption>
+                <span
+                  ><code>analyzeShadowZones()</code> · +50 m AGL · relief + 3D
+                  Tiles + mur</span
                 >
                 <span>Cliquer pour agrandir</span>
               </figcaption>

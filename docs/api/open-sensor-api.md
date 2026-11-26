@@ -25,6 +25,8 @@ import {
   Tiles3DOcclusionGpu,
   OccluderRegistry,
   GpuVisibilityQuery,
+  SHADOW_REASON,
+  SHADOW_HEIGHT_REFERENCE,
 } from "open-sensor";
 ```
 
@@ -128,6 +130,34 @@ const res = await manager.queryVisibilityBatch(targets, {
 ```
 
 Constantes **`OCCLUDED_KIND`** : `NONE (0)`, `ELLIPSOID (1)`, `ENTITY (2)`, `TERRAIN (3)`, `TILES3D (4)`.
+
+### 3.4 Analyse des zones d'ombre sur un polygone plaqué au sol (`analyzeShadowZones`)
+
+```js
+import { SHADOW_REASON, SHADOW_HEIGHT_REFERENCE } from "open-sensor";
+
+const analysis = await manager.analyzeShadowZones(
+  [
+    [6.2, 44.88], // [lonDeg, latDeg] | Cartesian3[] | Cartographic[] | PolygonHierarchy
+    [6.3, 44.88],
+    [6.3, 44.94],
+    [6.2, 44.94],
+  ],
+  {
+    height: 50, // hauteur (m) au-dessus du relief (AGL)
+    heightReference: SHADOW_HEIGHT_REFERENCE.RELATIVE_TO_GROUND,
+    resolution: 100, // pas d'échantillonnage souhaité (m)
+    minCoverage: 1, // < 1 senseur voyant le point => zone d'ombre
+    extractPolygons: true, // génère les polygones vectoriels fermés + trous
+  },
+);
+// analysis.summary : { totalCells, visibleCells, shadowCells, occludedCells,
+//   outOfRangeCells, coverageRatio, shadowRatio, occludedByBreakdown }
+// analysis.shadowZones : [{ id, areaM2, dominantOccludedBy, centroid,
+//   positions (Cartesian3[]), holes (Cartesian3[][]) }]
+```
+
+Prend automatiquement en compte **tous les occulteurs actifs** sur le `SensorManager` (ellipsoïde WGS84, entités / glTF concaves, relief terrain Max-Pyramid Hi-Z et 3D Tiles `b3dm`/`glb`) via le même Méga-Atlas VRAM que `viewOf()` et `queryVisibilityBatch()`.
 
 ---
 

@@ -28,6 +28,7 @@ import {
   GpuVisibilityQuery,
   OCCLUDED_BY_LABEL,
 } from "../queries/GpuVisibilityQuery.js";
+import { analyzeShadowZonesOnManager } from "../queries/ShadowZoneAnalyzer.js";
 import { InstancedSensorVolume } from "../render/InstancedSensorVolume.js";
 import {
   RENDER_MODE,
@@ -742,6 +743,39 @@ export class SensorManager {
       hitDistance: res.hitDistance[0],
       backend: res.backend,
     };
+  }
+
+  /**
+   * Analyse les **zones d'ombre** à l'intérieur d'un polygone géographique
+   * plaqué au sol à la hauteur `options.height` (AGL par défaut) par rapport à
+   * tous les senseurs enregistrés dans ce gestionnaire.
+   *
+   * Prend automatiquement en compte tous les occulteurs actifs sur le
+   * gestionnaire (ellipsoïde WGS84, entités / glTF concaves, relief terrain
+   * Max-Pyramid Hi-Z et 3D Tiles `b3dm`/`glb`) via le même pipeline GPGPU que
+   * `queryVisibilityBatch()` et `DetailedSensor.prototype.viewOf()`.
+   *
+   * @param {Array<object|number[]>|object} polygon Polygone (`Cartesian3[]`,
+   *   `Cartographic[]`, `[lonDeg, latDeg][]` ou `Cesium.PolygonHierarchy`).
+   * @param {object} [options]
+   * @param {number} [options.height=0] Hauteur (m) au-dessus du sol (`relative_to_ground`) ou absolue (`absolute`).
+   * @param {"relative_to_ground"|"absolute"} [options.heightReference="relative_to_ground"]
+   * @param {number} [options.resolution] Pas de grille souhaité en mètres.
+   * @param {number} [options.gridWidth] Largeur explicite de la grille d'analyse.
+   * @param {number} [options.gridHeight] Hauteur explicite de la grille d'analyse.
+   * @param {number} [options.maxCells=65536] Plafond de cellules.
+   * @param {number} [options.minCoverage=1] Couverture minimale requise (sinon zone d'ombre).
+   * @param {boolean} [options.extractPolygons=true] Extrait les polygones vectoriels de chaque zone d'ombre.
+   * @param {Array<object>} [options.sensors] Sous-ensemble de senseurs à évaluer.
+   * @param {boolean} [options.includeHidden=false] Inclut les senseurs masqués.
+   * @param {boolean} [options.flushDirty=true] Recuit les pages d'atlas sales avant l'analyse.
+   * @param {Function} [options.elevationSampler] Échantillonneur sol personnalisé `(lonRad, latRad) => number`.
+   * @param {object} [options.time] Instant Cesium `JulianDate`.
+   * @param {"webgpu"|"webgl2"|"cpu"} [options.forceBackend] Forçage de backend.
+   * @returns {Promise<object>} `{ backend, height, heightReference, resolutionMeters, rectangle, grid, summary, shadowZones }`.
+   */
+  async analyzeShadowZones(polygon, options = {}) {
+    return analyzeShadowZonesOnManager(this, polygon, options);
   }
 
   getStats() {

@@ -39,6 +39,7 @@ if (!Cesium) {
     Math: CesiumMath,
     Matrix3,
     Matrix4,
+    PolygonHierarchy,
     Quaternion,
     Rectangle,
     sampleTerrainMostDetailed,
@@ -557,9 +558,91 @@ if (!Cesium) {
       buildScene();
     }
   });
+  const shadowHeightInput = document.getElementById("shadow-height");
+  const shadowZonesBtn = document.getElementById("btn-shadow-zones");
+  const shadowEntities = [];
+
+  function clearShadowEntities() {
+    for (let i = 0; i < shadowEntities.length; i++) {
+      viewer.entities.remove(shadowEntities[i]);
+    }
+    shadowEntities.length = 0;
+  }
+
+  async function runShadowZoneAnalysis() {
+    clearShadowEntities();
+    const heightAgl = Math.max(0, Number(shadowHeightInput?.value) || 0);
+    const cLon = SIMULATION.discCenterLongitude;
+    const cLat = SIMULATION.discCenterLatitude;
+    const zonePoly = [
+      [cLon - 0.12, cLat - 0.08],
+      [cLon + 0.12, cLat - 0.08],
+      [cLon + 0.12, cLat + 0.08],
+      [cLon - 0.12, cLat + 0.08],
+    ];
+
+    const t0 = performance.now();
+    const res = await manager.analyzeShadowZones(zonePoly, {
+      height: heightAgl,
+      resolution: 350,
+    });
+    const dt = performance.now() - t0;
+    gpuLatencyEl.textContent = `shadow ${dt.toFixed(1)} ms`;
+
+    // Contour du polygone analysé (cyan)
+    const outlineCoords = zonePoly.map(([lon, lat]) =>
+      Cartesian3.fromDegrees(lon, lat, 3600),
+    );
+    outlineCoords.push(outlineCoords[0]);
+    shadowEntities.push(
+      viewer.entities.add({
+        polyline: {
+          positions: outlineCoords,
+          width: 3,
+          material: Color.CYAN,
+          clampToGround: true,
+        },
+      }),
+    );
+
+    // Polygones vectoriels des zones d'ombre extraites
+    for (let i = 0; i < res.shadowZones.length; i++) {
+      const z = res.shadowZones[i];
+      const hierarchy = new PolygonHierarchy(
+        z.positions,
+        z.holes.map((h) => new PolygonHierarchy(h)),
+      );
+      shadowEntities.push(
+        viewer.entities.add({
+          polygon: {
+            hierarchy,
+            material: Color.CRIMSON.withAlpha(0.55),
+            outline: true,
+            outlineColor: Color.YELLOW,
+            perPositionHeight: heightAgl > 0,
+          },
+        }),
+      );
+    }
+
+    const s = res.summary;
+    const b = s.occludedByBreakdown;
+    queryResultsEl.innerHTML =
+      `<div class="result-title">Zones d'ombre (${res.backend.toUpperCase()}) · ${dt.toFixed(1)} ms · +${heightAgl} m AGL</div>` +
+      `<div>Couvert : <strong>${(s.coverageRatio * 100).toFixed(1)} %</strong> · Ombre : <strong>${(s.shadowRatio * 100).toFixed(1)} %</strong> (${res.shadowZones.length} poche(s))</div>` +
+      `<div>Occulté — Relief : ${b.terrain} · 3D Tiles : ${b.tiles3d} · Mur/Entité : ${b.entity} · Hors portée : ${s.outOfRangeCells}</div>`;
+    viewer.scene.requestRender();
+    return res;
+  }
+
   queryBtn.addEventListener("click", () => {
     runTargetBatchQuery();
   });
+  if (shadowZonesBtn) {
+    shadowZonesBtn.addEventListener("click", () => {
+      runShadowZoneAnalysis();
+    });
+  }
   renderModeSelect.addEventListener("change", () => {
     manager.renderMode = renderModeSelect.value;
     statusEl.textContent = `${manager.count} senseurs · backend ${manager.getBackend().toUpperCase()} · mode ${manager.renderMode}`;
@@ -630,6 +713,7 @@ if (!Cesium) {
     visualizer,
     errors,
     runTargetBatchQuery,
+    runShadowZoneAnalysis,
     buildScene,
   };
 }
