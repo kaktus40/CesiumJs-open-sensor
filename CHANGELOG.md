@@ -2,6 +2,18 @@
 
 Toutes les modifications notables de **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) sont documentées ici.
 
+## [2.1.0] — 2026-11-26
+
+### Ajouté
+
+- **Déclarations TypeScript natives (`dist/open-sensor.d.ts`)** : typage complet de toute l'API publique (les 11 fabriques de `DetailedSensor`, `SensorManager`, `analyzeShadowZones`, `queryVisibilityBatch`, `viewOf`, Entity/CZML), validé en mode `strict` par `npm run typecheck`.
+- **GitHub Actions CI & GitHub Pages** : `.github/workflows/ci.yml`, `.github/workflows/pages.yml` et `npm run docs:pages` (publication automatique de la JSDoc, des snippets illustrés et des guides PDF).
+- **Qualification & benchmark sur GPU matériel (WebGPU + WebGL2)** : `19 / 19` E2E verts (`playwright.hardware.config.js`), `500` senseurs en `< 0,1 ms/frame` et `50 000` requêtes batch en `7,8 ms` (`docs/benchmarks/latest-hardware-results.json`).
+
+### Corrigé
+
+- **`GpuVisibilityQuery.queryBatch()` sous WebGPU matériel** : bascule désormais sur WebGL2 GPU (au lieu du repli CPU) lorsque l'atlas réside directement dans la `Cesium.Texture` WebGL2 sans tampon `atlasRgba8Buffer` séparé.
+
 ## [2.0.1] — 2026-11-26
 
 ### Modifié
