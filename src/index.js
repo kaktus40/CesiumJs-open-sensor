@@ -1,7 +1,7 @@
 /**
- * Point d'entrée public de `open-sensor` v2 (architecture GPGPU-First).
+ * Point d'entrée public de `cesiumjs-open-sensor` v2.0.0 (architecture GPGPU-First).
  *
- * @module open-sensor
+ * @module cesiumjs-open-sensor
  */
 
 export { configureCesium, getCesium, resetCesium } from "./cesium.js";

@@ -194,10 +194,11 @@ if (!Cesium) {
   function mainBeamWorldDirection(azimuthDeg, tiltDeg) {
     const pose = computeSensorPoseMatrix(azimuthDeg, tiltDeg);
     const vHalf = CesiumMath.toRadians(state.verticalHalfAngleDeg);
-    const elev =
-      state.type === "omni"
-        ? 0.5 * vHalf
-        : CesiumMath.PI_OVER_TWO - 0.5 * vHalf;
+    const isOctType =
+      state.type === "omni" ||
+      state.type === "bidirectional" ||
+      state.type === "cardioid";
+    const elev = isOctType ? 0.5 * vHalf : CesiumMath.PI_OVER_TWO - 0.5 * vHalf;
     const localDir = new Cartesian3(Math.cos(elev), 0.0, Math.sin(elev));
     const dir = Matrix4.multiplyByPointAsVector(
       pose,
@@ -263,22 +264,66 @@ if (!Cesium) {
       attenuationRadius: attenRadius,
     };
 
-    state.sensor =
-      state.type === "omni"
-        ? DetailedSensor.omni({
-            ...common,
-            verticalHalfAngle: CesiumMath.toRadians(state.verticalHalfAngleDeg),
-          })
-        : DetailedSensor.antenna({
-            ...common,
-            horizontalHalfAngle: CesiumMath.toRadians(
-              state.horizontalHalfAngleDeg,
-            ),
-            verticalHalfAngle: CesiumMath.toRadians(state.verticalHalfAngleDeg),
-            sideLobeCount: state.sideLobeCount,
-            sideLobeRatio: 0.35,
-            frontToBackRatio: 0.25,
-          });
+    if (state.type === "omni") {
+      state.sensor = DetailedSensor.omni({
+        ...common,
+        verticalHalfAngle: CesiumMath.toRadians(state.verticalHalfAngleDeg),
+      });
+    } else if (state.type === "beamforming") {
+      state.sensor = DetailedSensor.beamforming({
+        ...common,
+        maxHorizontalScan: CesiumMath.toRadians(state.horizontalHalfAngleDeg),
+        maxVerticalScanUp: CesiumMath.toRadians(
+          Math.max(5, state.verticalHalfAngleDeg * 0.4),
+        ),
+        maxVerticalScanDown: CesiumMath.toRadians(
+          Math.max(8, state.verticalHalfAngleDeg * 0.7),
+        ),
+      });
+    } else if (state.type === "parabolic") {
+      state.sensor = DetailedSensor.parabolic({
+        ...common,
+        beamHalfAngle: CesiumMath.toRadians(
+          Math.min(12, Math.max(1.5, state.horizontalHalfAngleDeg * 0.1)),
+        ),
+      });
+    } else if (state.type === "bidirectional") {
+      state.sensor = DetailedSensor.bidirectional({
+        ...common,
+        horizontalHalfAngle: CesiumMath.toRadians(
+          Math.min(45, state.horizontalHalfAngleDeg),
+        ),
+        verticalHalfAngle: CesiumMath.toRadians(state.verticalHalfAngleDeg),
+      });
+    } else if (state.type === "yagi") {
+      state.sensor = DetailedSensor.yagi({
+        ...common,
+        horizontalHalfAngle: CesiumMath.toRadians(
+          Math.min(35, state.horizontalHalfAngleDeg * 0.5),
+        ),
+        verticalHalfAngle: CesiumMath.toRadians(
+          Math.min(35, state.verticalHalfAngleDeg * 0.7),
+        ),
+        sideLobeCount: Math.max(1, state.sideLobeCount),
+      });
+    } else if (state.type === "cardioid") {
+      state.sensor = DetailedSensor.cardioid({
+        ...common,
+        horizontalHalfAngle: CesiumMath.toRadians(
+          Math.min(165, Math.max(95, state.horizontalHalfAngleDeg * 2.0)),
+        ),
+        verticalHalfAngle: CesiumMath.toRadians(state.verticalHalfAngleDeg),
+      });
+    } else {
+      state.sensor = DetailedSensor.antenna({
+        ...common,
+        horizontalHalfAngle: CesiumMath.toRadians(state.horizontalHalfAngleDeg),
+        verticalHalfAngle: CesiumMath.toRadians(state.verticalHalfAngleDeg),
+        sideLobeCount: state.sideLobeCount,
+        sideLobeRatio: 0.35,
+        frontToBackRatio: 0.25,
+      });
+    }
 
     manager.add(state.sensor);
     positionTargetsAndWall();

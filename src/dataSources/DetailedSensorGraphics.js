@@ -28,6 +28,19 @@ export const DETAILED_SENSOR_GRAPHICS_PROPERTIES = Object.freeze([
   "frontToBackRatio",
   "azimuth",
   "tilt",
+  "projection",
+  "maxHorizontalScan",
+  "maxVerticalScanUp",
+  "maxVerticalScanDown",
+  "beamHorizontalHalfAngle",
+  "beamVerticalHalfAngle",
+  "beamHalfAngle",
+  "sideLobeHalfAngle",
+  "lobeSeparation",
+  "backLobeScale",
+  "horizontalPattern",
+  "verticalPattern",
+  "cutoffDb",
   "lod",
   "tangencyEpsilon",
   "attenuationRadius",
@@ -128,7 +141,10 @@ for (let i = 0; i < DETAILED_SENSOR_GRAPHICS_PROPERTIES.length; i++) {
     set(value) {
       const oldValue = this[privateName];
       const nextValue =
-        propName === "contours" || propName === "excludedEntityIds"
+        propName === "contours" ||
+        propName === "excludedEntityIds" ||
+        propName === "horizontalPattern" ||
+        propName === "verticalPattern"
           ? value
           : createPropertyIfNeeded(value);
 

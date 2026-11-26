@@ -381,7 +381,7 @@ import {
   DetailedSensor,
   SensorManager,
   RENDER_MODE,
-} from "open-sensor";
+} from "cesiumjs-open-sensor";
 
 configureCesium(Cesium);
 
@@ -473,7 +473,7 @@ await manager.updateDirtyPages();</code></pre>
                   <span>JavaScript (ESM)</span>
                   <button class="btn-copier" type="button">Copier</button>
                 </div>
-                <pre><code>import { RENDER_MODE } from "open-sensor";
+                <pre><code>import { RENDER_MODE } from "cesiumjs-open-sensor";
 
 // Bascule instantanée du rendu sol sans recuire le Méga-Atlas :
 manager.renderMode = RENDER_MODE.HEATMAP;
@@ -639,7 +639,7 @@ await manager.updateDirtyPages();</code></pre>
                   <span>JavaScript (ESM)</span>
                   <button class="btn-copier" type="button">Copier</button>
                 </div>
-                <pre><code>import { DetailedSensor, OCCLUDED_KIND } from "open-sensor";
+                <pre><code>import { DetailedSensor, OCCLUDED_KIND } from "cesiumjs-open-sensor";
 
 const antenna = DetailedSensor.antenna({
   id: "sector-north",
@@ -727,7 +727,7 @@ if (hit && hit.occluded) {
                   <span>JavaScript (ESM)</span>
                   <button class="btn-copier" type="button">Copier</button>
                 </div>
-                <pre><code>import { DetailedSensor } from "open-sensor";
+                <pre><code>import { DetailedSensor } from "cesiumjs-open-sensor";
 
 const omni = DetailedSensor.omni({
   id: "beacon-360",
@@ -804,7 +804,7 @@ console.log(omni.projection); // "octahedral"</code></pre>
                   <span>JavaScript + Paquets CZML</span>
                   <button class="btn-copier" type="button">Copier</button>
                 </div>
-                <pre><code>import { initialize } from "open-sensor";
+                <pre><code>import { initialize } from "cesiumjs-open-sensor";
 
 // 1. Active les propriétés CZML V2 et le visualiseur sur le Viewer
 const visualizer = initialize(viewer, { backend: "webgl2" });
@@ -887,7 +887,7 @@ console.log(`${batch.sensorCount * batch.targetCount} paires (${batch.backend})`
                   <span>JavaScript (ESM)</span>
                   <button class="btn-copier" type="button">Copier</button>
                 </div>
-                <pre><code>import { SHADOW_HEIGHT_REFERENCE } from "open-sensor";
+                <pre><code>import { SHADOW_HEIGHT_REFERENCE } from "cesiumjs-open-sensor";
 
 // Polygone [lonDeg, latDeg][] (accepte aussi Cartesian3[], Cartographic[], PolygonHierarchy)
 const zone = [

@@ -1,10 +1,10 @@
-# Guide pédagogique d'architecture, d'algorithmes, de structures de données et de maintenance — `open-sensor` v2 (`GPGPU-First`)
+# Guide pédagogique d'architecture, d'algorithmes, de structures de données et de maintenance — `cesiumjs-open-sensor` v2.0.0 (`GPGPU-First`)
 
 Ce document est conçu pour permettre à **tout développeur logiciel — même sans
 aucune expérience préalable en 3D ou en programmation GPU** — de comprendre
-l'intégralité de `open-sensor` v2 (`feat/gpgpu-first`, compatible **CesiumJS
-`1.147.0`**, scène 3D uniquement), d'en diagnostiquer les comportements et de
-la maintenir en toute autonomie.
+l'intégralité de **`cesiumjs-open-sensor` v2.0.0** (dépôt `CesiumJs-open-sensor`,
+compatible **CesiumJS `1.147.0`**, scène 3D uniquement), d'en diagnostiquer les
+comportements et de la maintenir en toute autonomie.
 
 Chaque algorithme est présenté selon le même schéma :
 
@@ -60,7 +60,7 @@ même donnée VRAM** :
 flowchart TD
   subgraph CPU["1. Entrées & Orchestration CPU (Float64)"]
     ENT["Entity / CZML<br/>(DetailedSensorVisualizer)"]
-    SEN["DetailedSensor (5 formes)<br/>setModelMatrix() en place"]
+    SEN["DetailedSensor (11 fabriques / antennes RF)<br/>setModelMatrix() en place"]
     OCC["OccluderRegistry<br/>(Entités + glTF concaves)"]
     T3D["Tiles3DOcclusionGpu<br/>(b3dm / glb → triangles)"]
     GLB["Globe CesiumJS<br/>bakeTerrainFromGlobe()"]
@@ -82,7 +82,7 @@ flowchart TD
     CLUST["ScreenTileClusterer (tuiles 16×16 px)"]
     DEF["SensorDeferredStage<br/>FOOTPRINT / HEATMAP / VIEWSHED"]
     INST["InstancedSensorVolume<br/>1 DrawCommand VTF + Picking + r²"]
-    QRY["GpuVisibilityQuery<br/>queryVisibilityBatch() & await viewOf()"]
+    QRY["GpuVisibilityQuery & ShadowZoneAnalyzer<br/>queryVisibilityBatch() · viewOf() · analyzeShadowZones()"]
     RB["AsyncReadbackQueue<br/>PBO + fenceSync / mapAsync (0 gl.finish)"]
   end
 
@@ -858,7 +858,7 @@ import {
   RENDER_MODE,
   SensorManager,
   configureCesium,
-} from "open-sensor";
+} from "cesiumjs-open-sensor";
 
 configureCesium(Cesium);
 
@@ -920,7 +920,7 @@ await manager.setBackend("webgl2");
 ### 4.2 Requêtes de visibilité GPU : `await viewOf()` & `queryVisibilityBatch()`
 
 ```js
-import { OCCLUDED_KIND } from "open-sensor";
+import { OCCLUDED_KIND } from "cesiumjs-open-sensor";
 
 // Requête unitaire asynchrone (auto-exclusion de la cible par son ID)
 const targetPos = Cesium.Cartesian3.fromDegrees(6.08, 45.05, 1050);
@@ -954,7 +954,7 @@ for (let s = 0; s < batch.sensorCount; s++) {
 ### 4.3 Chargement d'un document CZML dynamique
 
 ```js
-import { configureCesium, initialize } from "open-sensor";
+import { configureCesium, initialize } from "cesiumjs-open-sensor";
 
 configureCesium(Cesium);
 initialize(viewer);
@@ -966,6 +966,29 @@ await viewer.dataSources.add(ds);
 viewer.clock.shouldAnimate = true; // Mises à jour en place, zéro recréation
 ```
 
+### 4.4 Analyse des zones d'ombre sur un polygone plaqué au sol (`analyzeShadowZones`)
+
+```js
+import { SHADOW_HEIGHT_REFERENCE } from "cesiumjs-open-sensor";
+
+const res = await manager.analyzeShadowZones(
+  [
+    [5.91, 44.97],
+    [6.15, 44.97],
+    [6.15, 45.13],
+    [5.91, 45.13],
+  ],
+  {
+    height: 50, // 50 m au-dessus du relief (AGL)
+    heightReference: SHADOW_HEIGHT_REFERENCE.RELATIVE_TO_GROUND,
+    resolution: 150,
+    minCoverage: 1,
+    extractPolygons: true, // contours fermés CCW + trous intérieurs CW
+  },
+);
+console.log(res.summary, res.shadowZones.length);
+```
+
 ---
 
 ## 5. Guide de maintenance : « Où intervenir pour chaque besoin ? »
@@ -975,6 +998,7 @@ viewer.clock.shouldAnimate = true; // Mises à jour en place, zéro recréation
 | **Ajouter une nouvelle forme de senseur**       | `src/core/DetailedSensor.js` (fabrique statique générant les contours `(clock, elevation)`), `DetailedSensorGraphics.js`, `DetailedSensorVisualizer.js`, `czml.js` | `Specs/SensorTypesSpec.js`, `l5-rendering-and-occlusion.spec.js`                    |
 | **Ajouter une géométrie occultante analytique** | `OccluderRegistry.js` (extraction), `LbvhBuilder.js` (type + oracle CPU), `occlusionEntities.{wgsl,glsl}.js` (intersection GPU)                                    | `Specs/LbvhOcclusionOracleSpec.js`, `l2-occlusion-entities.spec.js`                 |
 | **Modifier le ray-marching terrain**            | `TerrainGpuField.js` (oracle CPU), `occlusionTerrain.wgsl.js`, `occlusionTerrain.glsl.js` (garder les 3 strictement alignés)                                       | `Specs/TerrainGpuFieldSpec.js`, `l3-terrain-occlusion.spec.js` (< 0,5 % divergence) |
+| **Modifier l'analyse des zones d'ombre**        | `src/queries/ShadowZoneAnalyzer.js` (échantillonnage sol, agrégation batch, traçage de contours + trous)                                                           | `Specs/ShadowZoneAnalyzerSpec.js`, `l6-visibility-queries.spec.js`                  |
 | **Ajouter une métadonnée par senseur**          | `SensorMetadataTexture.js` (texel + capacité), puis lecture `texelFetch` dans `SensorDeferredStage.js`, `InstancedSensorVolume.js`, `GpuVisibilityQuery.js`        | `Specs/SensorMetadataTextureSpec.js`, `l5` + `l6` E2E                               |
 | **Ajouter un mode de rendu (`RENDER_MODE`)**    | `SensorDeferredStage.js` (`RENDER_MODE` + branchement fragment shader)                                                                                             | `Specs/RenderPipelineSpec.js`, `l5-rendering-and-occlusion.spec.js`                 |
 | **Déboguer une fuite GPU ou un gel d'UI**       | Vérifier `gl.getError() === 0`, absence totale de `gl.finish()` dans `src/`, et libération dans `destroy()`                                                        | `l5` (100 cycles), `l6` (`finishCalls === 0`), `npm run benchmark`                  |
@@ -985,9 +1009,11 @@ viewer.clock.shouldAnimate = true; // Mises à jour en place, zéro recréation
 npm run preflight   # Contrôle Node.js + formatage Prettier
 npm run build       # Bundle ESM de production -> dist/open-sensor.js
 npm run docs        # Génération JSDoc -> dist/docs/ (0 erreur)
-npm test            # 50 tests unitaires Node + contrôle injection Cesium
+npm run docs:pdf    # Génération des 8 PDF A4 -> docs/**/*.pdf
+npm test            # 55 tests unitaires Node + contrôle injection Cesium
 npm run lint        # ESLint strict
-npm run test:e2e    # 18 tests Playwright WebGL2 / CesiumJS (L0 → L8)
+npm run test:e2e    # 19 tests Playwright WebGL2 / CesiumJS (L0 → L8)
+npm pack --dry-run  # Vérification du tarball npm `cesiumjs-open-sensor`
 ```
 
 ---

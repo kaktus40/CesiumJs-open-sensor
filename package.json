@@ -1,17 +1,40 @@
 {
-  "name": "open-sensor",
-  "version": "2.0.0-alpha.0",
-  "description": "GPGPU-first open-source sensor volumes for CesiumJS.",
+  "name": "cesiumjs-open-sensor",
+  "version": "2.0.0",
+  "description": "GPGPU-first 3D sensor & RF antenna volumes, occlusion, viewshed/heatmap rendering, and shadow zone analysis for CesiumJS.",
   "type": "module",
   "license": "Apache-2.0",
-  "homepage": "https://github.com/kaktus40/open-sensor",
+  "homepage": "https://github.com/kaktus40/CesiumJs-open-sensor#readme",
+  "bugs": {
+    "url": "https://github.com/kaktus40/CesiumJs-open-sensor/issues"
+  },
   "repository": {
     "type": "git",
-    "url": "https://github.com/kaktus40/open-sensor.git"
+    "url": "git+https://github.com/kaktus40/CesiumJs-open-sensor.git"
   },
+  "keywords": [
+    "cesium",
+    "cesiumjs",
+    "sensor",
+    "antenna",
+    "viewshed",
+    "heatmap",
+    "shadow-zones",
+    "occlusion",
+    "webgl2",
+    "webgpu",
+    "gpgpu",
+    "czml",
+    "3d-tiles",
+    "rf",
+    "5g"
+  ],
   "engines": {
     "node": ">=22.0.0"
   },
+  "main": "./dist/open-sensor.js",
+  "module": "./dist/open-sensor.js",
+  "sideEffects": false,
   "exports": {
     ".": {
       "import": "./dist/open-sensor.js"
@@ -19,11 +42,15 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist",
+    "dist/open-sensor.js",
+    "dist/open-sensor.js.map",
     "README.md",
     "LICENSE.md",
     "CHANGELOG.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "peerDependencies": {
     "cesium": ">=1.147.0 <1.148.0"
   },
@@ -55,6 +82,7 @@
     "test": "node run-tests.mjs && node scripts/check-cesium-injection.mjs",
     "test:e2e": "playwright test -c tests/e2e/playwright.config.js",
     "test:visual": "playwright test -c tests/e2e/playwright.visual.config.js",
-    "preflight": "node scripts/preflight.mjs && npm run format:check"
+    "preflight": "node scripts/preflight.mjs && npm run format:check",
+    "prepublishOnly": "npm run preflight && npm run lint && npm test && npm run build"
   }
 }

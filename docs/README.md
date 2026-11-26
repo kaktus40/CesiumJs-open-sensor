@@ -1,27 +1,31 @@
-# Documentation `open-sensor` v2 (`feat/gpgpu-first`)
+# Documentation `cesiumjs-open-sensor` v2.0.0 (`CesiumJs-open-sensor`)
 
-Cette branche implémente `open-sensor` v2 en architecture **GPGPU-First**,
-compatible avec **CesiumJS `1.147.0`** (WebGL2) en scène 3D uniquement.
+Ce dépôt implémente **`cesiumjs-open-sensor` v2.0.0** en architecture
+**GPGPU-First**, compatible avec **CesiumJS `1.147.0`** (WebGL2) en scène 3D
+uniquement.
 
-L'implémentation CPU v1.0.0 et ses anciennes ADR sont archivées sous le tag git
-**`open-sensor-v1.0.0-cpu`**.
+L'historique initial `cesium-sensors` est conservé sous le tag git **`legacy`**.
 
-## Documents de référence
+## Documents de référence (Markdown & PDF A4)
 
-- [Architecture, algorithmes & guide de maintenance (schémas & snippets)](architecture-et-algorithmes.md)
-- [Référence API publique V2](api/open-sensor-api.md)
-- [Schéma CZML V2](api/czml-schema.md)
-- [Benchmarks comparatifs v1 vs v2](benchmarks/v1-vs-v2-gpgpu.md)
-- [Spécification technique GPGPU-First](spec-gpgpu-first.md)
-- [Plan des lots et stratégie de tests (`L0` à `L8`)](plan-lots-et-tests.md)
-- [Suivi des lots (`TODO`)](TODO.md)
+- [Architecture, algorithmes & guide de maintenance (schémas & pseudo-code)](architecture-et-algorithmes.md) · [PDF](architecture-et-algorithmes.pdf)
+- [Référence API publique V2](api/open-sensor-api.md) · [PDF](api/open-sensor-api.pdf)
+- [Schéma CZML V2](api/czml-schema.md) · [PDF](api/czml-schema.pdf)
+- [Benchmarks comparatifs v1 vs v2](benchmarks/v1-vs-v2-gpgpu.md) · [PDF](benchmarks/v1-vs-v2-gpgpu.pdf)
+- [Spécification technique GPGPU-First](spec-gpgpu-first.md) · [PDF](spec-gpgpu-first.pdf)
+- [Plan des lots et stratégie de tests (`L0` à `L8`)](plan-lots-et-tests.md) · [PDF](plan-lots-et-tests.pdf)
+- [Suivi des lots (`TODO`)](TODO.md) · [PDF](TODO.pdf)
 
-## Qualification v2 (Lots `L0` à `L8` terminés)
+## Qualification v2.0.0
 
-- **Tests unitaires Node (`npm test`)** : **48 / 48** verts + contrôle
+- **Tests unitaires Node (`npm test`)** : **55 / 55** verts + contrôle
   d'injection Cesium (`injected` & `fallback`).
-- **Tests E2E Playwright WebGL2/Cesium (`npm run test:e2e`)** : **18 / 18**
-  verts couvrant `L0` à `L8` (dont le bundle ESM `dist/open-sensor.js`, les 3
-  prototypes V2, le relief réel des Alpes et les 3D Tiles locaux).
+- **Tests E2E Playwright WebGL2/Cesium (`npm run test:e2e`)** : **19 / 19**
+  verts couvrant `L0` à `L8` (dont le bundle ESM `dist/open-sensor.js`,
+  `analyzeShadowZones()`, les 3 prototypes V2, `/api/`, `/snippets.html`, le
+  relief réel des Alpes et les 3D Tiles locaux).
 - **Documentation JSDoc (`npm run docs`)** : générée sans erreur dans
-  `dist/docs/`.
+  `dist/docs/` et servie localement sur `/api/`.
+- **Snippets illustrés (`npm run docs:screenshots`)** : 7 recettes copiables et
+  captures WebGL2 réelles dans `docs/screenshots/`, servies sur `/snippets.html`.
+- **Paquet npm (`cesiumjs-open-sensor`)** : prêt pour `npm publish --access public`.

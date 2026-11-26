@@ -155,4 +155,159 @@ describe("DetailedSensor (5 formes) & SensorBounds", function () {
     omni.destroy();
     conic.destroy();
   });
+
+  it("constructs all 6 extended RF antenna factories (beamforming 5G, parabolic FH, bidirectional, yagi, cardioid, fromRadiationPattern)", function () {
+    const { Cartesian3 } = getCesium();
+    const deg = (d) => (d * Math.PI) / 180.0;
+
+    // 1. Antenne 5G beamforming — gabarit balayant les orientations maximales asymétriques
+    const bf = DetailedSensor.beamforming({
+      id: "bf-5g",
+      maxHorizontalScan: deg(60),
+      maxVerticalScanUp: deg(10),
+      maxVerticalScanDown: deg(20),
+      beamHorizontalHalfAngle: deg(6),
+      beamVerticalHalfAngle: deg(4),
+      frontToBackRatio: 0.15,
+      zMax: 15000,
+    });
+    expect(bf.type).toBe(SENSOR_TYPE.BEAMFORMING);
+    expect(bf.projection).toBe(ATLAS_PROJECTION.ANGULAR);
+    expect(bf.effectiveHorizontalHalfAngle).toBeCloseTo(deg(66), 4);
+    expect(bf.effectiveVerticalHalfAngle).toBeCloseTo(deg(19), 4);
+    expect(bf.effectiveTilt).toBeLessThan(bf.tilt); // dépointage bas > haut
+    expect(bf.pattern.contains(deg(62), Math.PI / 2 - deg(5))).toBe(true);
+    expect(bf.pattern.contains(deg(80), Math.PI / 2 - deg(5))).toBe(false);
+    expect(bf.pattern.contains(Math.PI, Math.PI / 2 - deg(1))).toBe(true);
+
+    // 2. Parabole / Faisceau Hertzien (FH) en mode point-à-point (origin -> target)
+    const siteA = Cartesian3.fromDegrees(6.0, 45.0, 1200.0);
+    const siteB = Cartesian3.fromDegrees(6.1, 45.0, 1500.0);
+    const fh = DetailedSensor.parabolic({
+      id: "fh-link",
+      origin: siteA,
+      target: siteB,
+      beamHalfAngle: deg(1.5),
+      sideLobeHalfAngle: deg(5),
+    });
+    expect(fh.type).toBe(SENSOR_TYPE.PARABOLIC);
+    expect(fh.projection).toBe(ATLAS_PROJECTION.ANGULAR);
+    expect(fh.linkDistance).toBeGreaterThan(7000);
+    expect(fh.zMax).toBeCloseTo(fh.linkDistance, 2);
+    expect(fh.pattern.contains(0.0, Math.PI / 2 - deg(1.0))).toBe(true);
+    expect(fh.pattern.contains(0.0, Math.PI / 2 - deg(3.5))).toBe(true); // anneau secondaire
+    expect(fh.pattern.contains(0.0, Math.PI / 2 - deg(10.0))).toBe(false);
+
+    // Mode parabole satellite visant vers le ciel (tilt positif ou horizontal = 0)
+    const sat = DetailedSensor.parabolic({
+      id: "sat-up",
+      azimuth: deg(180),
+      tilt: deg(35),
+      beamHalfAngle: deg(1.0),
+      zMax: 50000,
+    });
+    expect(sat.tilt).toBeCloseTo(deg(35), 4);
+    const horiz = DetailedSensor.parabolic({
+      id: "fh-horiz",
+      tilt: 0.0,
+      zMax: 10000,
+    });
+    expect(horiz.tilt).toBe(0.0);
+
+    // 3. Antenne bi-directionnelle (dos-à-dos 180°, projection octaédrique)
+    const bi = DetailedSensor.bidirectional({
+      id: "tunnel-bi",
+      horizontalHalfAngle: deg(30),
+      verticalHalfAngle: deg(20),
+      lobeSeparation: Math.PI,
+      zMax: 4000,
+    });
+    expect(bi.type).toBe(SENSOR_TYPE.BIDIRECTIONAL);
+    expect(bi.projection).toBe(ATLAS_PROJECTION.OCTAHEDRAL);
+    expect(bi.pattern.contains(0.0, deg(10))).toBe(true);
+    expect(bi.pattern.contains(Math.PI, deg(10))).toBe(true);
+    expect(bi.pattern.contains(Math.PI / 2, deg(10))).toBe(false);
+
+    // 4. Antenne Yagi
+    const yagi = DetailedSensor.yagi({
+      id: "pmr-yagi",
+      zMax: 12000,
+    });
+    expect(yagi.type).toBe(SENSOR_TYPE.YAGI);
+    expect(yagi.sideLobeCount).toBe(2);
+    expect(yagi.pattern.contains(0.0, Math.PI / 2 - deg(10))).toBe(true);
+    expect(yagi.pattern.contains(Math.PI, Math.PI / 2 - deg(2))).toBe(true);
+
+    // 5. Antenne cardioïde large (> 180° -> octaédrique avec encoche arrière)
+    const card = DetailedSensor.cardioid({
+      id: "fm-cardioid",
+      horizontalHalfAngle: deg(130),
+      verticalHalfAngle: deg(25),
+      zMax: 30000,
+    });
+    expect(card.type).toBe(SENSOR_TYPE.CARDIOID);
+    expect(card.projection).toBe(ATLAS_PROJECTION.OCTAHEDRAL);
+    expect(card.pattern.contains(0.0, deg(15))).toBe(true);
+    expect(card.pattern.contains(deg(110), deg(5))).toBe(true);
+    expect(card.pattern.contains(Math.PI, deg(10))).toBe(false); // encoche arrière
+
+    // 6. Diagramme constructeur mesuré H + V (ex. table MSI à 360° avec 2 lobes)
+    const hTable = [];
+    for (let a = 0; a < 360; a += 10) {
+      const inMain = a <= 30 || a >= 330;
+      const inOpp = a >= 160 && a <= 200;
+      hTable.push({
+        angle: deg(a),
+        attenuationDb: inMain ? -1.0 : inOpp ? -2.0 : -18.0,
+      });
+    }
+    const vTable = [
+      { angle: deg(-20), attenuationDb: -12.0 },
+      { angle: deg(-10), attenuationDb: -2.0 },
+      { angle: 0.0, attenuationDb: 0.0 },
+      { angle: deg(10), attenuationDb: -2.0 },
+      { angle: deg(20), attenuationDb: -12.0 },
+    ];
+    const msi = DetailedSensor.fromRadiationPattern({
+      id: "msi-dual",
+      horizontalPattern: hTable,
+      verticalPattern: vTable,
+      cutoffDb: -3.0,
+      zMax: 18000,
+    });
+    expect(msi.type).toBe(SENSOR_TYPE.RADIATION_PATTERN);
+    expect(msi.projection).toBe(ATLAS_PROJECTION.OCTAHEDRAL);
+    expect(msi.pattern.contains(0.0, deg(5))).toBe(true);
+    expect(msi.pattern.contains(Math.PI, deg(5))).toBe(true);
+    expect(msi.pattern.contains(Math.PI / 2, deg(5))).toBe(false);
+
+    // 7. Projection explicite exposée sur le constructeur générique
+    const customOct = new DetailedSensor({
+      id: "custom-oct",
+      pattern: createSensorPattern([
+        [
+          { clock: 0.0, elevation: 0.05 },
+          { clock: 2.0, elevation: 0.05 },
+          { clock: 2.0, elevation: 0.5 },
+          { clock: 0.0, elevation: 0.5 },
+        ],
+      ]),
+      projection: ATLAS_PROJECTION.OCTAHEDRAL,
+      zMax: 5000,
+    });
+    expect(customOct.projection).toBe(ATLAS_PROJECTION.OCTAHEDRAL);
+    expect(
+      () =>
+        new DetailedSensor({
+          pattern: customOct.pattern,
+          projection: "cylindrical",
+          zMax: 5000,
+        }),
+    ).toThrow();
+
+    for (const s of [bf, fh, sat, horiz, bi, yagi, card, msi, customOct]) {
+      s.destroy();
+      expect(s.isDestroyed()).toBe(true);
+    }
+  });
 });

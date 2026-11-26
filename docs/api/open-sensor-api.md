@@ -1,4 +1,10 @@
-# Référence API publique — `open-sensor` v2 (`GPGPU-First`)
+# Référence API publique — `cesiumjs-open-sensor` v2.0.0 (`GPGPU-First`)
+
+Installation :
+
+```bash
+npm install cesiumjs-open-sensor cesium
+```
 
 Point d'entrée unique :
 
@@ -27,7 +33,7 @@ import {
   GpuVisibilityQuery,
   SHADOW_REASON,
   SHADOW_HEIGHT_REFERENCE,
-} from "open-sensor";
+} from "cesiumjs-open-sensor";
 ```
 
 > **Prérequis** : **CesiumJS `1.147.0`** (WebGL2) en scène 3D
@@ -48,13 +54,19 @@ import {
 
 ## 2. Modèle de senseur : `DetailedSensor` & `createSensorPattern`
 
-### 2.1 Fabriques des 5 familles de formes
+### 2.1 Fabriques géométriques & d'antennes RF
 
 - **`DetailedSensor.conic(options)`** : cône plein ou creux (`outerHalfAngle`, `innerHalfAngle = 0`, `zMin = 0`, `zMax` ou `maximumRadius`).
-- **`DetailedSensor.rectangular(options)`** : pyramide rectangulaire (`xHalfAngle`, `yHalfAngle`, `zMin`, `zMax`).
-- **`DetailedSensor.antenna(options)`** : antenne secteur multi-lobes (`horizontalHalfAngle`, `verticalHalfAngle`, `sideLobeCount`, `sideLobeRatio`, `frontToBackRatio`, `azimuth`, `tilt`, `zMax`).
-- **`DetailedSensor.omni(options)`** : émetteur 360° en projection octaédrique (`verticalHalfAngle`, `azimuth`, `tilt`, `zMax`, `maxRadius`).
-- **`new DetailedSensor({ pattern, zMin, zMax, ... })`** : motif arbitraire issu de `createSensorPattern(contours)` (`Array<Array<{ clock, elevation }>>`).
+- **`DetailedSensor.rectangular(options)`** : pyramide rectangulaire / cornet (`xHalfAngle`, `yHalfAngle`, `zMin`, `zMax`).
+- **`DetailedSensor.antenna(options)`** : antenne panneau sectorielle multi-lobes (`horizontalHalfAngle`, `verticalHalfAngle`, `sideLobeCount`, `sideLobeRatio`, `frontToBackRatio`, `azimuth`, `tilt`, `zMax`).
+- **`DetailedSensor.omni(options)`** : émetteur omnidirectionnel 360° en projection octaédrique (`verticalHalfAngle`, `azimuth`, `tilt`, `zMax`, `maxRadius`).
+- **`DetailedSensor.beamforming(options)`** : antenne active 5G à faisceau orientable (_Massive MIMO / AESA_) modélisée par son **gabarit enveloppe balayant les orientations maximales** (`maxHorizontalScan`, `maxVerticalScanUp`, `maxVerticalScanDown`, `beamHorizontalHalfAngle`, `beamVerticalHalfAngle`, `frontToBackRatio`, `azimuth`, `tilt`, `zMax`).
+- **`DetailedSensor.parabolic(options)`** : parabole / faisceau hertzien (FH) / station satellite (`beamHalfAngle`, `sideLobeHalfAngle`, `origin` + `target` pour visée point-à-point automatique avec `zMax = distance`, ou `azimuth` + `tilt` dans `[-π/2, π/2]`).
+- **`DetailedSensor.bidirectional(options)`** : antenne bi-directionnelle dos-à-dos ou en V en un seul senseur octaédrique (`horizontalHalfAngle`, `verticalHalfAngle`, `lobeSeparation = π`, `backLobeScale = 1.0`).
+- **`DetailedSensor.yagi(options)`** : antenne Yagi / log-périodique directive à faisceau serré (`horizontalHalfAngle = 22.5°`, `verticalHalfAngle = 22.5°`, `sideLobeCount = 2`, `sideLobeRatio = 0.35`, `frontToBackRatio = 0.3`).
+- **`DetailedSensor.cardioid(options)`** : antenne cardioïde / directive très large `> 180°` avec encoche arrière en projection octaédrique (`horizontalHalfAngle ∈ (0, π)`, `verticalHalfAngle`).
+- **`DetailedSensor.fromRadiationPattern(options)`** : diagramme constructeur mesuré H + V (ex. table MSI / Planet / NSMA : `horizontalPattern`, `verticalPattern`, `cutoffDb = -3`).
+- **`new DetailedSensor({ pattern, projection, zMin, zMax, ... })`** : motif arbitraire issu de `createSensorPattern(contours)` (`projection: "angular" | "octahedral"`).
 
 ### 2.2 Options communes
 
@@ -134,7 +146,7 @@ Constantes **`OCCLUDED_KIND`** : `NONE (0)`, `ELLIPSOID (1)`, `ENTITY (2)`, `TER
 ### 3.4 Analyse des zones d'ombre sur un polygone plaqué au sol (`analyzeShadowZones`)
 
 ```js
-import { SHADOW_REASON, SHADOW_HEIGHT_REFERENCE } from "open-sensor";
+import { SHADOW_REASON, SHADOW_HEIGHT_REFERENCE } from "cesiumjs-open-sensor";
 
 const analysis = await manager.analyzeShadowZones(
   [

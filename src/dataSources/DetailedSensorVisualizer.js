@@ -66,9 +66,22 @@ function hashContours(contours) {
   return sig;
 }
 
+function hashPatternTable(table) {
+  if (!Array.isArray(table)) {
+    return "";
+  }
+  let sig = `${table.length}:`;
+  for (let i = 0; i < table.length; i++) {
+    const p = table[i];
+    sig += `${Number(p?.angle).toFixed(5)}:${Number(p?.attenuationDb).toFixed(3)},`;
+  }
+  return sig;
+}
+
 function computeStructuralKey(spec) {
   return [
     spec.type,
+    spec.projection,
     spec.zMin,
     spec.zMax,
     spec.maximumRadius,
@@ -84,8 +97,20 @@ function computeStructuralKey(spec) {
     spec.frontToBackRatio,
     spec.azimuth,
     spec.tilt,
+    spec.maxHorizontalScan,
+    spec.maxVerticalScanUp,
+    spec.maxVerticalScanDown,
+    spec.beamHorizontalHalfAngle,
+    spec.beamVerticalHalfAngle,
+    spec.beamHalfAngle,
+    spec.sideLobeHalfAngle,
+    spec.lobeSeparation,
+    spec.backLobeScale,
+    spec.cutoffDb,
     spec.tangencyEpsilon,
     hashContours(spec.contours),
+    hashPatternTable(spec.horizontalPattern),
+    hashPatternTable(spec.verticalPattern),
   ].join("|");
 }
 
@@ -164,11 +189,83 @@ function buildSensorFromSpec(spec, modelMatrix) {
         tilt: spec.tilt,
       });
       break;
+    case SENSOR_TYPE.BEAMFORMING:
+      sensor = DetailedSensor.beamforming({
+        ...base,
+        projection: spec.projection,
+        azimuth: spec.azimuth,
+        tilt: spec.tilt,
+        maxHorizontalScan: spec.maxHorizontalScan,
+        maxVerticalScanUp: spec.maxVerticalScanUp,
+        maxVerticalScanDown: spec.maxVerticalScanDown,
+        beamHorizontalHalfAngle: spec.beamHorizontalHalfAngle,
+        beamVerticalHalfAngle: spec.beamVerticalHalfAngle,
+        frontToBackRatio: spec.frontToBackRatio,
+      });
+      break;
+    case SENSOR_TYPE.PARABOLIC:
+      sensor = DetailedSensor.parabolic({
+        ...base,
+        projection: spec.projection,
+        azimuth: spec.azimuth,
+        tilt: spec.tilt,
+        beamHalfAngle: spec.beamHalfAngle,
+        sideLobeHalfAngle: spec.sideLobeHalfAngle,
+        frontToBackRatio: spec.frontToBackRatio,
+      });
+      break;
+    case SENSOR_TYPE.BIDIRECTIONAL:
+      sensor = DetailedSensor.bidirectional({
+        ...base,
+        projection: spec.projection,
+        azimuth: spec.azimuth,
+        tilt: spec.tilt,
+        horizontalHalfAngle: spec.horizontalHalfAngle,
+        verticalHalfAngle: spec.verticalHalfAngle,
+        lobeSeparation: spec.lobeSeparation,
+        backLobeScale: spec.backLobeScale,
+      });
+      break;
+    case SENSOR_TYPE.YAGI:
+      sensor = DetailedSensor.yagi({
+        ...base,
+        projection: spec.projection,
+        azimuth: spec.azimuth,
+        tilt: spec.tilt,
+        horizontalHalfAngle: spec.horizontalHalfAngle,
+        verticalHalfAngle: spec.verticalHalfAngle,
+        sideLobeCount: spec.sideLobeCount,
+        sideLobeRatio: spec.sideLobeRatio,
+        frontToBackRatio: spec.frontToBackRatio,
+      });
+      break;
+    case SENSOR_TYPE.CARDIOID:
+      sensor = DetailedSensor.cardioid({
+        ...base,
+        projection: spec.projection,
+        azimuth: spec.azimuth,
+        tilt: spec.tilt,
+        horizontalHalfAngle: spec.horizontalHalfAngle,
+        verticalHalfAngle: spec.verticalHalfAngle,
+      });
+      break;
+    case SENSOR_TYPE.RADIATION_PATTERN:
+      sensor = DetailedSensor.fromRadiationPattern({
+        ...base,
+        projection: spec.projection,
+        azimuth: spec.azimuth,
+        tilt: spec.tilt,
+        horizontalPattern: spec.horizontalPattern,
+        verticalPattern: spec.verticalPattern,
+        cutoffDb: spec.cutoffDb,
+      });
+      break;
     case SENSOR_TYPE.ARBITRARY:
     default: {
       const pattern = createSensorPattern(spec.contours);
       sensor = new DetailedSensor({
         ...base,
+        projection: spec.projection,
         pattern,
       });
       break;
@@ -418,6 +515,51 @@ export class DetailedSensorVisualizer {
       ),
       azimuth: readPropertyValue(graphics.azimuth, time, undefined),
       tilt: readPropertyValue(graphics.tilt, time, undefined),
+      projection: readPropertyValue(graphics.projection, time, undefined),
+      maxHorizontalScan: readPropertyValue(
+        graphics.maxHorizontalScan,
+        time,
+        undefined,
+      ),
+      maxVerticalScanUp: readPropertyValue(
+        graphics.maxVerticalScanUp,
+        time,
+        undefined,
+      ),
+      maxVerticalScanDown: readPropertyValue(
+        graphics.maxVerticalScanDown,
+        time,
+        undefined,
+      ),
+      beamHorizontalHalfAngle: readPropertyValue(
+        graphics.beamHorizontalHalfAngle,
+        time,
+        undefined,
+      ),
+      beamVerticalHalfAngle: readPropertyValue(
+        graphics.beamVerticalHalfAngle,
+        time,
+        undefined,
+      ),
+      beamHalfAngle: readPropertyValue(graphics.beamHalfAngle, time, undefined),
+      sideLobeHalfAngle: readPropertyValue(
+        graphics.sideLobeHalfAngle,
+        time,
+        undefined,
+      ),
+      lobeSeparation: readPropertyValue(
+        graphics.lobeSeparation,
+        time,
+        undefined,
+      ),
+      backLobeScale: readPropertyValue(graphics.backLobeScale, time, undefined),
+      horizontalPattern: readPropertyValue(
+        graphics.horizontalPattern,
+        time,
+        null,
+      ),
+      verticalPattern: readPropertyValue(graphics.verticalPattern, time, null),
+      cutoffDb: readPropertyValue(graphics.cutoffDb, time, undefined),
       lod: readPropertyValue(graphics.lod, time, 2),
       tangencyEpsilon: readPropertyValue(graphics.tangencyEpsilon, time, 1e-3),
       attenuationRadius: readPropertyValue(
