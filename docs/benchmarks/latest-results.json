@@ -1,0 +1,68 @@
+{
+  "timestamp": "2026-11-26T07:49:16.602Z",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "hardwareMode": false,
+  "renderResults": [
+    {
+      "count": 1,
+      "backend": "webgl2",
+      "bakeTotalMs": 9,
+      "moveOnePageMs": 1.7,
+      "medianFrameMs": 1.5,
+      "atlasVramBytes": 16777216,
+      "atlasAllocatedPages": 1,
+      "volumeDrawCalls": 1,
+      "deferredStages": 1
+    },
+    {
+      "count": 100,
+      "backend": "webgl2",
+      "bakeTotalMs": 105.3,
+      "moveOnePageMs": 1.5,
+      "medianFrameMs": 0.5,
+      "atlasVramBytes": 16777216,
+      "atlasAllocatedPages": 100,
+      "volumeDrawCalls": 1,
+      "deferredStages": 1
+    },
+    {
+      "count": 500,
+      "backend": "webgl2",
+      "bakeTotalMs": 231.4,
+      "moveOnePageMs": 1.8,
+      "medianFrameMs": 0.8,
+      "atlasVramBytes": 16777216,
+      "atlasAllocatedPages": 500,
+      "volumeDrawCalls": 1,
+      "deferredStages": 1
+    }
+  ],
+  "queryResults": [
+    {
+      "pairs": 1000,
+      "backend": "webgl2",
+      "elapsedMs": 644.6,
+      "visible": 0,
+      "finishCalls": 0
+    },
+    {
+      "pairs": 10000,
+      "backend": "webgl2",
+      "elapsedMs": 50.6,
+      "visible": 80,
+      "finishCalls": 0
+    },
+    {
+      "pairs": 50000,
+      "backend": "webgl2",
+      "elapsedMs": 51.8,
+      "visible": 540,
+      "finishCalls": 0
+    }
+  ],
+  "lifecycle100Cycles": {
+    "glError": 0,
+    "heapBeforeMB": 29.75,
+    "heapAfterMB": 29.75
+  }
+}

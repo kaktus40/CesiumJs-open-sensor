@@ -1,0 +1,21 @@
+# Produits de build et sorties de tests : personne ne doit les éditer à la main.
+dist/
+node_modules/
+coverage/
+playwright-report/
+test-results/
+.tmp/
+.freebuff/
+.venv/
+
+# Fixtures générées par les scripts Python : leur producteur est l'autorité.
+# Prettier compacte ces tableaux et une régénération annulerait le formatage.
+terrain/layer.json
+terrain/3dtiles/manifest.json
+terrain/3dtiles/tileset.json
+
+# Texte légal verbatim : conserver la mise en page canonique d'Apache 2.0.
+LICENSE.md
+
+# Documents PDF générés par `npm run docs:pdf`.
+*.pdf

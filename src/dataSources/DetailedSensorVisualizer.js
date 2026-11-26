@@ -1,0 +1,669 @@
+/**
+ * Visualiseur CesiumJS (`DetailedSensorVisualizer`) pilotant un ou plusieurs
+ * `SensorManager` V2 (GPGPU-First) à partir d'une `EntityCollection`.
+ *
+ * Garanties V2 :
+ * - mise à jour **en place** de la pose (`setModelMatrix`), des couleurs,
+ *   de la visibilité et du LOD lors des déplacements d'entités (zéro
+ *   destruction/recréation de `DetailedSensor` ou de primitive WebGL) ;
+ * - prise en charge multi-`DataSource`, multi-senseurs par entité (tableau
+ *   `entity.detailedSensor`), et `managerId` distincts ;
+ * - respect de la politique 3D-only (déléguée à `SensorManager`).
+ *
+ * @module dataSources/DetailedSensorVisualizer
+ */
+
+import { getCesium } from "../cesium.js";
+import { DetailedSensor, SENSOR_TYPE } from "../core/DetailedSensor.js";
+import { SensorManager } from "../core/SensorManager.js";
+import { createSensorPattern } from "../core/SensorPattern.js";
+
+const DEFAULT_MANAGER_ID = "default";
+
+function readPropertyValue(prop, time, defaultValue) {
+  if (prop === undefined || prop === null) {
+    return defaultValue;
+  }
+  if (typeof prop.getValue === "function") {
+    const val = prop.getValue(time);
+    return val !== undefined ? val : defaultValue;
+  }
+  return prop;
+}
+
+function colorsEqual(a, b) {
+  if (a === b) {
+    return true;
+  }
+  if (!a || !b) {
+    return false;
+  }
+  return (
+    Math.abs((a.red ?? 0) - (b.red ?? 0)) < 1e-6 &&
+    Math.abs((a.green ?? 0) - (b.green ?? 0)) < 1e-6 &&
+    Math.abs((a.blue ?? 0) - (b.blue ?? 0)) < 1e-6 &&
+    Math.abs((a.alpha ?? 1) - (b.alpha ?? 1)) < 1e-6
+  );
+}
+
+function hashContours(contours) {
+  if (!Array.isArray(contours)) {
+    return "";
+  }
+  let sig = `${contours.length}:`;
+  for (let i = 0; i < contours.length; i++) {
+    const c = contours[i];
+    if (!Array.isArray(c)) {
+      continue;
+    }
+    sig += `[${c.length}`;
+    for (let j = 0; j < c.length; j++) {
+      const p = c[j];
+      sig += `,${Number(p?.clock).toFixed(6)}:${Number(p?.elevation).toFixed(6)}`;
+    }
+    sig += "]";
+  }
+  return sig;
+}
+
+function computeStructuralKey(spec) {
+  return [
+    spec.type,
+    spec.zMin,
+    spec.zMax,
+    spec.maximumRadius,
+    spec.maxRadius,
+    spec.outerHalfAngle,
+    spec.innerHalfAngle,
+    spec.xHalfAngle,
+    spec.yHalfAngle,
+    spec.horizontalHalfAngle,
+    spec.verticalHalfAngle,
+    spec.sideLobeCount,
+    spec.sideLobeRatio,
+    spec.frontToBackRatio,
+    spec.azimuth,
+    spec.tilt,
+    spec.tangencyEpsilon,
+    hashContours(spec.contours),
+  ].join("|");
+}
+
+function computeEntityModelMatrix(entity, time, scratchMatrix) {
+  const { Matrix3, Matrix4, Transforms } = getCesium();
+  if (typeof entity.computeModelMatrix === "function") {
+    const mat = entity.computeModelMatrix(time, scratchMatrix);
+    if (mat) {
+      return mat;
+    }
+  }
+  const pos = readPropertyValue(entity.position, time, null);
+  if (!pos) {
+    return null;
+  }
+  const orientation = readPropertyValue(entity.orientation, time, null);
+  if (orientation) {
+    const rot = Matrix3.fromQuaternion(orientation, new Matrix3());
+    return Matrix4.fromRotationTranslation(rot, pos, scratchMatrix);
+  }
+  return Transforms.eastNorthUpToFixedFrame(pos, undefined, scratchMatrix);
+}
+
+function buildSensorFromSpec(spec, modelMatrix) {
+  const base = {
+    id: spec.compositeId,
+    modelMatrix,
+    zMin: spec.zMin,
+    zMax: spec.zMax,
+    maximumRadius: spec.maximumRadius,
+    maxRadius: spec.maxRadius,
+    lod: spec.lod,
+    tangencyEpsilon: spec.tangencyEpsilon,
+    attenuationRadius: spec.attenuationRadius,
+    show: spec.show,
+    showVolume: spec.showVolume,
+    showIntersection: spec.showIntersection,
+    color: spec.color,
+    intersectionColor: spec.intersectionColor,
+    intersectionWidth: spec.intersectionWidth,
+  };
+
+  let sensor;
+  switch (spec.type) {
+    case SENSOR_TYPE.CONIC:
+      sensor = DetailedSensor.conic({
+        ...base,
+        outerHalfAngle: spec.outerHalfAngle,
+        innerHalfAngle: spec.innerHalfAngle,
+      });
+      break;
+    case SENSOR_TYPE.RECTANGULAR:
+      sensor = DetailedSensor.rectangular({
+        ...base,
+        xHalfAngle: spec.xHalfAngle,
+        yHalfAngle: spec.yHalfAngle,
+      });
+      break;
+    case SENSOR_TYPE.ANTENNA:
+      sensor = DetailedSensor.antenna({
+        ...base,
+        horizontalHalfAngle: spec.horizontalHalfAngle,
+        verticalHalfAngle: spec.verticalHalfAngle,
+        sideLobeCount: spec.sideLobeCount,
+        sideLobeRatio: spec.sideLobeRatio,
+        frontToBackRatio: spec.frontToBackRatio,
+        azimuth: spec.azimuth,
+        tilt: spec.tilt,
+      });
+      break;
+    case SENSOR_TYPE.OMNI:
+      sensor = DetailedSensor.omni({
+        ...base,
+        verticalHalfAngle: spec.verticalHalfAngle,
+        azimuth: spec.azimuth,
+        tilt: spec.tilt,
+      });
+      break;
+    case SENSOR_TYPE.ARBITRARY:
+    default: {
+      const pattern = createSensorPattern(spec.contours);
+      sensor = new DetailedSensor({
+        ...base,
+        pattern,
+      });
+      break;
+    }
+  }
+
+  sensor.entityId = spec.entityId;
+  sensor.localId = spec.localId;
+  sensor.excludedEntityIds = Array.isArray(spec.excludedEntityIds)
+    ? spec.excludedEntityIds.slice()
+    : [];
+  return sensor;
+}
+
+/**
+ * Visualiseur CesiumJS reliant une `EntityCollection` à un ou plusieurs
+ * `SensorManager` V2.
+ */
+export class DetailedSensorVisualizer {
+  /**
+   * @param {object|null} scene Scène CesiumJS (optionnelle en mode Node/headless).
+   * @param {object} entityCollection Collection `Cesium.EntityCollection`.
+   * @param {object} [options]
+   * @param {SensorManager} [options.manager] `SensorManager` externe à réutiliser.
+   * @param {Function} [options.getManagerOptions] Fournisseur d'options CZML (`openSensor_manager`).
+   * @param {Function} [options.onDestroy] Rappel invoqué à la destruction.
+   * @param {number} [options.atlasSize=2048] Taille par défaut du Méga-Atlas si le visualizer crée ses managers.
+   * @param {boolean} [options.strictGlobalIds=false] Lève une erreur si deux entités déclarent le même `id` local.
+   */
+  constructor(scene, entityCollection, options = {}) {
+    if (!entityCollection) {
+      throw new Error("DetailedSensorVisualizer requires an entityCollection.");
+    }
+    this._scene = scene || null;
+    this._entityCollection = entityCollection;
+    this._externalManager = options.manager || null;
+    this._getManagerOptions = options.getManagerOptions || null;
+    this._onDestroy = options.onDestroy || null;
+    this._defaultAtlasSize = options.atlasSize || 2048;
+    this._defaultBackend = options.backend || options.forceBackend || "auto";
+    this._strictGlobalIds = options.strictGlobalIds === true;
+
+    this._ownedManagers = new Map();
+    this._entriesByEntity = new Map();
+    this._createdCount = 0;
+    this._updatedInPlaceCount = 0;
+    this._destroyed = false;
+
+    const { Matrix4 } = getCesium();
+    this._scratchMatrix = new Matrix4();
+
+    if (
+      entityCollection.collectionChanged &&
+      typeof entityCollection.collectionChanged.addEventListener === "function"
+    ) {
+      this._removeCollectionListener =
+        entityCollection.collectionChanged.addEventListener(
+          (collection, added, removed) => {
+            if (Array.isArray(removed)) {
+              for (let i = 0; i < removed.length; i++) {
+                this._removeEntity(removed[i]);
+              }
+            }
+          },
+        );
+    } else {
+      this._removeCollectionListener = null;
+    }
+  }
+
+  /**
+   * Nombre total d'instanciations de `DetailedSensor` (utile pour vérifier
+   * l'absence de recréation sur déplacement).
+   */
+  get createdSensorCount() {
+    return this._createdCount;
+  }
+
+  /**
+   * Nombre total de mises à jour en place effectuées sans recréation.
+   */
+  get updatedInPlaceCount() {
+    return this._updatedInPlaceCount;
+  }
+
+  isDestroyed() {
+    return this._destroyed;
+  }
+
+  getManager(managerId = DEFAULT_MANAGER_ID) {
+    if (this._externalManager && managerId === DEFAULT_MANAGER_ID) {
+      return this._externalManager;
+    }
+    return this._ownedManagers.get(managerId) || null;
+  }
+
+  getManagers() {
+    const out = [];
+    if (this._externalManager) {
+      out.push(this._externalManager);
+    }
+    for (const mgr of this._ownedManagers.values()) {
+      if (mgr !== this._externalManager) {
+        out.push(mgr);
+      }
+    }
+    return out;
+  }
+
+  getSensors() {
+    const out = [];
+    for (const list of this._entriesByEntity.values()) {
+      for (let i = 0; i < list.length; i++) {
+        out.push(list[i].sensor);
+      }
+    }
+    return out;
+  }
+
+  getSensorForEntity(entity) {
+    const list = this._entriesByEntity.get(entity);
+    if (!list || list.length === 0) {
+      return null;
+    }
+    return list.length === 1 ? list[0].sensor : list.map((e) => e.sensor);
+  }
+
+  _getOrCreateManager(managerId) {
+    const id = managerId || DEFAULT_MANAGER_ID;
+    if (this._externalManager && id === DEFAULT_MANAGER_ID) {
+      return this._externalManager;
+    }
+    let mgr = this._ownedManagers.get(id);
+    if (!mgr) {
+      const cfg = this._getManagerOptions?.() || {};
+      mgr = new SensorManager(this._scene, {
+        atlasSize: cfg.atlasSize || this._defaultAtlasSize,
+        backend: cfg.backend || this._defaultBackend,
+        ellipsoidOcclusion: cfg.ellipsoid !== false,
+        renderMode: cfg.renderMode,
+        heatmapMax: cfg.heatmapMax,
+      });
+      this._ownedManagers.set(id, mgr);
+    }
+    return mgr;
+  }
+
+  _applyManagerOptions() {
+    const cfg = this._getManagerOptions?.();
+    if (!cfg) {
+      return;
+    }
+    for (const mgr of this._ownedManagers.values()) {
+      if (cfg.ellipsoid !== undefined) {
+        mgr.ellipsoidOcclusion = cfg.ellipsoid !== false;
+      }
+      if (cfg.renderMode !== undefined) {
+        mgr.renderMode = cfg.renderMode;
+      }
+      if (cfg.heatmapMax !== undefined) {
+        mgr.heatmapMax = cfg.heatmapMax;
+      }
+    }
+  }
+
+  _disposeEntry(entry) {
+    if (!entry) {
+      return;
+    }
+    entry.manager?.remove(entry.sensor);
+    entry.sensor?.destroy();
+  }
+
+  _removeEntity(entity) {
+    const entries = this._entriesByEntity.get(entity);
+    if (!entries) {
+      return;
+    }
+    for (let i = 0; i < entries.length; i++) {
+      this._disposeEntry(entries[i]);
+    }
+    this._entriesByEntity.delete(entity);
+  }
+
+  _extractSpec(entity, graphics, index, time) {
+    const type = readPropertyValue(graphics.type, time, SENSOR_TYPE.ARBITRARY);
+    const localId = readPropertyValue(graphics.id, time, null);
+    const entityId = entity.id ?? null;
+    const compositeId =
+      localId !== null && localId !== undefined
+        ? entityId !== null && !this._strictGlobalIds
+          ? `${entityId}/${localId}`
+          : String(localId)
+        : entityId !== null
+          ? `${entityId}#${index}`
+          : `sensor#${index}`;
+
+    return {
+      entityId,
+      localId:
+        localId !== null && localId !== undefined ? String(localId) : null,
+      compositeId,
+      managerId: readPropertyValue(
+        graphics.managerId,
+        time,
+        DEFAULT_MANAGER_ID,
+      ),
+      type,
+      contours: readPropertyValue(graphics.contours, time, null),
+      excludedEntityIds: readPropertyValue(
+        graphics.excludedEntityIds,
+        time,
+        null,
+      ),
+      zMin: readPropertyValue(graphics.zMin, time, 0.0),
+      zMax: readPropertyValue(graphics.zMax, time, undefined),
+      maximumRadius: readPropertyValue(graphics.maximumRadius, time, undefined),
+      maxRadius: readPropertyValue(graphics.maxRadius, time, undefined),
+      outerHalfAngle: readPropertyValue(
+        graphics.outerHalfAngle,
+        time,
+        undefined,
+      ),
+      innerHalfAngle: readPropertyValue(
+        graphics.innerHalfAngle,
+        time,
+        undefined,
+      ),
+      xHalfAngle: readPropertyValue(graphics.xHalfAngle, time, undefined),
+      yHalfAngle: readPropertyValue(graphics.yHalfAngle, time, undefined),
+      horizontalHalfAngle: readPropertyValue(
+        graphics.horizontalHalfAngle,
+        time,
+        undefined,
+      ),
+      verticalHalfAngle: readPropertyValue(
+        graphics.verticalHalfAngle,
+        time,
+        undefined,
+      ),
+      sideLobeCount: readPropertyValue(graphics.sideLobeCount, time, undefined),
+      sideLobeRatio: readPropertyValue(graphics.sideLobeRatio, time, undefined),
+      frontToBackRatio: readPropertyValue(
+        graphics.frontToBackRatio,
+        time,
+        undefined,
+      ),
+      azimuth: readPropertyValue(graphics.azimuth, time, undefined),
+      tilt: readPropertyValue(graphics.tilt, time, undefined),
+      lod: readPropertyValue(graphics.lod, time, 2),
+      tangencyEpsilon: readPropertyValue(graphics.tangencyEpsilon, time, 1e-3),
+      attenuationRadius: readPropertyValue(
+        graphics.attenuationRadius,
+        time,
+        0.0,
+      ),
+      show:
+        entity.isShowing !== false &&
+        readPropertyValue(graphics.show, time, true) !== false,
+      showVolume: readPropertyValue(graphics.showVolume, time, true) !== false,
+      showIntersection:
+        readPropertyValue(graphics.showIntersection, time, false) === true,
+      color: readPropertyValue(graphics.color, time, undefined),
+      intersectionColor: readPropertyValue(
+        graphics.intersectionColor,
+        time,
+        undefined,
+      ),
+      intersectionWidth: readPropertyValue(
+        graphics.intersectionWidth,
+        time,
+        5.0,
+      ),
+    };
+  }
+
+  _updateSensorInPlace(entry, spec, modelMatrix) {
+    const { Color } = getCesium();
+    const sensor = entry.sensor;
+    let metadataDirty = false;
+
+    if (modelMatrix) {
+      const prevVer = sensor.version;
+      sensor.setModelMatrix(modelMatrix);
+      if (sensor.version !== prevVer) {
+        metadataDirty = true;
+      }
+    }
+
+    if (sensor.show !== spec.show) {
+      sensor.show = spec.show;
+      metadataDirty = true;
+    }
+    if (sensor.showVolume !== spec.showVolume) {
+      sensor.showVolume = spec.showVolume;
+      metadataDirty = true;
+    }
+    if (sensor.showIntersection !== spec.showIntersection) {
+      sensor.showIntersection = spec.showIntersection;
+      metadataDirty = true;
+    }
+    if (spec.color && !colorsEqual(sensor.color, spec.color)) {
+      sensor.color = Color.clone(spec.color, sensor.color);
+      metadataDirty = true;
+    }
+    if (
+      spec.intersectionColor &&
+      !colorsEqual(sensor.intersectionColor, spec.intersectionColor)
+    ) {
+      sensor.intersectionColor = Color.clone(
+        spec.intersectionColor,
+        sensor.intersectionColor,
+      );
+      metadataDirty = true;
+    }
+    if (sensor.intersectionWidth !== spec.intersectionWidth) {
+      sensor.intersectionWidth = spec.intersectionWidth;
+      metadataDirty = true;
+    }
+    const atten =
+      Number.isFinite(spec.attenuationRadius) && spec.attenuationRadius > 0.0
+        ? spec.attenuationRadius
+        : 0.0;
+    if (sensor.attenuationRadius !== atten) {
+      sensor.attenuationRadius = atten;
+      metadataDirty = true;
+    }
+    if (sensor.lod !== spec.lod) {
+      sensor.lod = spec.lod;
+      entry.manager.atlas.resize(sensor, spec.lod);
+      entry.manager.atlas.markDirty(sensor);
+      metadataDirty = true;
+    }
+    if (Array.isArray(spec.excludedEntityIds)) {
+      sensor.excludedEntityIds = spec.excludedEntityIds.slice();
+    }
+
+    if (metadataDirty) {
+      entry.manager._syncMetadata();
+      entry.manager.scene?.requestRender?.();
+    }
+    this._updatedInPlaceCount++;
+  }
+
+  /**
+   * Synchronise tous les senseurs de la collection à l'instant `time`.
+   *
+   * @param {object} time Instant `Cesium.JulianDate`.
+   * @returns {boolean} `true` (contrat `Cesium.Visualizer`).
+   */
+  update(time) {
+    if (this._destroyed) {
+      return true;
+    }
+
+    this._applyManagerOptions();
+
+    const entities = this._entityCollection.values || [];
+    const seenIdsByManager = new Map();
+    const activeEntities = new Set();
+
+    for (let i = 0; i < entities.length; i++) {
+      const entity = entities[i];
+      const raw = entity.detailedSensor;
+      if (!raw) {
+        if (this._entriesByEntity.has(entity)) {
+          this._removeEntity(entity);
+        }
+        continue;
+      }
+
+      activeEntities.add(entity);
+      const graphicsList = Array.isArray(raw) ? raw : [raw];
+      const available =
+        typeof entity.isAvailable === "function"
+          ? entity.isAvailable(time)
+          : true;
+      const modelMatrix = available
+        ? computeEntityModelMatrix(entity, time, this._scratchMatrix)
+        : null;
+
+      let entries = this._entriesByEntity.get(entity);
+      if (!entries) {
+        entries = [];
+        this._entriesByEntity.set(entity, entries);
+      }
+
+      // Supprimer les entrées excédentaires si le tableau de senseurs a rétréci
+      while (entries.length > graphicsList.length) {
+        this._disposeEntry(entries.pop());
+      }
+
+      const entityLocalIds = new Set();
+      for (let g = 0; g < graphicsList.length; g++) {
+        const graphics = graphicsList[g];
+        if (!graphics) {
+          continue;
+        }
+        const spec = this._extractSpec(entity, graphics, g, time);
+        if (!available || !modelMatrix) {
+          spec.show = false;
+        }
+
+        // Détection de collision d'identifiant sur une même entité ou en mode strict
+        if (spec.localId !== null) {
+          if (entityLocalIds.has(spec.localId)) {
+            throw new Error(
+              `Duplicate sensor id "${spec.localId}" on entity "${entity.id}".`,
+            );
+          }
+          entityLocalIds.add(spec.localId);
+        }
+        let mgrIds = seenIdsByManager.get(spec.managerId);
+        if (!mgrIds) {
+          mgrIds = new Set();
+          seenIdsByManager.set(spec.managerId, mgrIds);
+        }
+        if (mgrIds.has(spec.compositeId)) {
+          throw new Error(
+            `Sensor id collision "${spec.compositeId}" in manager "${spec.managerId}".`,
+          );
+        }
+        mgrIds.add(spec.compositeId);
+
+        const structuralKey = computeStructuralKey(spec);
+        const existing = entries[g];
+
+        if (
+          existing &&
+          existing.structuralKey === structuralKey &&
+          existing.managerId === spec.managerId
+        ) {
+          this._updateSensorInPlace(existing, spec, modelMatrix);
+          continue;
+        }
+
+        // Création ou remplacement structurel uniquement si nécessaire
+        if (existing) {
+          this._disposeEntry(existing);
+        }
+
+        if (!modelMatrix && !existing) {
+          // Entité pas encore positionnée : on attend une pose valide
+          continue;
+        }
+
+        const manager = this._getOrCreateManager(spec.managerId);
+        const sensor = buildSensorFromSpec(spec, modelMatrix);
+        manager.add(sensor);
+        this._createdCount++;
+
+        entries[g] = {
+          graphics,
+          sensor,
+          manager,
+          managerId: spec.managerId,
+          structuralKey,
+          sensorId: spec.compositeId,
+        };
+      }
+    }
+
+    // Nettoyage des entités disparues sans notification collectionChanged
+    for (const entity of Array.from(this._entriesByEntity.keys())) {
+      if (!activeEntities.has(entity)) {
+        this._removeEntity(entity);
+      }
+    }
+
+    return true;
+  }
+
+  destroy() {
+    if (this._destroyed) {
+      return;
+    }
+    this._destroyed = true;
+    this._removeCollectionListener?.();
+    this._removeCollectionListener = null;
+
+    for (const entries of this._entriesByEntity.values()) {
+      for (let i = 0; i < entries.length; i++) {
+        this._disposeEntry(entries[i]);
+      }
+    }
+    this._entriesByEntity.clear();
+
+    for (const mgr of this._ownedManagers.values()) {
+      mgr.destroy();
+    }
+    this._ownedManagers.clear();
+
+    this._onDestroy?.();
+    this._scene = null;
+    this._entityCollection = null;
+    this._externalManager = null;
+  }
+}

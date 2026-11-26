@@ -1,0 +1,804 @@
+/**
+ * Orchestrateur principal GPGPU-First (`SensorManager`) coordonnant :
+ * - le Méga-Atlas 2D `SensorVisibilityAtlas` et `SensorMetadataTexture` ;
+ * - l'occlusion ellipsoïde `DF64` + LBVH entités/glTF (`EntityOcclusionRunner`) ;
+ * - l'occlusion terrain Max-Pyramid Hi-Z (`TerrainGpuField`, `TerrainOcclusionRunner`) ;
+ * - l'occlusion 3D Tiles réels (`Tiles3DOcclusionGpu`) ;
+ * - le rendu 3D anti-overdraw (`SensorDeferredStage` + `InstancedSensorVolume`)
+ *   silencieusement désactivé hors `SceneMode.SCENE3D` ;
+ * - les requêtes batch GPGPU (`queryVisibilityBatch`) et unitaires (`viewOf`).
+ *
+ * @module core/SensorManager
+ */
+
+import { getCesium } from "../cesium.js";
+import { AsyncReadbackQueue } from "../gpu/AsyncReadback.js";
+import { EntityOcclusionRunner } from "../gpu/EntityOcclusionRunner.js";
+import {
+  GPU_BACKEND_LEVEL,
+  GpuDeviceManager,
+} from "../gpu/GpuDeviceManager.js";
+import { buildLbvh } from "../gpu/LbvhBuilder.js";
+import { SensorMetadataTexture } from "../gpu/SensorMetadataTexture.js";
+import { SensorVisibilityAtlas } from "../gpu/SensorVisibilityAtlas.js";
+import { bakeTerrainFromGlobe } from "../gpu/TerrainGpuField.js";
+import { TerrainOcclusionRunner } from "../gpu/TerrainOcclusionRunner.js";
+import { Tiles3DOcclusionGpu } from "../gpu/Tiles3DOcclusionGpu.js";
+import {
+  GpuVisibilityQuery,
+  OCCLUDED_BY_LABEL,
+} from "../queries/GpuVisibilityQuery.js";
+import { InstancedSensorVolume } from "../render/InstancedSensorVolume.js";
+import {
+  RENDER_MODE,
+  SensorDeferredStage,
+} from "../render/SensorDeferredStage.js";
+import { OccluderRegistry } from "./OccluderRegistry.js";
+import { cylinderIntersectsSphere } from "./SensorBounds.js";
+
+/**
+ * Gestionnaire central des senseurs V2 (GPGPU-First).
+ */
+export class SensorManager {
+  /**
+   * @param {object|null} [scene=null] Instance `Cesium.Scene` (optionnelle en mode headless/Node).
+   * @param {object} [options]
+   * @param {number} [options.atlasSize=2048] Taille du Méga-Atlas 2D `RGBA8`.
+   * @param {boolean} [options.keepCpuMirror] Conserve un miroir CPU de l'atlas (par défaut `false` avec WebGL2/WebGPU, `true` en mode CPU headless).
+   * @param {boolean} [options.ellipsoidOcclusion=true] Active l'occlusion par l'ellipsoïde WGS84.
+   * @param {string} [options.renderMode=RENDER_MODE.FOOTPRINT]
+   * @param {number} [options.heatmapMax=5]
+   * @param {number} [options.maxPagesPerFrame=16] Budget de recalcul d'atlas par frame.
+   * @param {boolean} [options.showVolumes=true]
+   * @param {boolean} [options.showFootprints=true]
+   * @param {"auto"|"webgpu"|"webgl2"|"webgl"|"cpu"} [options.backend="auto"]
+   *   Force un backend GPGPU (`"webgl2"` / `"webgl"` pour forcer WebGL2 sans
+   *   WebGPU, `"cpu"` pour forcer le repli CPU, `"auto"` par défaut).
+   * @param {"auto"|"webgpu"|"webgl2"|"webgl"|"cpu"} [options.forceBackend] Alias de `options.backend`.
+   * @param {boolean} [options.preferWebGPU] Alias bas niveau transmis à `GpuDeviceManager`.
+   * @param {GpuDeviceManager} [options.gpuManager]
+   */
+  constructor(scene = null, options = {}) {
+    this._scene = scene || null;
+    this._context = scene?.context || null;
+    this._gl = this._context?._gl || null;
+    this._requestedBackend = options.backend || options.forceBackend || "auto";
+
+    this._gpuManager =
+      options.gpuManager ||
+      new GpuDeviceManager({
+        webgl2Context: this._gl,
+        backend: this._requestedBackend,
+        preferWebGPU: options.preferWebGPU,
+      });
+    this._ownsGpuManager = !options.gpuManager;
+
+    this._atlas = new SensorVisibilityAtlas({
+      size: options.atlasSize || 2048,
+      context: this._context,
+      keepCpuMirror:
+        options.keepCpuMirror !== undefined
+          ? Boolean(options.keepCpuMirror)
+          : !this._gl,
+    });
+    this._metadata = new SensorMetadataTexture({
+      initialCapacity: options.initialCapacity || 64,
+    });
+
+    this._registry = new OccluderRegistry();
+    this._tiles3d = new Tiles3DOcclusionGpu({ registry: this._registry });
+    this._terrainField = null;
+    this._globeRemover = null;
+    this._globeConfig = null;
+
+    this._ellipsoidOcclusion = options.ellipsoidOcclusion !== false;
+    this._maxPagesPerFrame = Math.max(1, options.maxPagesPerFrame || 16);
+    this._show = options.show !== false;
+    this._showVolumes = options.showVolumes !== false;
+    this._showFootprints = options.showFootprints !== false;
+
+    this._sensors = [];
+    this._sensorSet = new Set();
+    this._sensorVersions = new Map();
+
+    // Cache LBVH
+    this._lbvh = null;
+    this._lbvhVersion = -1;
+    this._lbvhOrigin = { x: 0, y: 0, z: 0 };
+
+    const requestRender = () => {
+      this._scene?.requestRender?.();
+    };
+    this._readback = new AsyncReadbackQueue({ requestRender });
+
+    this._entityRunner = new EntityOcclusionRunner({
+      atlas: this._atlas,
+      gpuManager: this._gpuManager,
+      webgl2Context: this._gl,
+    });
+    this._terrainRunner = new TerrainOcclusionRunner({
+      atlas: this._atlas,
+      gpuManager: this._gpuManager,
+      webgl2Context: this._gl,
+    });
+    this._queryEngine = new GpuVisibilityQuery({
+      atlas: this._atlas,
+      metadata: this._metadata,
+      gpuManager: this._gpuManager,
+      webgl2Context: this._gl,
+      readback: this._readback,
+      requestRender,
+    });
+
+    // Invalidation automatique lors des mutations d'occulteurs ou de tuiles 3D
+    this._removeRegistryListener = this._registry.changed.addEventListener(
+      () => {
+        this._lbvhVersion = -1;
+        this.invalidateAll();
+      },
+    );
+    this._removeTiles3dListener = this._tiles3d.invalidated.addEventListener(
+      (evt) => {
+        this._lbvhVersion = -1;
+        if (evt?.boundingSphere) {
+          this.invalidateRegion(evt.boundingSphere);
+        } else {
+          this.invalidateAll();
+        }
+      },
+    );
+
+    // Rendu 3D anti-overdraw (uniquement si une scène Cesium est fournie)
+    this._deferredStage = null;
+    this._instancedVolume = null;
+    this._removePreRender = null;
+    this._flushing = false;
+    this._updateChain = Promise.resolve();
+    this._destroyed = false;
+
+    if (this._scene) {
+      this._deferredStage = new SensorDeferredStage({
+        scene: this._scene,
+        atlas: this._atlas,
+        metadata: this._metadata,
+        getSensors: () => this._sensors,
+        renderMode: options.renderMode || RENDER_MODE.FOOTPRINT,
+        heatmapMax: options.heatmapMax || 5,
+        enabled: this._show && this._showFootprints,
+      });
+      this._instancedVolume = new InstancedSensorVolume({
+        atlas: this._atlas,
+        metadata: this._metadata,
+        getSensors: () => this._sensors,
+        show: this._show && this._showVolumes,
+      });
+      this._scene.primitives.add(this._instancedVolume);
+
+      this._removePreRender = this._scene.preRender.addEventListener(() => {
+        this._onPreRender();
+      });
+    }
+  }
+
+  get scene() {
+    return this._scene;
+  }
+
+  get atlas() {
+    return this._atlas;
+  }
+
+  get metadata() {
+    return this._metadata;
+  }
+
+  get occluders() {
+    return this._registry;
+  }
+
+  get tiles3d() {
+    return this._tiles3d;
+  }
+
+  get terrainField() {
+    return this._terrainField;
+  }
+
+  get count() {
+    return this._sensors.length;
+  }
+
+  get ellipsoidOcclusion() {
+    return this._ellipsoidOcclusion;
+  }
+
+  set ellipsoidOcclusion(val) {
+    const next = Boolean(val);
+    if (this._ellipsoidOcclusion !== next) {
+      this._ellipsoidOcclusion = next;
+      this.invalidateAll();
+    }
+  }
+
+  get show() {
+    return this._show;
+  }
+
+  set show(val) {
+    this._show = Boolean(val);
+    if (this._deferredStage) {
+      this._deferredStage.enabled = this._show && this._showFootprints;
+    }
+    if (this._instancedVolume) {
+      this._instancedVolume.show = this._show && this._showVolumes;
+    }
+    this._scene?.requestRender?.();
+  }
+
+  get showVolumes() {
+    return this._showVolumes;
+  }
+
+  set showVolumes(val) {
+    this._showVolumes = Boolean(val);
+    if (this._instancedVolume) {
+      this._instancedVolume.show = this._show && this._showVolumes;
+    }
+    this._scene?.requestRender?.();
+  }
+
+  get showFootprints() {
+    return this._showFootprints;
+  }
+
+  set showFootprints(val) {
+    this._showFootprints = Boolean(val);
+    if (this._deferredStage) {
+      this._deferredStage.enabled = this._show && this._showFootprints;
+    }
+    this._scene?.requestRender?.();
+  }
+
+  get renderMode() {
+    return this._deferredStage?.renderMode || RENDER_MODE.FOOTPRINT;
+  }
+
+  set renderMode(mode) {
+    if (this._deferredStage) {
+      this._deferredStage.renderMode = mode;
+    }
+  }
+
+  get heatmapMax() {
+    return this._deferredStage?.heatmapMax || 5;
+  }
+
+  set heatmapMax(val) {
+    if (this._deferredStage) {
+      this._deferredStage.heatmapMax = val;
+    }
+  }
+
+  isDestroyed() {
+    return this._destroyed;
+  }
+
+  /**
+   * Initialise la détection matérielle WebGPU/WebGL2/CPU.
+   */
+  async initializeGpu() {
+    return this._gpuManager.init();
+  }
+
+  getBackend() {
+    if (this._gpuManager.isInitialized()) {
+      return this._gpuManager.getLevel();
+    }
+    const req = String(this._requestedBackend || "auto").toLowerCase();
+    if (req === GPU_BACKEND_LEVEL.CPU) {
+      return GPU_BACKEND_LEVEL.CPU;
+    }
+    if (req === "webgl" || req === GPU_BACKEND_LEVEL.WEBGL2) {
+      return this._gl ? GPU_BACKEND_LEVEL.WEBGL2 : GPU_BACKEND_LEVEL.CPU;
+    }
+    const lvl = this._gpuManager.getLevel();
+    if (lvl && lvl !== GPU_BACKEND_LEVEL.CPU) {
+      return lvl;
+    }
+    return this._gl ? GPU_BACKEND_LEVEL.WEBGL2 : GPU_BACKEND_LEVEL.CPU;
+  }
+
+  /**
+   * Force ou bascule dynamiquement le backend GPGPU (`"auto"`, `"webgpu"`,
+   * `"webgl2"` / `"webgl"`, `"cpu"`), puis invalide les pages pour recalcul.
+   *
+   * @param {"auto"|"webgpu"|"webgl2"|"webgl"|"cpu"} backend
+   * @returns {Promise<string>} Niveau actif après bascule.
+   */
+  async setBackend(backend = "auto") {
+    if (this._destroyed) {
+      return GPU_BACKEND_LEVEL.CPU;
+    }
+    this._requestedBackend = backend || "auto";
+    if (this._ownsGpuManager && this._gpuManager) {
+      this._gpuManager.destroy();
+    }
+    this._gpuManager = new GpuDeviceManager({
+      webgl2Context: this._gl,
+      backend: this._requestedBackend,
+    });
+    this._ownsGpuManager = true;
+    this._entityRunner._gpuManager = this._gpuManager;
+    this._terrainRunner._gpuManager = this._gpuManager;
+    this._queryEngine._gpuManager = this._gpuManager;
+    await this._gpuManager.init();
+    this.invalidateAll();
+    return this.getBackend();
+  }
+
+  getSensors() {
+    return this._sensors.slice();
+  }
+
+  has(sensor) {
+    return this._sensorSet.has(sensor);
+  }
+
+  /**
+   * Ajoute un `DetailedSensor` au gestionnaire.
+   */
+  add(sensor) {
+    if (this._destroyed || !sensor || this._sensorSet.has(sensor)) {
+      return sensor;
+    }
+    this._sensorSet.add(sensor);
+    this._sensors.push(sensor);
+    sensor._manager = this;
+    this._atlas.allocate(sensor, sensor.lod);
+    this._atlas.markDirty(sensor);
+    this._sensorVersions.set(sensor, -1);
+    this._syncMetadata();
+    this._scene?.requestRender?.();
+    return sensor;
+  }
+
+  /**
+   * Retire un `DetailedSensor` du gestionnaire et libère sa page d'atlas.
+   */
+  remove(sensor) {
+    if (!this._sensorSet.has(sensor)) {
+      return false;
+    }
+    this._sensorSet.delete(sensor);
+    const idx = this._sensors.indexOf(sensor);
+    if (idx >= 0) {
+      this._sensors.splice(idx, 1);
+    }
+    if (sensor._manager === this) {
+      sensor._manager = null;
+    }
+    this._sensorVersions.delete(sensor);
+    this._atlas.release(sensor);
+    this._syncMetadata();
+    this._scene?.requestRender?.();
+    return true;
+  }
+
+  // --- Occulteurs (Entités, Terrain, 3D Tiles) -----------------------------
+
+  addOccluder(entity) {
+    return this._registry.add(entity);
+  }
+
+  removeOccluder(entity) {
+    return this._registry.remove(entity);
+  }
+
+  addOccluderCollection(collection) {
+    return this._registry.addCollection(collection);
+  }
+
+  removeOccluderCollection(collection) {
+    return this._registry.removeCollection(collection);
+  }
+
+  setTerrainField(terrainField) {
+    this._terrainField = terrainField || null;
+    this._terrainRunner.setTerrainField(this._terrainField);
+    this.invalidateAll();
+  }
+
+  /**
+   * Lie le gestionnaire à un `Globe` CesiumJS sur un rectangle géographique :
+   * rebake automatiquement le champ Hi-Z à chaque fin de chargement de tuiles.
+   */
+  attachGlobe(globe, rectangle, options = {}) {
+    this.detachGlobe();
+    if (!globe || !rectangle) {
+      return () => {};
+    }
+    this._globeConfig = { globe, rectangle, options };
+    const rebake = (allowEmpty = false) => {
+      if (this._destroyed) {
+        return;
+      }
+      const next = bakeTerrainFromGlobe(globe, rectangle, options);
+      if (
+        !allowEmpty &&
+        next.sampledCount === 0 &&
+        this._terrainField &&
+        this._terrainField.sampledCount > 0
+      ) {
+        next.destroy();
+        return;
+      }
+      if (this._terrainField && this._terrainField !== next) {
+        this._terrainField.destroy();
+      }
+      this._terrainField = next;
+      this._terrainRunner.setTerrainField(next);
+      this.invalidateAll();
+    };
+    rebake(true);
+
+    const removers = [];
+    if (globe.tileLoadProgressEvent?.addEventListener) {
+      removers.push(
+        globe.tileLoadProgressEvent.addEventListener((remaining) => {
+          if (remaining === 0 && !this._destroyed) {
+            rebake(false);
+          }
+        }),
+      );
+    }
+    if (globe.terrainProviderChanged?.addEventListener) {
+      removers.push(
+        globe.terrainProviderChanged.addEventListener(() => {
+          if (!this._destroyed) {
+            rebake(true);
+          }
+        }),
+      );
+    }
+    this._globeRemover = () => {
+      for (let i = 0; i < removers.length; i++) {
+        removers[i]?.();
+      }
+      removers.length = 0;
+    };
+    return () => this.detachGlobe();
+  }
+
+  detachGlobe() {
+    this._globeRemover?.();
+    this._globeRemover = null;
+    this._globeConfig = null;
+  }
+
+  attachTileset(tileset, options = {}) {
+    return this._tiles3d.attachTileset(tileset, options);
+  }
+
+  detachTileset(tileset) {
+    return this._tiles3d.detachTileset(tileset);
+  }
+
+  setTilesetEnabled(tileset, enabled) {
+    this._tiles3d.setTilesetEnabled(tileset, enabled);
+  }
+
+  invalidateAll() {
+    for (let i = 0; i < this._sensors.length; i++) {
+      this._atlas.markDirty(this._sensors[i]);
+    }
+    this._scene?.requestRender?.();
+  }
+
+  /**
+   * Invalide uniquement les senseurs dont la BDV intersecte `boundingSphere`.
+   */
+  invalidateRegion(boundingSphere) {
+    if (!boundingSphere || !boundingSphere.center) {
+      this.invalidateAll();
+      return;
+    }
+    const { center, radius } = boundingSphere;
+    const r = radius || 0.0;
+    for (let i = 0; i < this._sensors.length; i++) {
+      const s = this._sensors[i];
+      const rx = center.x - s.origin.x;
+      const ry = center.y - s.origin.y;
+      const rz = center.z - s.origin.z;
+      const inv = s.inverseModelMatrix;
+      const localCenter = {
+        x: inv[0] * rx + inv[4] * ry + inv[8] * rz,
+        y: inv[1] * rx + inv[5] * ry + inv[9] * rz,
+        z: inv[2] * rx + inv[6] * ry + inv[10] * rz,
+      };
+      if (cylinderIntersectsSphere(s.bounds, localCenter, r)) {
+        this._atlas.markDirty(s);
+      }
+    }
+    this._scene?.requestRender?.();
+  }
+
+  _ensureLbvh(time) {
+    if (this._lbvh && this._lbvhVersion === this._registry.version) {
+      return this._lbvh;
+    }
+    const prims = this._registry.extractPrimitives(time);
+    // Origine RTC commune : moyenne des origines des senseurs actifs
+    let ox = 0;
+    let oy = 0;
+    let oz = 0;
+    const n = this._sensors.length;
+    if (n > 0) {
+      for (let i = 0; i < n; i++) {
+        ox += this._sensors[i].origin.x;
+        oy += this._sensors[i].origin.y;
+        oz += this._sensors[i].origin.z;
+      }
+      ox /= n;
+      oy /= n;
+      oz /= n;
+    }
+    this._lbvhOrigin = { x: ox, y: oy, z: oz };
+    this._lbvh = buildLbvh(prims, this._lbvhOrigin);
+    this._lbvhVersion = this._registry.version;
+    this._entityRunner.setLbvh(this._lbvh);
+    return this._lbvh;
+  }
+
+  _syncMetadata() {
+    const entries = new Array(this._sensors.length);
+    for (let i = 0; i < this._sensors.length; i++) {
+      const s = this._sensors[i];
+      entries[i] = {
+        sensor: s,
+        page: this._atlas.getPage(s),
+        pickColor: this._instancedVolume?.getPickColor(s) || null,
+      };
+    }
+    this._metadata.packAll(entries);
+    if (this._context) {
+      this._metadata.syncToCesiumContext(this._context);
+    }
+  }
+
+  _detectMovedSensors() {
+    let anyMoved = false;
+    for (let i = 0; i < this._sensors.length; i++) {
+      const s = this._sensors[i];
+      if (this._sensorVersions.get(s) !== s.version || s.dirty) {
+        this._sensorVersions.set(s, s.version);
+        this._atlas.markDirty(s);
+        s.clearDirty();
+        anyMoved = true;
+      }
+    }
+    return anyMoved;
+  }
+
+  /**
+   * Recalcule les pages d'atlas marquées `dirty` (L2 entités/ellipsoïde/3D Tiles
+   * puis fusion L3 terrain Hi-Z par `min(t)`).
+   *
+   * @param {object} [options]
+   * @param {number} [options.budget=Infinity] Nombre maximal de pages à traiter.
+   * @param {object} [options.time] Instant Cesium `JulianDate`.
+   * @param {"webgpu"|"webgl2"|"cpu"} [options.forceBackend]
+   * @returns {Promise<number>} Nombre de pages recalculées.
+   */
+  async updateDirtyPages(options = {}) {
+    if (this._destroyed || this._sensors.length === 0) {
+      return 0;
+    }
+    const run = async () => {
+      if (this._destroyed || this._sensors.length === 0) {
+        return 0;
+      }
+      this._detectMovedSensors();
+      const budget = options.budget !== undefined ? options.budget : Infinity;
+      const batch = this._atlas.takeDirtyBatch(budget);
+      if (batch.length === 0) {
+        return 0;
+      }
+
+      this._ensureLbvh(options.time);
+      const hasTerrain =
+        Boolean(this._terrainField) && this._terrainField.sampledCount > 0;
+
+      for (let i = 0; i < batch.length; i++) {
+        const sensor = batch[i]?.key ?? batch[i];
+        if (!this._sensorSet.has(sensor)) {
+          continue;
+        }
+        const entityRes = await this._entityRunner.computeSensorPage(sensor, {
+          ellipsoid: this._ellipsoidOcclusion,
+          forceBackend: options.forceBackend,
+        });
+        if (hasTerrain && this._sensorSet.has(sensor) && !this._destroyed) {
+          await this._terrainRunner.computeSensorPage(sensor, {
+            mergeExisting: true,
+            existingBytes: entityRes?.rgbaBytes || null,
+            forceBackend: options.forceBackend,
+          });
+        }
+      }
+
+      this._syncMetadata();
+      this._scene?.requestRender?.();
+      return batch.length;
+    };
+
+    const next = this._updateChain.then(run, run);
+    this._updateChain = next.catch(() => {});
+    return next;
+  }
+
+  _onPreRender() {
+    if (this._destroyed || !this._scene) {
+      return;
+    }
+    const { SceneMode } = getCesium();
+    if (this._scene.mode !== SceneMode.SCENE3D) {
+      return;
+    }
+    const moved = this._detectMovedSensors();
+    if (moved) {
+      this._syncMetadata();
+    }
+    if (!this._flushing && this._atlas.dirtyCount > 0) {
+      this._flushing = true;
+      this.updateDirtyPages({ budget: this._maxPagesPerFrame }).finally(() => {
+        this._flushing = false;
+      });
+    }
+  }
+
+  /**
+   * Requête batch GPGPU évaluant toutes les paires `(senseur, cible)`.
+   *
+   * @param {Array<object>} targets Positions `Cartesian3` ou `{ position, id }`.
+   * @param {object} [options]
+   * @param {boolean} [options.flushDirty=true] Recalcule les pages sales avant la requête.
+   * @param {boolean} [options.includeOccludedVolume=false]
+   * @param {boolean} [options.includeHidden=false]
+   * @param {Array<string|number|null>} [options.targetIds]
+   * @param {object} [options.time]
+   * @param {"webgpu"|"webgl2"|"cpu"} [options.forceBackend]
+   */
+  async queryVisibilityBatch(targets, options = {}) {
+    if (this._destroyed) {
+      throw new Error("SensorManager is destroyed.");
+    }
+    if (options.flushDirty !== false) {
+      await this.updateDirtyPages({
+        time: options.time,
+        forceBackend: options.forceBackend,
+      });
+    } else {
+      this._ensureLbvh(options.time);
+      this._syncMetadata();
+    }
+
+    return this._queryEngine.queryBatch(this._sensors, targets, {
+      ...options,
+      registry: this._registry,
+      lbvh: this._lbvh,
+      terrainField: this._terrainField,
+      ellipsoid: this._ellipsoidOcclusion,
+    });
+  }
+
+  /**
+   * Requête unitaire asynchrone GPGPU utilisée par `DetailedSensor.prototype.viewOf()`.
+   * Utilise directement le même pipeline VRAM (`GpuVisibilityQuery`) que
+   * `queryVisibilityBatch()` sans nécessiter de miroir CPU en mémoire.
+   */
+  async querySensorPoint(sensor, target, options = {}) {
+    if (this._destroyed || !sensor || !target) {
+      return null;
+    }
+    const sensorIdx = this._sensors.indexOf(sensor);
+    if (sensorIdx < 0) {
+      return null;
+    }
+    if (options.flushDirty !== false) {
+      await this.updateDirtyPages({
+        time: options.time,
+        forceBackend: options.forceBackend,
+      });
+    } else {
+      this._ensureLbvh(options.time);
+      this._syncMetadata();
+    }
+
+    const res = await this._queryEngine.queryBatch(
+      [sensor],
+      [{ position: target, id: options.targetId ?? null }],
+      {
+        ...options,
+        sensorOffset: sensorIdx,
+        registry: this._registry,
+        lbvh: this._lbvh,
+        terrainField: this._terrainField,
+        ellipsoid: this._ellipsoidOcclusion,
+      },
+    );
+    const inVolume = res.inVolume[0] === 1;
+    const occluded = res.occluded[0] === 1;
+    if (!inVolume && !occluded) {
+      return null;
+    }
+    const occludedKind = res.occludedKind[0];
+    return {
+      sensor,
+      distance: res.distance[0],
+      inVolume,
+      occluded,
+      occludedBy: OCCLUDED_BY_LABEL[occludedKind] ?? null,
+      occludedKind,
+      hitDistance: res.hitDistance[0],
+      backend: res.backend,
+    };
+  }
+
+  getStats() {
+    return {
+      backend: this.getBackend(),
+      sensorCount: this._sensors.length,
+      dirtyPages: this._atlas.dirtyCount,
+      occluderCount: this._registry.count,
+      tiles3d: this._tiles3d.getStats(),
+      hasTerrain: Boolean(this._terrainField?.sampledCount),
+    };
+  }
+
+  destroy() {
+    if (this._destroyed) {
+      return;
+    }
+    this._destroyed = true;
+    this._removePreRender?.();
+    this._removeRegistryListener?.();
+    this._removeTiles3dListener?.();
+    this.detachGlobe();
+
+    for (let i = 0; i < this._sensors.length; i++) {
+      if (this._sensors[i]._manager === this) {
+        this._sensors[i]._manager = null;
+      }
+    }
+    this._sensors.length = 0;
+    this._sensorSet.clear();
+    this._sensorVersions.clear();
+
+    this._deferredStage?.destroy();
+    if (this._instancedVolume && this._scene?.primitives) {
+      try {
+        this._scene.primitives.remove(this._instancedVolume);
+      } catch {
+        this._instancedVolume.destroy();
+      }
+    } else {
+      this._instancedVolume?.destroy();
+    }
+
+    this._queryEngine.destroy();
+    this._entityRunner.destroy();
+    this._terrainRunner.destroy();
+    this._tiles3d.destroy();
+    this._terrainField?.destroy();
+    this._registry.destroy();
+    this._metadata.destroy();
+    this._atlas.destroy();
+    this._readback.destroy();
+    if (this._ownsGpuManager) {
+      this._gpuManager.destroy();
+    }
+    this._scene = null;
+    this._context = null;
+    this._gl = null;
+  }
+}

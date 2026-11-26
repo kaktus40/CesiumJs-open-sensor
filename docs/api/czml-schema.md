@@ -1,0 +1,120 @@
+# Schéma CZML V2 — `open-sensor`
+
+Avant de charger un document CZML contenant des senseurs, appelez une fois :
+
+```js
+import { configureCesium, initialize } from "open-sensor";
+
+configureCesium(Cesium);
+initialize(viewer);
+const ds = await Cesium.CzmlDataSource.load("/chemin/scene.czml");
+await viewer.dataSources.add(ds);
+```
+
+---
+
+## 1. Paquet global `openSensor_manager`
+
+Déclaré dans un paquet dédié (distinct du paquet `id: "document"`, conformément
+au traitement des updaters `Cesium.CzmlDataSource`) :
+
+```json
+{
+  "id": "openSensor-manager",
+  "openSensor_manager": {
+    "ellipsoid": true,
+    "terrain": true,
+    "tiles3D": true,
+    "renderMode": "footprint",
+    "heatmapMax": 6,
+    "atlasSize": 2048
+  }
+}
+```
+
+| Champ        | Type                                      | Défaut        | Description                                                 |
+| ------------ | ----------------------------------------- | ------------- | ----------------------------------------------------------- |
+| `ellipsoid`  | `boolean`                                 | `true`        | Active l'occlusion par l'ellipsoïde WGS84 (`DF64`).         |
+| `terrain`    | `boolean`                                 | `false`       | Indicateur d'occlusion terrain souhaitée.                   |
+| `tiles3D`    | `boolean`                                 | `false`       | Indicateur d'occlusion 3D Tiles souhaitée.                  |
+| `renderMode` | `"footprint" \| "heatmap" \| "viewshed"`  | `"footprint"` | Mode de rendu du `PostProcessStage` différé.                |
+| `heatmapMax` | `number`                                  | `5`           | Seuil de saturation de la rampe heatmap $N$-couverture.     |
+| `atlasSize`  | `number`                                  | `2048`        | Dimension du Méga-Atlas 2D `RGBA8`.                         |
+| `backend`    | `"auto" \| "webgpu" \| "webgl2" \| "cpu"` | `"auto"`      | Force un backend GPGPU (`"webgl2"` pour désactiver WebGPU). |
+
+---
+
+## 2. Paquet senseur `openSensor_sensor` (alias `openSensor_model`)
+
+Peut être soit un **objet unique**, soit un **tableau d'objets** (plusieurs
+senseurs portés par une même entité, comme dans
+[`Specs/fixtures/benchmark-500.czml`](../../Specs/fixtures/benchmark-500.czml)).
+
+Toutes les propriétés scalaires et couleurs supportent les intervalles et
+échantillons temporels CZML natifs (`CzmlDataSource.processPacketData`).
+
+```json
+[
+  { "id": "document", "version": "1.0" },
+  {
+    "id": "satellite-001",
+    "availability": "2026-01-01T00:00:00Z/2026-01-01T01:00:00Z",
+    "position": {
+      "epoch": "2026-01-01T00:00:00Z",
+      "cartographicDegrees": [0, 6.0, 45.0, 700000, 60, 6.5, 45.2, 700000]
+    },
+    "orientation": {
+      "epoch": "2026-01-01T00:00:00Z",
+      "unitQuaternion": [0, 0, 0, 0, 1, 60, 0, 0, 0, 1]
+    },
+    "openSensor_sensor": [
+      {
+        "id": "radar-front",
+        "type": "conic",
+        "innerHalfAngle": 0,
+        "outerHalfAngle": 0.35,
+        "zMin": 0,
+        "zMax": 1000000,
+        "lod": 2,
+        "attenuationRadius": 0,
+        "show": true,
+        "showVolume": true,
+        "showIntersection": true,
+        "color": { "rgba": [89, 194, 255, 100] },
+        "intersectionColor": { "rgba": [122, 231, 199, 255] },
+        "intersectionWidth": 2.5
+      }
+    ]
+  }
+]
+```
+
+### 2.1 Propriétés supportées
+
+| Propriété                                                                                                           | Types                                                            | Description                                                                       |
+| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `id`                                                                                                                | `string`                                                         | Identifiant local du senseur sur l'entité (doit être unique au sein de l'entité). |
+| `managerId`                                                                                                         | `string`                                                         | Permet de router le senseur vers un `SensorManager` nommé distinct.               |
+| `type`                                                                                                              | `"conic" \| "rectangular" \| "antenna" \| "omni" \| "arbitrary"` | Famille de géométrie du senseur.                                                  |
+| `zMin`, `zMax`, `maximumRadius`, `maxRadius`                                                                        | `number` (temporel)                                              | Bornes de portée (m).                                                             |
+| `outerHalfAngle`, `innerHalfAngle`                                                                                  | `number`                                                         | Angles (rad) pour `conic`.                                                        |
+| `xHalfAngle`, `yHalfAngle`                                                                                          | `number`                                                         | Demi-angles (rad) pour `rectangular`.                                             |
+| `horizontalHalfAngle`, `verticalHalfAngle`, `sideLobeCount`, `sideLobeRatio`, `frontToBackRatio`, `azimuth`, `tilt` | `number`                                                         | Paramètres pour `antenna` et `omni`.                                              |
+| `contours`                                                                                                          | `Array<Array<{ clock, elevation }>>`                             | Contours angulaires pour `arbitrary`.                                             |
+| `excludedEntityIds`                                                                                                 | `string[]`                                                       | Identifiants d'entités occultantes à exclure pour ce senseur.                     |
+| `lod`                                                                                                               | `0 \| 1 \| 2`                                                    | Palier de page dans le Méga-Atlas GPU.                                            |
+| `attenuationRadius`                                                                                                 | `number`                                                         | Rayon `r0` (m) d'atténuation physique `1 / (1 + (r / r0)²)`.                      |
+| `tangencyEpsilon`                                                                                                   | `number`                                                         | Tolérance de rejet rasant.                                                        |
+| `show`, `showVolume`, `showIntersection`                                                                            | `boolean` (temporel)                                             | Drapeaux d'affichage.                                                             |
+| `color`, `intersectionColor`                                                                                        | `Color` CZML (`rgba` / `rgbaf`, temporel)                        | Couleurs volume/empreinte et liseré.                                              |
+| `intersectionWidth`                                                                                                 | `number`                                                         | Largeur du liseré d'intersection (px).                                            |
+
+---
+
+## 3. Mises à jour dynamiques sans recréation
+
+Lorsque `position`, `orientation`, `show`, `color`, `intersectionColor`,
+`attenuationRadius` ou `lod` évoluent au fil du `Cesium.Clock`,
+`DetailedSensorVisualizer.update(time)` met à jour le `DetailedSensor` et sa
+ligne `SensorMetadataTexture` **en place** (zéro destruction/recréation de
+senseur ou de primitive WebGL).

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>open-sensor v2 — Stress-500 senseurs mobiles &amp; CZML</title>
+    <link
+      href="/node_modules/cesium/Build/Cesium/Widgets/widgets.css"
+      rel="stylesheet"
+    />
+    <link href="style.css" rel="stylesheet" />
+    <script src="/node_modules/cesium/Build/Cesium/Cesium.js"></script>
+  </head>
+  <body>
+    <header class="scene-header">
+      <a class="scene-brand" href="/">
+        <span aria-hidden="true">◈</span> open-sensor v2
+      </a>
+      <nav aria-label="Navigation des scènes">
+        <a href="/">Accueil</a>
+        <a href="/prototype/pylones.html">Pylônes</a>
+        <a href="/prototype/antennes.html">Antennes</a>
+        <a href="/prototype/stress-500.html" aria-current="page">Stress-500</a>
+      </nav>
+    </header>
+    <div id="cesiumContainer"></div>
+    <div id="toolbar">
+      <div id="title">Stress-500 — 500 senseurs mobiles GPGPU</div>
+      <div id="legend">
+        Banc de charge V2 : 500 senseurs mobiles mis à jour en place (zéro
+        recréation), 1 DrawCommand instancié VTF + PostProcessStage Clustered,
+        ou chargement direct de <code>Specs/fixtures/benchmark-500.czml</code>.
+      </div>
+      <div class="scene-guide">
+        <strong>Télémétrie temps réel</strong>
+        <p>
+          Backend : <code id="backend-badge">initialisation…</code> · Senseurs :
+          <code id="sensor-count">0</code>
+        </p>
+        <p>
+          Frame : <code id="frame-time">—</code> · Batch 50k :
+          <code id="batch-time">—</code>
+        </p>
+      </div>
+      <div class="button-row">
+        <button id="btn-mode-mobile">500 mobiles temps réel</button>
+        <button id="btn-mode-czml">Charger benchmark-500.czml</button>
+      </div>
+      <div class="button-row">
+        <label for="backend-select">Backend GPU</label>
+        <select id="backend-select">
+          <option value="webgl2" selected>WebGL2 (forcé)</option>
+          <option value="auto">Auto (WebGPU → WebGL2)</option>
+          <option value="cpu">CPU (oracle)</option>
+        </select>
+      </div>
+      <div class="button-row">
+        <label for="render-mode">Rendu sol</label>
+        <select id="render-mode">
+          <option value="footprint" selected>Empreinte</option>
+          <option value="heatmap">Heatmap N-couverture</option>
+          <option value="viewshed">Viewshed</option>
+        </select>
+      </div>
+      <div class="button-row">
+        <button id="btn-animate">Animation : ON</button>
+        <button id="btn-batch-50k">Batch 50 000 paires (50×1000)</button>
+      </div>
+      <div id="status">Initialisation du banc Stress-500…</div>
+      <div id="query-results"></div>
+    </div>
+    <script type="module" src="./stress-500.js"></script>
+  </body>
+</html>

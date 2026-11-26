@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>open-sensor v2 — simulation pylônes télécom (GPGPU)</title>
+    <link
+      href="/node_modules/cesium/Build/Cesium/Widgets/widgets.css"
+      rel="stylesheet"
+    />
+    <link href="style.css" rel="stylesheet" />
+    <script src="/node_modules/cesium/Build/Cesium/Cesium.js"></script>
+  </head>
+  <body>
+    <header class="scene-header">
+      <a class="scene-brand" href="/">
+        <span aria-hidden="true">◈</span> open-sensor v2
+      </a>
+      <nav aria-label="Navigation des scènes">
+        <a href="/">Accueil</a>
+        <a href="/prototype/pylones.html" aria-current="page">Pylônes</a>
+        <a href="/prototype/antennes.html">Antennes</a>
+        <a href="/prototype/stress-500.html">Stress-500</a>
+      </nav>
+    </header>
+    <div id="cesiumContainer"></div>
+    <div id="toolbar">
+      <div id="title">Simulation pylônes télécom (GPGPU-First)</div>
+      <div id="legend">
+        100 à 500 pylônes · Méga-Atlas GPU 2D · occlusion relief des Écrins,
+        bâtiments 3D Tiles et mur opaque · rendu différé anti-overdraw &amp;
+        heatmap N-couverture.
+      </div>
+      <div class="scene-guide">
+        <strong>Pipeline V2 actif</strong>
+        <p id="gpu-metrics">
+          Backend : <code id="backend-badge">initialisation…</code> · Latence
+          GPU : <code id="gpu-latency">—</code>
+        </p>
+      </div>
+      <div class="button-row">
+        <label for="pylon-count">Pylônes</label>
+        <input
+          id="pylon-count"
+          type="number"
+          min="1"
+          max="500"
+          step="1"
+          value="100"
+        />
+        <button id="btn-regenerate">Régénérer</button>
+      </div>
+      <div class="button-row">
+        <label>Placement</label>
+        <div class="radio-group">
+          <label
+            ><input type="radio" name="pylon-mode" value="everywhere" checked />
+            Partout</label
+          >
+          <label
+            ><input type="radio" name="pylon-mode" value="behind-wall" />
+            Derrière le mur</label
+          >
+        </div>
+      </div>
+      <div class="button-row">
+        <label for="backend-select">Backend GPU</label>
+        <select id="backend-select">
+          <option value="webgl2" selected>WebGL2 (forcé)</option>
+          <option value="auto">Auto (WebGPU → WebGL2)</option>
+          <option value="cpu">CPU (oracle)</option>
+        </select>
+      </div>
+      <div class="button-row">
+        <label for="render-mode">Rendu sol</label>
+        <select id="render-mode">
+          <option value="footprint" selected>Empreinte + liseré</option>
+          <option value="heatmap">Heatmap N-couverture</option>
+          <option value="viewshed">Viewshed (vert / rouge)</option>
+        </select>
+      </div>
+      <button id="btn-query">Requête GPU batch (cible centrale)</button>
+      <div class="button-row">
+        <button id="btn-building">Mur : ON</button>
+        <button id="btn-beams">Faisceaux : ON</button>
+        <button id="btn-relief">Relief : ON</button>
+        <button id="btn-tiles3d">Bâtiments 3D : ON</button>
+      </div>
+      <div class="button-row">
+        <button id="btn-view-disc">Vue disque</button>
+        <button id="btn-view-buildings">Vue bâtiments</button>
+        <button id="btn-view-target">Vue cible</button>
+        <button id="btn-view-occlusion">Vue occlusion</button>
+      </div>
+      <div id="status">Chargement de la simulation GPGPU…</div>
+      <div id="query-results"></div>
+    </div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

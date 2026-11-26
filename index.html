@@ -1,43 +1,82 @@
-
 <!doctype html>
-<html>
-<head>
-    <title>Cesium Sensors</title>
-    <link rel="shortcut icon" href="favicon.ico" type="image/x-icon" />
-    <style>
-    body { font-family: sans-serif; }
-    li { margin-top: 5px; }
-    .outer > li { margin-top: 1.4em; }
-    .smallFont { font-size: 60%; }
-    </style>
-</head>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Accueil des prototypes open-sensor v2 (GPGPU-First) : scènes pylônes et antennes pour CesiumJS."
+    />
+    <title>open-sensor v2 — accueil des prototypes</title>
+    <link href="/index.css" rel="stylesheet" />
+  </head>
+  <body>
+    <main class="accueil">
+      <header class="en-tete">
+        <div class="marque">
+          <span aria-hidden="true">◈</span> open-sensor v2
+        </div>
+        <nav aria-label="Scènes">
+          <a href="/prototype/pylones.html">Pylônes</a>
+          <a href="/prototype/antennes.html">Antennes</a>
+          <a href="/prototype/stress-500.html">Stress-500</a>
+        </nav>
+      </header>
 
-<body>
+      <section class="presentation">
+        <p class="sur-titre">
+          Prototypes locaux · GPGPU-First · CesiumJS 1.147 (scène 3D)
+        </p>
+        <h1>Le volume de ce que vos senseurs voient, calculé sur GPU.</h1>
+        <p class="introduction">
+          Cônes, motifs arbitraires, lobes d’antennes et émetteurs
+          <code>omni</code> : atlas de visibilité GPU, rendu WebGL2
+          anti-overdraw pour CesiumJS, occlusion par l’ellipsoïde, le terrain,
+          les 3D Tiles et les entités, et requêtes batch GPGPU.
+        </p>
+      </section>
 
-<ul class="outer">
-    <li>
-        Apps
-        <ul>
-            <li>
-                <a href="Examples/czml.html">CZML loading example</a>
-            </li>
-            <li>
-                <a href="Examples/api.html">Programmatic API example</a>
-            </li>
-        </ul>
-    </li>
-    <li>
-        Tests
-        <ul>
-            <li>
-                <a href="Specs/SpecRunner.html">Run all tests</a>
-            </li>
-            <li>
-                <a href="Specs/SpecRunner.html?category=none">Select a test to run</a>
-            </li>
-        </ul>
-    </li>
-</ul>
+      <section class="scenes" aria-labelledby="titre-scenes">
+        <h2 id="titre-scenes">Scènes cibles</h2>
+        <div class="grille">
+          <article class="carte">
+            <p class="etiquette">Senseurs coniques</p>
+            <h3><a href="/prototype/pylones.html">Pylônes</a></h3>
+            <p class="description">
+              Pylônes télécom, relief des Écrins, bâtiments 3D, mur opaque,
+              heatmap et requêtes de visibilité.
+            </p>
+            <span class="ouvrir">Ouvrir la scène →</span>
+          </article>
+          <article class="carte">
+            <p class="etiquette">Lobes d’antenne</p>
+            <h3><a href="/prototype/antennes.html">Antennes</a></h3>
+            <p class="description">
+              Types <code>antenna</code> et <code>omni</code>, lobes
+              secondaires, atténuation physique <code>r²</code> native et
+              occlusion.
+            </p>
+            <span class="ouvrir">Ouvrir la scène →</span>
+          </article>
+          <article class="carte">
+            <p class="etiquette">Charge 500 senseurs</p>
+            <h3><a href="/prototype/stress-500.html">Stress-500</a></h3>
+            <p class="description">
+              500 senseurs mobiles en temps réel ou fixture CZML
+              <code>benchmark-500.czml</code>, heatmap et batch 50 000 requêtes.
+            </p>
+            <span class="ouvrir">Ouvrir la scène →</span>
+          </article>
+        </div>
+        <p class="etat">
+          Branche <code>feat/gpgpu-first</code> en réécriture — suivi des lots
+          L0 à L8 dans <code>docs/TODO.md</code>.
+        </p>
+      </section>
 
-</body>
+      <footer>
+        <p><code>npm run start:prototype</code> · http://localhost:5173/</p>
+      </footer>
+    </main>
+  </body>
 </html>

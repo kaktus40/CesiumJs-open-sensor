@@ -1,0 +1,250 @@
+:root {
+  color-scheme: dark;
+  --fond: #07101c;
+  --surface: rgb(255 255 255 / 4%);
+  --bordure: rgb(159 211 255 / 18%);
+  --texte: #dcecf8;
+  --texte-doux: #a9bfd2;
+  --accent: #7fd4ff;
+  --jaune: #ffd166;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow-x: hidden;
+  background:
+    radial-gradient(
+      900px 480px at 78% -8%,
+      rgb(45 120 190 / 30%),
+      transparent 70%
+    ),
+    radial-gradient(
+      640px 420px at -10% 22%,
+      rgb(76 52 150 / 24%),
+      transparent 72%
+    ),
+    linear-gradient(180deg, #0a1626 0%, var(--fond) 62%);
+  color: var(--texte);
+  font:
+    16px/1.65 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+
+.accueil {
+  width: min(1100px, 100%);
+  margin: 0 auto;
+  padding: 0 24px 56px;
+}
+
+.en-tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 26px 0;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.marque {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.marque span {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid rgb(127 212 255 / 45%);
+  border-radius: 9px;
+  background: rgb(127 212 255 / 12%);
+  color: var(--accent);
+}
+
+.en-tete nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.en-tete nav a {
+  color: var(--texte-doux);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.en-tete nav a:hover,
+.en-tete nav a:focus-visible {
+  color: var(--accent);
+}
+
+.presentation {
+  padding: 78px 0 58px;
+}
+
+.sur-titre {
+  margin: 0 0 18px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.presentation h1 {
+  max-width: 900px;
+  margin: 0;
+  font-size: clamp(38px, 6.2vw, 68px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+
+.introduction {
+  max-width: 760px;
+  margin: 26px 0 0;
+  color: var(--texte-doux);
+  font-size: clamp(16px, 2vw, 19px);
+}
+
+code {
+  color: var(--jaune);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.92em;
+}
+
+.scenes h2 {
+  margin: 0;
+  color: var(--accent);
+  font-size: 24px;
+}
+
+.grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.carte {
+  display: flex;
+  min-height: 200px;
+  flex-direction: column;
+  padding: 20px;
+  border: 1px solid var(--bordure);
+  border-radius: 14px;
+  background: var(--surface);
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.carte:hover,
+.carte:focus-within {
+  transform: translateY(-3px);
+  border-color: rgb(127 212 255 / 60%);
+  background: rgb(127 212 255 / 9%);
+}
+
+.etiquette {
+  align-self: flex-start;
+  margin: 0;
+  padding: 3px 9px;
+  border: 1px solid rgb(255 209 102 / 32%);
+  border-radius: 999px;
+  color: var(--jaune);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.carte h3 {
+  margin: 14px 0 6px;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.carte h3 a {
+  color: var(--texte);
+  text-decoration: none;
+}
+
+.carte h3 a:hover,
+.carte h3 a:focus-visible {
+  color: var(--accent);
+}
+
+.description {
+  margin: 0;
+  color: var(--texte-doux);
+  font-size: 14px;
+}
+
+.ouvrir {
+  margin-top: auto;
+  padding-top: 14px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.etat {
+  margin: 20px 0 0;
+  padding: 14px 18px;
+  border: 1px solid var(--bordure);
+  border-left: 3px solid rgb(255 209 102 / 60%);
+  border-radius: 12px;
+  background: rgb(255 209 102 / 5%);
+  color: var(--texte-doux);
+  font-size: 14px;
+}
+
+footer {
+  margin-top: 46px;
+  padding-top: 18px;
+  border-top: 1px solid var(--bordure);
+  color: #849aae;
+  font-size: 13px;
+}
+
+footer p {
+  margin: 0;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .accueil {
+    padding: 0 16px 40px;
+  }
+
+  .presentation {
+    padding: 52px 0 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carte {
+    transition: none;
+  }
+}

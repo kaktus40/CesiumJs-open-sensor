@@ -1,0 +1,32 @@
+/**
+ * Point d'entrée public de `open-sensor` v2 (architecture GPGPU-First).
+ *
+ * @module open-sensor
+ */
+
+export { configureCesium, getCesium, resetCesium } from "./cesium.js";
+export {
+  ATLAS_PROJECTION,
+  DetailedSensor,
+  SENSOR_TYPE,
+} from "./core/DetailedSensor.js";
+export { OccluderRegistry } from "./core/OccluderRegistry.js";
+export { SensorManager } from "./core/SensorManager.js";
+export { createSensorPattern } from "./core/SensorPattern.js";
+export { DetailedSensorGraphics } from "./dataSources/DetailedSensorGraphics.js";
+export { DetailedSensorVisualizer } from "./dataSources/DetailedSensorVisualizer.js";
+export {
+  initialize,
+  processDetailedSensor,
+  processSensorManager,
+  reset as resetCzml,
+} from "./dataSources/czml.js";
+export { OCCLUDED_KIND } from "./gpu/AtlasEncoding.js";
+export { GPU_BACKEND_LEVEL, GpuDeviceManager } from "./gpu/GpuDeviceManager.js";
+export {
+  TerrainGpuField,
+  bakeTerrainFromGlobe,
+} from "./gpu/TerrainGpuField.js";
+export { Tiles3DOcclusionGpu } from "./gpu/Tiles3DOcclusionGpu.js";
+export { GpuVisibilityQuery } from "./queries/GpuVisibilityQuery.js";
+export { RENDER_MODE } from "./render/SensorDeferredStage.js";

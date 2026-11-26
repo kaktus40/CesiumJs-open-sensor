@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>open-sensor v2 — antennes &amp; atténuation r² native</title>
+    <link
+      href="/node_modules/cesium/Build/Cesium/Widgets/widgets.css"
+      rel="stylesheet"
+    />
+    <link href="style.css" rel="stylesheet" />
+    <script src="/node_modules/cesium/Build/Cesium/Cesium.js"></script>
+  </head>
+  <body>
+    <header class="scene-header">
+      <a class="scene-brand" href="/">
+        <span aria-hidden="true">◈</span> open-sensor v2
+      </a>
+      <nav aria-label="Navigation des scènes">
+        <a href="/">Accueil</a>
+        <a href="/prototype/pylones.html">Pylônes</a>
+        <a href="/prototype/antennes.html" aria-current="page">Antennes</a>
+        <a href="/prototype/stress-500.html">Stress-500</a>
+      </nav>
+    </header>
+    <div id="cesiumContainer"></div>
+    <div id="toolbar">
+      <div id="title">Antennes — atténuation r² native GPGPU</div>
+      <div id="legend">
+        Types <code>antenna</code> et <code>omni</code> de
+        <code>DetailedSensor</code> V2 avec atténuation physique native
+        <code>attenuationRadius</code> (<code>1 / (1 + (r / r0)²)</code>),
+        occlusion LBVH GPU et requêtes asynchrones <code>await viewOf()</code>.
+      </div>
+      <div class="scene-guide">
+        <strong>Pipeline V2 actif</strong>
+        <p>
+          Backend : <code id="backend-badge">initialisation…</code> ·
+          <span id="guide-count" class="guide-status"></span>
+        </p>
+        <p id="guide-antenna">
+          Lobe principal, lobes secondaires et lobe arrière calculés dans le
+          Méga-Atlas GPU. Les repères jaunes à <code>r0</code>,
+          <code>2·r0</code> et <code>3·r0</code> illustrent le fondu natif.
+        </p>
+        <p id="guide-omni" hidden>
+          Le type <code>omni</code> utilise une projection octaédrique 360° dans
+          le Méga-Atlas GPU sans distorsion polaire.
+        </p>
+      </div>
+      <div class="button-row">
+        <label for="backend-select">Backend GPU</label>
+        <select id="backend-select">
+          <option value="webgl2" selected>WebGL2 (forcé)</option>
+          <option value="auto">Auto (WebGPU → WebGL2)</option>
+          <option value="cpu">CPU (oracle)</option>
+        </select>
+      </div>
+      <div class="button-row">
+        <label>Type</label>
+        <div class="radio-group">
+          <label
+            ><input type="radio" name="antenna-type" value="antenna" checked />
+            antenna</label
+          >
+          <label
+            ><input type="radio" name="antenna-type" value="omni" /> omni</label
+          >
+        </div>
+      </div>
+      <div class="control-row">
+        <label for="azimuth">Azimut</label>
+        <input
+          id="azimuth"
+          type="range"
+          min="0"
+          max="359"
+          step="1"
+          value="35"
+        />
+        <output id="azimuth-value">35°</output>
+      </div>
+      <div class="control-row">
+        <label for="tilt">Inclinaison</label>
+        <input
+          id="tilt"
+          type="range"
+          min="5"
+          max="89.5"
+          step="0.5"
+          value="85"
+        />
+        <output id="tilt-value">85,0°</output>
+      </div>
+      <div class="control-row">
+        <label for="horizontal">Demi-angle horizontal</label>
+        <input
+          id="horizontal"
+          type="range"
+          min="10"
+          max="85"
+          step="1"
+          value="60"
+        />
+        <output id="horizontal-value">60°</output>
+      </div>
+      <div class="control-row">
+        <label for="vertical">Demi-angle vertical</label>
+        <input
+          id="vertical"
+          type="range"
+          min="5"
+          max="80"
+          step="0.5"
+          value="32.5"
+        />
+        <output id="vertical-value">32,5°</output>
+      </div>
+      <div class="control-row">
+        <label for="side-lobes">Lobes secondaires</label>
+        <input
+          id="side-lobes"
+          type="range"
+          min="0"
+          max="3"
+          step="1"
+          value="1"
+        />
+        <output id="side-lobes-value">1</output>
+      </div>
+      <div class="control-row">
+        <label for="r0">Rayon de référence r0</label>
+        <input id="r0" type="range" min="1" max="30" step="0.5" value="10" />
+        <output id="r0-value">10 km</output>
+      </div>
+      <div class="button-row">
+        <button id="btn-attenuation">Atténuation native r² : ON</button>
+        <button id="btn-occluder">Mur occulteur : OFF</button>
+        <button id="btn-query">Tester await viewOf() (r0 / 2·r0 / 3·r0)</button>
+      </div>
+      <div class="button-row">
+        <button id="btn-view-sensor">Vue d’ensemble (90 km)</button>
+        <button id="btn-view-target">Zoom cible (20 km)</button>
+        <button id="btn-view-reset">Vue de départ</button>
+      </div>
+      <div id="status">Chargement du prototype antenne…</div>
+      <div id="query-results"></div>
+    </div>
+    <script type="module" src="./antennes.js"></script>
+  </body>
+</html>

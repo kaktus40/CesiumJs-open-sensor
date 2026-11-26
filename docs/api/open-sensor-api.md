@@ -1,0 +1,150 @@
+# Référence API publique — `open-sensor` v2 (`GPGPU-First`)
+
+Point d'entrée unique :
+
+```js
+import {
+  configureCesium,
+  getCesium,
+  resetCesium,
+  DetailedSensor,
+  SENSOR_TYPE,
+  ATLAS_PROJECTION,
+  createSensorPattern,
+  SensorManager,
+  RENDER_MODE,
+  OCCLUDED_KIND,
+  DetailedSensorGraphics,
+  DetailedSensorVisualizer,
+  initialize,
+  resetCzml,
+  GpuDeviceManager,
+  GPU_BACKEND_LEVEL,
+  TerrainGpuField,
+  bakeTerrainFromGlobe,
+  Tiles3DOcclusionGpu,
+  OccluderRegistry,
+  GpuVisibilityQuery,
+} from "open-sensor";
+```
+
+> **Prérequis** : **CesiumJS `1.147.0`** (WebGL2) en scène 3D
+> (`Cesium.SceneMode.SCENE3D`). En modes `2D`, `COLUMBUS_VIEW` et `MORPHING`,
+> la bibliothèque ne rend rien et ne lève aucune erreur.
+
+---
+
+## 1. Injection CesiumJS
+
+| Symbole           | Signature                | Rôle                                                                     |
+| ----------------- | ------------------------ | ------------------------------------------------------------------------ |
+| `configureCesium` | `(cesiumModule) => void` | Injecte explicitement l'instance `Cesium` (recommandé en ESM/Vite/Node). |
+| `getCesium`       | `() => object`           | Retourne l'instance injectée (ou `globalThis.Cesium` en repli).          |
+| `resetCesium`     | `() => void`             | Réinitialise l'injection (principalement pour l'isolation des tests).    |
+
+---
+
+## 2. Modèle de senseur : `DetailedSensor` & `createSensorPattern`
+
+### 2.1 Fabriques des 5 familles de formes
+
+- **`DetailedSensor.conic(options)`** : cône plein ou creux (`outerHalfAngle`, `innerHalfAngle = 0`, `zMin = 0`, `zMax` ou `maximumRadius`).
+- **`DetailedSensor.rectangular(options)`** : pyramide rectangulaire (`xHalfAngle`, `yHalfAngle`, `zMin`, `zMax`).
+- **`DetailedSensor.antenna(options)`** : antenne secteur multi-lobes (`horizontalHalfAngle`, `verticalHalfAngle`, `sideLobeCount`, `sideLobeRatio`, `frontToBackRatio`, `azimuth`, `tilt`, `zMax`).
+- **`DetailedSensor.omni(options)`** : émetteur 360° en projection octaédrique (`verticalHalfAngle`, `azimuth`, `tilt`, `zMax`, `maxRadius`).
+- **`new DetailedSensor({ pattern, zMin, zMax, ... })`** : motif arbitraire issu de `createSensorPattern(contours)` (`Array<Array<{ clock, elevation }>>`).
+
+### 2.2 Options communes
+
+| Option              | Type          | Défaut             | Description                                                                           |
+| ------------------- | ------------- | ------------------ | ------------------------------------------------------------------------------------- |
+| `id`                | `string`      | `undefined`        | Identifiant du senseur.                                                               |
+| `modelMatrix`       | `Matrix4`     | `Matrix4.IDENTITY` | Pose locale → monde ECEF (`Float64`).                                                 |
+| `lod`               | `0 \| 1 \| 2` | `2`                | Palier de page dans le Méga-Atlas (`0`=256², `1`=128², `2`=64²).                      |
+| `show`              | `boolean`     | `true`             | Active/désactive le senseur (rendu et requêtes).                                      |
+| `showVolume`        | `boolean`     | `true`             | Affiche l'enveloppe volumique 3D (`InstancedSensorVolume`).                           |
+| `showIntersection`  | `boolean`     | `false`            | Affiche le liseré d'intersection sur la scène (`SensorDeferredStage`).                |
+| `color`             | `Color`       | `WHITE (α=0.35)`   | Couleur du volume et de l'empreinte sol.                                              |
+| `intersectionColor` | `Color`       | `WHITE`            | Couleur du liseré d'intersection.                                                     |
+| `intersectionWidth` | `number`      | `5.0`              | Largeur écran du liseré (pixels).                                                     |
+| `attenuationRadius` | `number`      | `0`                | Rayon `r0` (m) d'atténuation physique native `1 / (1 + (r / r0)²)` (`0` = désactivé). |
+| `tangencyEpsilon`   | `number`      | `1e-3`             | Tolérance de rejet rasant sur l'occlusion LBVH.                                       |
+
+### 2.3 Méthodes principales
+
+- **`sensor.setModelMatrix(matrix)`** : met à jour la pose **en place** (zéro recréation) et marque uniquement la page de ce senseur comme `dirty`.
+- **`await sensor.viewOf(target, options)`** : requête unitaire **asynchrone** GPGPU exécutée directement sur le Méga-Atlas VRAM (ou test géométrique autonome si le senseur n'est pas attaché à un `SensorManager`).
+  - `options`: `{ targetId, includeHidden, includeOccludedVolume, flushDirty, time, forceBackend }`.
+  - Retourne `Promise<{ sensor, distance, inVolume, occluded, occludedBy, occludedKind, hitDistance, backend } | null>`.
+- **`sensor.destroy()`** / **`sensor.isDestroyed()`**.
+
+---
+
+## 3. Orchestrateur central : `SensorManager`
+
+```js
+const manager = new SensorManager(viewer.scene, {
+  atlasSize: 2048,
+  backend: "webgl2", // "auto" (défaut) | "webgpu" | "webgl2" | "webgl" | "cpu"
+  ellipsoidOcclusion: true,
+  renderMode: RENDER_MODE.FOOTPRINT, // "footprint" | "heatmap" | "viewshed"
+  heatmapMax: 5,
+  maxPagesPerFrame: 16,
+  showVolumes: true,
+  showFootprints: true,
+});
+await manager.initializeGpu();
+// Bascule dynamique optionnelle :
+await manager.setBackend("webgl2");
+```
+
+### 3.1 Cycle de vie des senseurs
+
+- `manager.add(sensor)` / `manager.remove(sensor)` / `manager.has(sensor)` / `manager.getSensors()` / `manager.count`.
+- `manager.show`, `manager.showVolumes`, `manager.showFootprints`, `manager.renderMode`, `manager.heatmapMax`, `manager.ellipsoidOcclusion`.
+- `manager.getBackend()` → `"webgpu" | "webgl2" | "cpu"`.
+- `manager.getStats()` → `{ backend, sensorCount, dirtyPages, occluderCount, tiles3d, hasTerrain }`.
+
+### 3.2 Sources d'occlusion
+
+- **Entités & glTF concaves** : `manager.addOccluder(entity)`, `manager.removeOccluder(entity)`, `manager.addOccluderCollection(collection)`, `manager.removeOccluderCollection(collection)`.
+- **Terrain Hi-Z** : `manager.attachGlobe(viewer.scene.globe, rectangle, options)` (auto-rebake sur fin de chargement de tuiles), `manager.detachGlobe()`, `manager.setTerrainField(field)`.
+- **3D Tiles réels (`b3dm`/`glb`)** : `manager.attachTileset(tileset, options)`, `manager.detachTileset(tileset)`, `manager.setTilesetEnabled(tileset, enabled)`.
+- **Invalidation ciblée** : `manager.invalidateAll()`, `manager.invalidateRegion({ center, radius })`.
+- **Cuisson manuelle** : `await manager.updateDirtyPages({ budget, time, forceBackend })`.
+
+### 3.3 Requêtes batch GPGPU
+
+```js
+const res = await manager.queryVisibilityBatch(targets, {
+  targetIds, // optionnel : auto-exclusion par ID
+  includeOccludedVolume: false,
+  includeHidden: false,
+  flushDirty: true,
+  time,
+  forceBackend, // optionnel : "webgpu" | "webgl2" | "cpu"
+});
+// res = { sensorCount, targetCount, inVolume, occluded, occludedKind, distance, hitDistance, backend }
+```
+
+Constantes **`OCCLUDED_KIND`** : `NONE (0)`, `ELLIPSOID (1)`, `ENTITY (2)`, `TERRAIN (3)`, `TILES3D (4)`.
+
+---
+
+## 4. Intégration `Entity` & CZML
+
+- **`DetailedSensorGraphics`** : propriétés CesiumJS (`Property` + `definitionChanged`) attachables sous `entity.detailedSensor` (instance unique ou tableau de plusieurs senseurs).
+- **`DetailedSensorVisualizer(scene, entityCollection, options)`** : synchronise les entités **en place** (zéro recréation lors des déplacements), gère plusieurs `managerId` et rejette les collisions d'ID dupliqués.
+- **`initialize(viewer)`** / **`resetCzml()`** : enregistre les updaters CZML (`openSensor_sensor`, `openSensor_model`, `openSensor_manager`) et le visualiseur par défaut. Voir [czml-schema.md](czml-schema.md).
+
+---
+
+## 5. Guide de migration v1 → v2
+
+| Changement v1 → v2                                             | Action                                                                                      |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `sensor.viewOf(target)` synchrone → **asynchrone**             | Ajouter `await sensor.viewOf(target, options)` (exécution GPU directe, zéro miroir CPU).    |
+| `SensorManager(options)` → **`SensorManager(scene, options)`** | Passer `viewer.scene` en premier argument pour activer le rendu 3D anti-overdraw et WebGL2. |
+| Atténuation `r²` par shader custom local                       | Utiliser directement `attenuationRadius` sur `DetailedSensor` / `DetailedSensorGraphics`.   |
+| Occlusion 3D Tiles par proxies OBB/sphères                     | Remplacée par `manager.attachTileset(tileset)` (extraction exacte `b3dm`/`glb` → LBVH GPU). |
+| Modes 2D / Columbus / Morphing                                 | Désactivés proprement sans erreur (scène 3D uniquement).                                    |
