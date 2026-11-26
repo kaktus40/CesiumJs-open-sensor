@@ -2,6 +2,12 @@
 
 Toutes les modifications notables de **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) sont documentées ici.
 
+## [2.0.1] — 2026-11-26
+
+### Modifié
+
+- Suppression de la section interne « Publication npm » du `README.md` affiché sur npmjs.com.
+
 ## [2.0.0] — 2026-11-26
 
 Première version stable **GPGPU-First** pour **CesiumJS `1.147.0`** (scène 3D uniquement), renommée en paquet npm **`cesiumjs-open-sensor`** (dépôt GitHub **`CesiumJs-open-sensor`**). L'historique legacy `cesium-sensors` est conservé sous le tag `legacy`.
