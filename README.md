@@ -110,19 +110,7 @@ npm run docs:pdf         # génération des 8 PDF A4 (Mermaid SVG + MathML) dans
 npm run docs:screenshots # captures WebGL2 -> docs/screenshots/ (pour snippets.html)
 npm run test:e2e         # tests Playwright WebGL2/CesiumJS (19)
 npm run benchmark        # campagne de mesures -> docs/benchmarks/latest-results.json
-npm pack --dry-run       # vérifie le contenu du tarball npm avant `npm publish`
 ```
-
-## Publication npm
-
-Le paquet est configuré pour être publié sous le nom **`cesiumjs-open-sensor`** :
-
-```bash
-npm login
-npm publish --access public
-```
-
-Le script `prepublishOnly` exécute automatiquement `preflight`, `lint`, `test` et `build` avant l'envoi.
 
 ## Licence
 
