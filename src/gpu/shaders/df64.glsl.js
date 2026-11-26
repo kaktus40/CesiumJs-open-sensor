@@ -4,7 +4,7 @@
  * Compatible WebGL2 / CesiumJS 1.147. Utilise le split de Veltkamp (`4097.0`)
  * pour `twoProd` et Knuth `twoSum` pour l'addition en `highp float`.
  *
- * @module gpu/shaders/df64.glsl
+ * @module gpu/shaders/df64-glsl
  */
 
 export const DF64_GLSL = /* glsl */ `

@@ -4,7 +4,7 @@
  * Utilise `fma` natif WGSL pour `twoProd` (1 seul arrondi, immunisé contre la
  * réassociation algébrique) et Knuth `twoSum` pour l'addition.
  *
- * @module gpu/shaders/df64.wgsl
+ * @module gpu/shaders/df64-wgsl
  */
 
 export const DF64_WGSL = /* wgsl */ `

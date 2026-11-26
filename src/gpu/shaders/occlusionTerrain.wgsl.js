@@ -3,7 +3,7 @@
  * VRAM et ray-marching hiérarchique, avec fusion `min(t)` dans la page
  * `RGBA8` de l'atlas.
  *
- * @module gpu/shaders/occlusionTerrain.wgsl
+ * @module gpu/shaders/occlusionTerrain-wgsl
  */
 
 import { ATLAS_ENCODING_WGSL } from "../AtlasEncoding.js";

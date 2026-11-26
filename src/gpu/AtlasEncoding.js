@@ -111,7 +111,7 @@ fn encode_atlas_rgba8(
   occluded_kind: u32
 ) -> vec4<f32> {
   let ratio = select(0.0, clamp(distance / max_distance, 0.0, 1.0), max_distance > 0.0);
-  let q = u32(round(ratio * ATLAS_MAX_DIST_INT));
+  let q = min(16777215u, u32(round(ratio * ATLAS_MAX_DIST_INT)));
   let r = f32((q >> 16u) & 255u) / 255.0;
   let g = f32((q >> 8u) & 255u) / 255.0;
   let b = f32(q & 255u) / 255.0;
@@ -160,7 +160,9 @@ highp vec4 encode_atlas_rgba8(
   highp float ratio = maxDistance > 0.0
     ? clamp(distanceVal / maxDistance, 0.0, 1.0)
     : 0.0;
-  uint q = uint(floor(ratio * ATLAS_MAX_DIST_INT + 0.5));
+  // En float32, 16777215.0 + 0.5 arrondit à 16777216.0 (0x01000000) : borner à 16777215u
+  // empêche le débordement silencieux vers (R=0, G=0, B=0) à ratio == 1.0.
+  uint q = min(16777215u, uint(floor(ratio * ATLAS_MAX_DIST_INT + 0.5)));
   highp float r = float((q >> 16u) & 255u) / 255.0;
   highp float g = float((q >> 8u) & 255u) / 255.0;
   highp float b = float(q & 255u) / 255.0;

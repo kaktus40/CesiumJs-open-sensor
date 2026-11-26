@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Snippets de code prêts à l'emploi pour open-sensor v2 (GPGPU-First) illustrés par des captures réelles CesiumJS WebGL2."
+    />
+    <title>open-sensor v2 — Snippets de code &amp; captures</title>
+    <link href="/index.css" rel="stylesheet" />
+    <style>
+      .snippets-page {
+        width: min(1240px, 100%);
+        margin: 0 auto;
+        padding: 0 24px 64px;
+      }
+
+      .hero-snippets {
+        padding: 40px 0 24px;
+      }
+
+      .hero-snippets h1 {
+        margin: 0;
+        font-size: clamp(30px, 4.2vw, 48px);
+        line-height: 1.12;
+        letter-spacing: -0.03em;
+      }
+
+      .hero-snippets p {
+        max-width: 780px;
+        margin: 14px 0 0;
+        color: var(--texte-doux);
+      }
+
+      .barre-outils {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px 18px;
+        margin: 22px 0 28px;
+        padding: 14px 16px;
+        border: 1px solid var(--bordure);
+        border-radius: 14px;
+        background: var(--surface);
+      }
+
+      .champ-filtre {
+        flex: 1 1 260px;
+        min-width: 220px;
+        padding: 9px 12px;
+        border: 1px solid var(--bordure);
+        border-radius: 10px;
+        background: rgb(4 10 20 / 70%);
+        color: var(--texte);
+        font: inherit;
+        font-size: 14px;
+      }
+
+      .champ-filtre:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+
+      .ancres {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .ancres a {
+        padding: 5px 11px;
+        border: 1px solid var(--bordure);
+        border-radius: 999px;
+        color: var(--texte-doux);
+        font-size: 12.5px;
+        text-decoration: none;
+      }
+
+      .ancres a:hover {
+        border-color: rgb(127 212 255 / 60%);
+        color: var(--accent);
+      }
+
+      .liste-snippets {
+        display: flex;
+        flex-direction: column;
+        gap: 26px;
+      }
+
+      .fiche-snippet {
+        padding: 22px;
+        border: 1px solid var(--bordure);
+        border-radius: 16px;
+        background: var(--surface);
+        scroll-margin-top: 20px;
+      }
+
+      .fiche-snippet[hidden] {
+        display: none;
+      }
+
+      .fiche-entete {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px 16px;
+        margin-bottom: 10px;
+      }
+
+      .fiche-entete h2 {
+        margin: 0;
+        color: var(--accent);
+        font-size: 21px;
+      }
+
+      .badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .badge {
+        padding: 2px 9px;
+        border: 1px solid rgb(255 209 102 / 32%);
+        border-radius: 999px;
+        color: var(--jaune);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+      }
+
+      .fiche-resume {
+        margin: 0 0 18px;
+        color: var(--texte-doux);
+        font-size: 14.5px;
+      }
+
+      .fiche-corps {
+        display: grid;
+        grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+        gap: 18px;
+        align-items: start;
+      }
+
+      .bloc-code {
+        position: relative;
+        margin: 0;
+        border: 1px solid var(--bordure);
+        border-radius: 12px;
+        background: rgb(4 10 20 / 84%);
+        overflow: hidden;
+      }
+
+      .barre-code {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 12px;
+        border-bottom: 1px solid rgb(159 211 255 / 12%);
+        background: rgb(255 255 255 / 3%);
+        color: var(--texte-doux);
+        font-size: 12px;
+      }
+
+      .btn-copier {
+        padding: 4px 10px;
+        border: 1px solid rgb(127 212 255 / 35%);
+        border-radius: 7px;
+        background: rgb(127 212 255 / 12%);
+        color: var(--accent);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .btn-copier:hover {
+        background: rgb(127 212 255 / 22%);
+      }
+
+      .bloc-code pre {
+        margin: 0;
+        padding: 14px 16px;
+        overflow-x: auto;
+        font:
+          13px/1.55 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+        color: #e4f1fc;
+      }
+
+      .bloc-code pre code {
+        color: inherit;
+        font-size: inherit;
+      }
+
+      .figure-capture {
+        margin: 0;
+        border: 1px solid var(--bordure);
+        border-radius: 12px;
+        background: rgb(4 10 20 / 70%);
+        overflow: hidden;
+      }
+
+      .bouton-zoom {
+        display: block;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        cursor: zoom-in;
+      }
+
+      .figure-capture img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+      }
+
+      .figure-capture figcaption {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 10px 13px;
+        border-top: 1px solid rgb(159 211 255 / 12%);
+        color: var(--texte-doux);
+        font-size: 12.5px;
+      }
+
+      .liens-fiche {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 14px;
+        font-size: 13px;
+      }
+
+      .liens-fiche a {
+        color: var(--accent);
+        text-decoration: none;
+        font-weight: 600;
+      }
+
+      .liens-fiche a:hover {
+        text-decoration: underline;
+      }
+
+      dialog#lightbox {
+        max-width: min(94vw, 1360px);
+        padding: 12px;
+        border: 1px solid var(--bordure);
+        border-radius: 14px;
+        background: #07101c;
+        color: var(--texte);
+      }
+
+      dialog#lightbox::backdrop {
+        background: rgb(3 8 15 / 84%);
+        backdrop-filter: blur(4px);
+      }
+
+      dialog#lightbox img {
+        display: block;
+        max-width: 100%;
+        max-height: 82vh;
+        border-radius: 8px;
+      }
+
+      .lightbox-pied {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 10px;
+        font-size: 13px;
+        color: var(--texte-doux);
+      }
+
+      .lightbox-pied button {
+        padding: 5px 12px;
+        border: 1px solid var(--bordure);
+        border-radius: 8px;
+        background: rgb(255 255 255 / 8%);
+        color: var(--texte);
+        cursor: pointer;
+      }
+
+      @media (max-width: 960px) {
+        .fiche-corps {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="snippets-page">
+      <header class="en-tete">
+        <div class="marque">
+          <span aria-hidden="true">◈</span> open-sensor v2
+        </div>
+        <nav aria-label="Navigation principale">
+          <a href="/">Accueil</a>
+          <a href="/snippets.html" aria-current="page">Snippets</a>
+          <a href="/api/">API (JSDoc)</a>
+          <a href="/prototype/pylones.html">Pylônes</a>
+          <a href="/prototype/antennes.html">Antennes</a>
+          <a href="/prototype/stress-500.html">Stress-500</a>
+        </nav>
+      </header>
+
+      <section class="hero-snippets">
+        <p class="sur-titre">
+          Exemples commentés · Captures réelles CesiumJS 1.147 WebGL2
+        </p>
+        <h1>Snippets de code &amp; résultats visuels</h1>
+        <p>
+          Chaque recette ci-dessous combine un extrait prêt à copier-coller avec
+          une impression d’écran capturée directement sur les prototypes locaux
+          (régénérable via <code>npm run docs:screenshots</code>). Pour le
+          détail complet des classes et signatures, consulter la
+          <a href="/api/" style="color: var(--accent)">JSDoc générée</a>.
+        </p>
+      </section>
+
+      <div class="barre-outils">
+        <input
+          id="snippet-filter"
+          class="champ-filtre"
+          type="search"
+          placeholder="Filtrer les snippets (ex. heatmap, webgl2, omni, czml, viewOf, tileset)…"
+          aria-label="Filtrer les snippets"
+        />
+        <div class="ancres" aria-label="Accès rapide">
+          <a href="#snippet-quickstart">1. Démarrage &amp; WebGL2</a>
+          <a href="#snippet-heatmap">2. Heatmap N-couverture</a>
+          <a href="#snippet-occlusion">3. Occlusion Terrain + 3D Tiles</a>
+          <a href="#snippet-antenna">4. Antenne r² &amp; viewOf()</a>
+          <a href="#snippet-omni">5. Émetteur omni 360°</a>
+          <a href="#snippet-czml">6. CZML &amp; Batch 50 000</a>
+        </div>
+      </div>
+
+      <div class="liste-snippets">
+        <!-- 1. Démarrage & WebGL2 -->
+        <article
+          id="snippet-quickstart"
+          class="fiche-snippet"
+          data-keywords="quickstart demarrage configureCesium SensorManager webgl2 backend conic DetailedSensor footprint"
+        >
+          <div class="fiche-entete">
+            <h2>1. Démarrage rapide, forçage WebGL2 &amp; cône pylône</h2>
+            <div class="badges">
+              <span class="badge">configureCesium</span>
+              <span class="badge">backend: "webgl2"</span>
+              <span class="badge">DetailedSensor.conic</span>
+            </div>
+          </div>
+          <p class="fiche-resume">
+            Injecte CesiumJS, démarre un <code>SensorManager</code> forcé sur
+            WebGL2 (évite tout pont WebGPU si non désiré), ajoute un pylône
+            conique orienté vers le sol et exécute une requête batch GPGPU.
+          </p>
+          <div class="fiche-corps">
+            <div>
+              <div class="bloc-code">
+                <div class="barre-code">
+                  <span>JavaScript (ESM)</span>
+                  <button class="btn-copier" type="button">Copier</button>
+                </div>
+                <pre><code>import * as Cesium from "cesium";
+import {
+  configureCesium,
+  DetailedSensor,
+  SensorManager,
+  RENDER_MODE,
+} from "open-sensor";
+
+configureCesium(Cesium);
+
+const manager = new SensorManager(viewer.scene, {
+  backend: "webgl2", // "webgl2" | "webgpu" | "cpu" | "auto"
+  atlasSize: 2048,
+  ellipsoidOcclusion: true,
+  renderMode: RENDER_MODE.FOOTPRINT,
+});
+await manager.initializeGpu();
+
+const position = Cesium.Cartesian3.fromDegrees(6.28, 44.91, 2200);
+const enu = Cesium.Transforms.eastNorthUpToFixedFrame(position);
+const pointDown = Cesium.Matrix4.fromRotationTranslation(
+  Cesium.Matrix3.fromRotationX(Math.PI),
+);
+
+const pylon = DetailedSensor.conic({
+  id: "pylon-01",
+  modelMatrix: Cesium.Matrix4.multiply(enu, pointDown, new Cesium.Matrix4()),
+  outerHalfAngle: Cesium.Math.toRadians(62),
+  zMax: 4500,
+  color: Cesium.Color.CYAN.withAlpha(0.35),
+  showIntersection: true,
+  intersectionColor: Cesium.Color.YELLOW,
+});
+
+manager.add(pylon);
+await manager.updateDirtyPages();</code></pre>
+              </div>
+              <div class="liens-fiche">
+                <a href="/prototype/pylones.html"
+                  >Ouvrir le prototype Pylônes →</a
+                >
+                <a href="/api/module-core_SensorManager.SensorManager.html"
+                  >JSDoc SensorManager</a
+                >
+                <a href="/api/module-core_DetailedSensor.DetailedSensor.html"
+                  >JSDoc DetailedSensor</a
+                >
+              </div>
+            </div>
+            <figure class="figure-capture">
+              <button
+                class="bouton-zoom"
+                type="button"
+                data-caption="Prototype Pylônes (WebGL2) — empreintes sol, liserés d'intersection et résultat du batch GPU."
+              >
+                <img
+                  src="/docs/screenshots/pylones-footprint.png"
+                  alt="Prototype Pylônes en mode empreinte et liseré sur WebGL2"
+                />
+              </button>
+              <figcaption>
+                <span
+                  >Mode <code>FOOTPRINT</code> · 40 pylônes · WebGL2 forcé</span
+                >
+                <span>Cliquer pour agrandir</span>
+              </figcaption>
+            </figure>
+          </div>
+        </article>
+
+        <!-- 2. Heatmap N-couverture -->
+        <article
+          id="snippet-heatmap"
+          class="fiche-snippet"
+          data-keywords="heatmap n-couverture renderMode viewshed PostProcessStage SensorDeferredStage"
+        >
+          <div class="fiche-entete">
+            <h2>
+              2. Carte de chaleur N-couverture
+              (<code>RENDER_MODE.HEATMAP</code>)
+            </h2>
+            <div class="badges">
+              <span class="badge">RENDER_MODE.HEATMAP</span>
+              <span class="badge">PostProcessStage Clustered</span>
+            </div>
+          </div>
+          <p class="fiche-resume">
+            Compte en une seule passe fragment différée le nombre de senseurs
+            voyant réellement chaque pixel de la scène (anti-overdraw sur le
+            tampon de profondeur CesiumJS).
+          </p>
+          <div class="fiche-corps">
+            <div>
+              <div class="bloc-code">
+                <div class="barre-code">
+                  <span>JavaScript (ESM)</span>
+                  <button class="btn-copier" type="button">Copier</button>
+                </div>
+                <pre><code>import { RENDER_MODE } from "open-sensor";
+
+// Bascule instantanée du rendu sol sans recuire le Méga-Atlas :
+manager.renderMode = RENDER_MODE.HEATMAP;
+manager.heatmapMax = 5; // saturation couleur à partir de 5 senseurs
+
+// Autres modes disponibles :
+// manager.renderMode = RENDER_MODE.FOOTPRINT; // empreintes colorées + liseré
+// manager.renderMode = RENDER_MODE.VIEWSHED;  // vert (vu) / rouge (occulté)
+
+// Bascule dynamique de backend si besoin :
+await manager.setBackend("webgl2");
+console.log(manager.getStats());</code></pre>
+              </div>
+              <div class="liens-fiche">
+                <a href="/prototype/pylones.html"
+                  >Tester la Heatmap en live →</a
+                >
+                <a
+                  href="/api/module-render_SensorDeferredStage.SensorDeferredStage.html"
+                  >JSDoc SensorDeferredStage</a
+                >
+              </div>
+            </div>
+            <figure class="figure-capture">
+              <button
+                class="bouton-zoom"
+                type="button"
+                data-caption="Mode RENDER_MODE.HEATMAP sur les Écrins — superposition de la N-couverture sans overdraw."
+              >
+                <img
+                  src="/docs/screenshots/pylones-heatmap.png"
+                  alt="Carte de chaleur N-couverture sur le relief alpin"
+                />
+              </button>
+              <figcaption>
+                <span
+                  >Mode <code>HEATMAP</code> · 40 pylônes · relief Écrins</span
+                >
+                <span>Cliquer pour agrandir</span>
+              </figcaption>
+            </figure>
+          </div>
+        </article>
+
+        <!-- 3. Occlusion Terrain Hi-Z + 3D Tiles + Entités -->
+        <article
+          id="snippet-occlusion"
+          class="fiche-snippet"
+          data-keywords="occlusion terrain globe attachGlobe tileset attachTileset 3d tiles b3dm glb addOccluder entity lbvh hi-z"
+        >
+          <div class="fiche-entete">
+            <h2>
+              3. Occlusion unifiée : Terrain Hi-Z, 3D Tiles réels &amp; Entités
+            </h2>
+            <div class="badges">
+              <span class="badge">attachGlobe</span>
+              <span class="badge">attachTileset</span>
+              <span class="badge">addOccluder</span>
+            </div>
+          </div>
+          <p class="fiche-resume">
+            Combine dans le même Méga-Atlas GPU le relief du globe (Max-Pyramid
+            Hi-Z VRAM), les maillages réels <code>b3dm/glb</code> d’un
+            <code>Cesium3DTileset</code> et des entités Cesium (murs, boîtes,
+            modèles glTF concaves).
+          </p>
+          <div class="fiche-corps">
+            <div>
+              <div class="bloc-code">
+                <div class="barre-code">
+                  <span>JavaScript (ESM)</span>
+                  <button class="btn-copier" type="button">Copier</button>
+                </div>
+                <pre><code>// 1. Occlusion par le relief réel du globe (auto-rebake au chargement des tuiles)
+const zone = Cesium.Rectangle.fromDegrees(6.15, 44.82, 6.42, 45.0);
+await manager.attachGlobe(viewer.scene.globe, zone, {
+  width: 256,
+  height: 256,
+  maxRadius: 15000,
+});
+
+// 2. Occlusion par un Cesium3DTileset (extraction triangulaire b3dm/glb -> LBVH GPU)
+const tileset = await Cesium.Cesium3DTileset.fromUrl(
+  "/terrain/3dtiles/tileset.json",
+);
+viewer.scene.primitives.add(tileset);
+manager.attachTileset(tileset);
+
+// 3. Occlusion par une entité Cesium (mur, boîte, cylindre ou modèle glTF)
+const wall = viewer.entities.add({
+  id: "opaque-wall",
+  position: Cesium.Cartesian3.fromDegrees(6.285, 44.912, 1800),
+  box: {
+    dimensions: new Cesium.Cartesian3(800, 30, 350),
+    material: Cesium.Color.ORANGE.withAlpha(0.75),
+  },
+});
+manager.addOccluder(wall);
+await manager.updateDirtyPages();</code></pre>
+              </div>
+              <div class="liens-fiche">
+                <a href="/prototype/pylones.html"
+                  >Voir l’occlusion 3D Tiles →</a
+                >
+                <a
+                  href="/api/module-gpu_Tiles3DOcclusionGpu.Tiles3DOcclusionGpu.html"
+                  >JSDoc Tiles3DOcclusionGpu</a
+                >
+                <a href="/api/module-gpu_TerrainGpuField.TerrainGpuField.html"
+                  >JSDoc TerrainGpuField</a
+                >
+              </div>
+            </div>
+            <figure class="figure-capture">
+              <button
+                class="bouton-zoom"
+                type="button"
+                data-caption="Vue rapprochée sur les bâtiments 3D Tiles et le mur opaque découpant les faisceaux en temps réel."
+              >
+                <img
+                  src="/docs/screenshots/pylones-occlusion.png"
+                  alt="Occlusion des faisceaux par les bâtiments 3D Tiles et le mur opaque"
+                />
+              </button>
+              <figcaption>
+                <span
+                  >Découpe exacte par 3D Tiles <code>b3dm</code> + mur
+                  LBVH</span
+                >
+                <span>Cliquer pour agrandir</span>
+              </figcaption>
+            </figure>
+          </div>
+        </article>
+
+        <!-- 4. Antenne multi-lobes + r² + await viewOf() -->
+        <article
+          id="snippet-antenna"
+          class="fiche-snippet"
+          data-keywords="antenna lobes attenuationRadius r2 viewOf async occlusion mur"
+        >
+          <div class="fiche-entete">
+            <h2>
+              4. Antenne multi-lobes, atténuation <code>r²</code> native &amp;
+              <code>await viewOf()</code>
+            </h2>
+            <div class="badges">
+              <span class="badge">DetailedSensor.antenna</span>
+              <span class="badge">attenuationRadius</span>
+              <span class="badge">await viewOf()</span>
+            </div>
+          </div>
+          <p class="fiche-resume">
+            Crée un diagramme d’antenne secteur (lobe principal, lobes
+            secondaires, lobe arrière) avec atténuation physique native
+            <code>1 / (1 + (r / r0)²)</code> et interroge la visibilité d’une
+            cible directement sur le Méga-Atlas VRAM.
+          </p>
+          <div class="fiche-corps">
+            <div>
+              <div class="bloc-code">
+                <div class="barre-code">
+                  <span>JavaScript (ESM)</span>
+                  <button class="btn-copier" type="button">Copier</button>
+                </div>
+                <pre><code>import { DetailedSensor, OCCLUDED_KIND } from "open-sensor";
+
+const antenna = DetailedSensor.antenna({
+  id: "sector-north",
+  modelMatrix: Cesium.Transforms.eastNorthUpToFixedFrame(origin),
+  azimuth: Cesium.Math.toRadians(35),
+  tilt: Cesium.Math.toRadians(85),
+  horizontalHalfAngle: Cesium.Math.toRadians(60),
+  verticalHalfAngle: Cesium.Math.toRadians(32.5),
+  sideLobeCount: 1,
+  sideLobeRatio: 0.4,
+  frontToBackRatio: 0.25,
+  zMax: 35000,
+  attenuationRadius: 10000, // fondu physique natif r0 = 10 km
+  color: Cesium.Color.DEEPSKYBLUE.withAlpha(0.45),
+});
+
+manager.add(antenna);
+await manager.updateDirtyPages();
+
+// Requête unitaire asynchrone exécutée sur GPU (zéro miroir CPU requis) :
+const hit = await antenna.viewOf(targetCartesian, {
+  targetId: "drone-42",
+  includeOccludedVolume: true,
+});
+if (hit && hit.occluded) {
+  console.log("Occulté à", hit.hitDistance, "m (type:", hit.occludedKind, ")");
+}</code></pre>
+              </div>
+              <div class="liens-fiche">
+                <a href="/prototype/antennes.html"
+                  >Ouvrir le prototype Antennes →</a
+                >
+                <a href="/api/module-core_DetailedSensor.DetailedSensor.html"
+                  >JSDoc DetailedSensor.antenna</a
+                >
+                <a
+                  href="/api/module-queries_GpuVisibilityQuery.GpuVisibilityQuery.html"
+                  >JSDoc GpuVisibilityQuery</a
+                >
+              </div>
+            </div>
+            <figure class="figure-capture">
+              <button
+                class="bouton-zoom"
+                type="button"
+                data-caption="Antenne multi-lobes avec atténuation native r², mur occulteur actif et résultats await viewOf()."
+              >
+                <img
+                  src="/docs/screenshots/antennes-attenuation.png"
+                  alt="Antenne secteur multi-lobes avec atténuation r2 et mur occulteur"
+                />
+              </button>
+              <figcaption>
+                <span
+                  >Type <code>antenna</code> · mur occulteur ON ·
+                  <code>await viewOf()</code></span
+                >
+                <span>Cliquer pour agrandir</span>
+              </figcaption>
+            </figure>
+          </div>
+        </article>
+
+        <!-- 5. Émetteur omnidirectionnel 360° -->
+        <article
+          id="snippet-omni"
+          class="fiche-snippet"
+          data-keywords="omni omnidirectionnel 360 octaedrique octahedral projection"
+        >
+          <div class="fiche-entete">
+            <h2>5. Émetteur omnidirectionnel 360° (projection octaédrique)</h2>
+            <div class="badges">
+              <span class="badge">DetailedSensor.omni</span>
+              <span class="badge">ATLAS_PROJECTION.OCTAHEDRAL</span>
+            </div>
+          </div>
+          <p class="fiche-resume">
+            Couvre tout l’azimut 360° autour de l’émetteur sans distorsion aux
+            pôles grâce à la projection octaédrique native du Méga-Atlas GPU.
+          </p>
+          <div class="fiche-corps">
+            <div>
+              <div class="bloc-code">
+                <div class="barre-code">
+                  <span>JavaScript (ESM)</span>
+                  <button class="btn-copier" type="button">Copier</button>
+                </div>
+                <pre><code>import { DetailedSensor } from "open-sensor";
+
+const omni = DetailedSensor.omni({
+  id: "beacon-360",
+  modelMatrix: Cesium.Transforms.eastNorthUpToFixedFrame(origin),
+  verticalHalfAngle: Cesium.Math.toRadians(32.5),
+  azimuth: Cesium.Math.toRadians(35),
+  tilt: Cesium.Math.toRadians(85),
+  zMax: 35000,
+  attenuationRadius: 10000,
+  color: Cesium.Color.LIME.withAlpha(0.35),
+});
+
+manager.add(omni);
+await manager.updateDirtyPages();
+
+// Projection choisie automatiquement : "octahedral"
+console.log(omni.projection); // "octahedral"</code></pre>
+              </div>
+              <div class="liens-fiche">
+                <a href="/prototype/antennes.html">Tester le mode omni →</a>
+                <a href="/api/module-gpu_OctahedralMapping.html"
+                  >JSDoc OctahedralMapping</a
+                >
+              </div>
+            </div>
+            <figure class="figure-capture">
+              <button
+                class="bouton-zoom"
+                type="button"
+                data-caption="Émetteur omnidirectionnel 360° en projection octaédrique avec mur occulteur et tests await viewOf()."
+              >
+                <img
+                  src="/docs/screenshots/antennes-omni.png"
+                  alt="Émetteur omnidirectionnel 360 degrés en projection octaédrique"
+                />
+              </button>
+              <figcaption>
+                <span
+                  >Type <code>omni</code> · projection octaédrique 360°</span
+                >
+                <span>Cliquer pour agrandir</span>
+              </figcaption>
+            </figure>
+          </div>
+        </article>
+
+        <!-- 6. CZML déclaratif & Batch 50 000 paires -->
+        <article
+          id="snippet-czml"
+          class="fiche-snippet"
+          data-keywords="czml initialize CzmlDataSource openSensor_manager openSensor_sensor stress 500 queryVisibilityBatch batch 50000"
+        >
+          <div class="fiche-entete">
+            <h2>
+              6. Scène déclarative CZML (500 senseurs) &amp; batch 50 000
+              requêtes GPU
+            </h2>
+            <div class="badges">
+              <span class="badge">CZML V2</span>
+              <span class="badge">queryVisibilityBatch</span>
+              <span class="badge">500 senseurs</span>
+            </div>
+          </div>
+          <p class="fiche-resume">
+            Enregistre les updaters CZML (<code>openSensor_manager</code>,
+            <code>openSensor_sensor</code>), charge la fixture de 500 senseurs
+            et évalue 50 000 paires <code>(senseur × cible)</code> sur GPU en
+            readback asynchrone (zéro <code>gl.finish()</code>).
+          </p>
+          <div class="fiche-corps">
+            <div>
+              <div class="bloc-code">
+                <div class="barre-code">
+                  <span>JavaScript + Paquets CZML</span>
+                  <button class="btn-copier" type="button">Copier</button>
+                </div>
+                <pre><code>import { initialize } from "open-sensor";
+
+// 1. Active les propriétés CZML V2 et le visualiseur sur le Viewer
+const visualizer = initialize(viewer, { backend: "webgl2" });
+
+// 2. Charge un flux CZML contenant `openSensor_manager` & `openSensor_sensor`
+const ds = await Cesium.CzmlDataSource.load(
+  "/Specs/fixtures/benchmark-500.czml",
+);
+await viewer.dataSources.add(ds);
+
+// 3. Requête batch GPGPU (50 senseurs × 1 000 cibles = 50 000 paires)
+const manager = visualizer.getManager("default");
+const batch = await manager.queryVisibilityBatch(targets1000, {
+  flushDirty: true,
+});
+// batch = { sensorCount, targetCount, inVolume, occluded,
+//           occludedKind, distance, hitDistance, backend }
+console.log(`${batch.sensorCount * batch.targetCount} paires (${batch.backend})`);</code></pre>
+              </div>
+              <div class="liens-fiche">
+                <a href="/prototype/stress-500.html"
+                  >Ouvrir Stress-500 &amp; CZML →</a
+                >
+                <a href="/api/module-dataSources_czml.html"
+                  >JSDoc dataSources/czml</a
+                >
+                <a href="/docs/api/czml-schema.pdf">Schéma CZML (PDF)</a>
+              </div>
+            </div>
+            <figure class="figure-capture">
+              <button
+                class="bouton-zoom"
+                type="button"
+                data-caption="Prototype Stress-500 avec benchmark-500.czml chargé (500 senseurs) et batch 50 000 paires exécuté sur WebGL2."
+              >
+                <img
+                  src="/docs/screenshots/stress-500-czml.png"
+                  alt="500 senseurs chargés via CZML et requête batch 50 000 paires"
+                />
+              </button>
+              <figcaption>
+                <span
+                  ><code>benchmark-500.czml</code> · 500 senseurs · batch 50k
+                  GPU</span
+                >
+                <span>Cliquer pour agrandir</span>
+              </figcaption>
+            </figure>
+          </div>
+        </article>
+      </div>
+
+      <footer>
+        <p>
+          <code>npm run docs:screenshots</code> régénère les captures dans
+          <code>docs/screenshots/</code> · <code>npm run docs</code> régénère la
+          <a href="/api/" style="color: var(--accent)">JSDoc</a>.
+        </p>
+      </footer>
+    </main>
+
+    <dialog id="lightbox" aria-label="Aperçu agrandi de la capture">
+      <img id="lightbox-img" src="" alt="" />
+      <div class="lightbox-pied">
+        <span id="lightbox-caption"></span>
+        <button id="lightbox-close" type="button">Fermer (Échap)</button>
+      </div>
+    </dialog>
+
+    <script>
+      // Boutons Copier
+      document.querySelectorAll(".btn-copier").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const code = btn
+            .closest(".bloc-code")
+            ?.querySelector("pre code")?.textContent;
+          if (!code) return;
+          try {
+            await navigator.clipboard.writeText(code);
+            const prev = btn.textContent;
+            btn.textContent = "Copié ✓";
+            setTimeout(() => {
+              btn.textContent = prev;
+            }, 1400);
+          } catch {
+            btn.textContent = "Sélectionner";
+          }
+        });
+      });
+
+      // Filtre temps réel
+      const filterInput = document.getElementById("snippet-filter");
+      const cards = Array.from(document.querySelectorAll(".fiche-snippet"));
+      filterInput?.addEventListener("input", () => {
+        const q = filterInput.value.trim().toLowerCase();
+        for (const card of cards) {
+          const haystack =
+            `${card.dataset.keywords || ""} ${card.textContent || ""}`.toLowerCase();
+          card.hidden = Boolean(q) && !haystack.includes(q);
+        }
+      });
+
+      // Lightbox sur les captures
+      const dialog = document.getElementById("lightbox");
+      const lbImg = document.getElementById("lightbox-img");
+      const lbCaption = document.getElementById("lightbox-caption");
+      const lbClose = document.getElementById("lightbox-close");
+
+      document.querySelectorAll(".bouton-zoom").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const img = btn.querySelector("img");
+          if (!img || !dialog) return;
+          lbImg.src = img.src;
+          lbImg.alt = img.alt;
+          lbCaption.textContent = btn.dataset.caption || img.alt;
+          dialog.showModal();
+        });
+      });
+
+      lbClose?.addEventListener("click", () => dialog?.close());
+      dialog?.addEventListener("click", (e) => {
+        if (e.target === dialog) dialog.close();
+      });
+    </script>
+  </body>
+</html>

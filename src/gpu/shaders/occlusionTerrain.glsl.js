@@ -3,7 +3,7 @@
  * (`R32F` mipmapée via `texelFetch(..., mip)`) et ray-marching hiérarchique,
  * avec fusion `min(t)` avec une page existante de `SensorVisibilityAtlas`.
  *
- * @module gpu/shaders/occlusionTerrain.glsl
+ * @module gpu/shaders/occlusionTerrain-glsl
  */
 
 import { ATLAS_ENCODING_GLSL } from "../AtlasEncoding.js";

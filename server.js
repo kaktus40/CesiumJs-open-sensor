@@ -2,9 +2,17 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildJsdoc } from "./scripts/build-jsdoc.mjs";
 
 const PORT = 5173;
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const JSDOC_DIR = path.join(ROOT, "dist", "docs");
+
+function assurerJsdocGeneree() {
+  if (!fs.existsSync(path.join(JSDOC_DIR, "index.html"))) {
+    buildJsdoc({ silent: true });
+  }
+}
 
 const MIME = {
   ".html": "text/html",
@@ -24,6 +32,7 @@ const MIME = {
   ".ttf": "application/font-ttf",
   ".otf": "application/font-otf",
   ".wasm": "application/wasm",
+  ".pdf": "application/pdf",
   ".bin": "application/octet-stream",
 };
 
@@ -61,6 +70,51 @@ const serveur = http.createServer((req, res) => {
   }
   if (pathname === "/prototype" || pathname === "/prototype/") {
     rediriger(res, `/prototype/index.html${search}`);
+    return;
+  }
+  if (pathname === "/api" || pathname === "/api.html") {
+    rediriger(res, `/api/${search}`);
+    return;
+  }
+
+  // `/api/*` sert la documentation JSDoc générée dans `dist/docs/` (générée à
+  // la demande si `npm run docs` n'a pas encore été lancé).
+  if (pathname.startsWith("/api/")) {
+    try {
+      assurerJsdocGeneree();
+    } catch (err) {
+      res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end(`Erreur génération JSDoc : ${err.message}`);
+      return;
+    }
+    const sousChemin =
+      pathname === "/api/" ? "index.html" : pathname.slice("/api/".length);
+    const cheminDoc = path.resolve(JSDOC_DIR, sousChemin);
+    const relatifDoc = path.relative(JSDOC_DIR, cheminDoc);
+    if (relatifDoc.startsWith("..") || path.isAbsolute(relatifDoc)) {
+      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("403 Forbidden");
+      return;
+    }
+    fs.readFile(cheminDoc, (erreur, contenu) => {
+      if (erreur) {
+        res.writeHead(erreur.code === "ENOENT" ? 404 : 500, {
+          "Content-Type": "text/plain; charset=utf-8",
+        });
+        res.end(
+          erreur.code === "ENOENT"
+            ? `404 Not Found : ${pathname}`
+            : `Erreur serveur : ${erreur.code}`,
+        );
+        return;
+      }
+      res.writeHead(200, {
+        "Content-Type":
+          MIME[path.extname(cheminDoc)] || "application/octet-stream",
+        "Cache-Control": "no-store",
+      });
+      res.end(contenu);
+    });
     return;
   }
 
@@ -111,6 +165,8 @@ serveur.on("error", (erreur) => {
 
 serveur.listen(PORT, () => {
   console.log(`Accueil : http://localhost:${PORT}/`);
+  console.log(`Snippets : http://localhost:${PORT}/snippets.html`);
+  console.log(`API (JSDoc) : http://localhost:${PORT}/api/`);
   console.log(`Pylônes : http://localhost:${PORT}/prototype/pylones.html`);
   console.log(`Antennes : http://localhost:${PORT}/prototype/antennes.html`);
   console.log(

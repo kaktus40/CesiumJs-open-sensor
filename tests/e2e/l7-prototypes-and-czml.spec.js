@@ -17,7 +17,15 @@ test.describe("Lot L7 — Intégration CesiumJS (Entity / CZML) & Prototypes V2"
     expect(rStress.status()).toBe(301);
     expect(rStress.headers().location).toBe("/prototype/stress-500.html");
 
+    const rApi = await request.get("/api", { maxRedirects: 0 });
+    expect(rApi.status()).toBe(301);
+    expect(rApi.headers().location).toBe("/api/");
+
     await page.goto("/");
+    await expect(
+      page.locator('a[href="/snippets.html"]').first(),
+    ).toBeVisible();
+    await expect(page.locator('a[href="/api/"]').first()).toBeVisible();
     await expect(
       page.locator('a[href="/prototype/pylones.html"]').first(),
     ).toBeVisible();
@@ -27,6 +35,39 @@ test.describe("Lot L7 — Intégration CesiumJS (Entity / CZML) & Prototypes V2"
     await expect(
       page.locator('a[href="/prototype/stress-500.html"]').first(),
     ).toBeVisible();
+
+    await page.goto("/api/");
+    await expect(page).toHaveTitle(/JSDoc/);
+    await expect(
+      page.locator(
+        'nav a[href="module-core_DetailedSensor.DetailedSensor.html"]',
+      ),
+    ).toBeVisible();
+    await expect(
+      page.locator(
+        'nav a[href="module-core_SensorManager.SensorManager.html"]',
+      ),
+    ).toBeVisible();
+    await page
+      .locator('nav a[href="module-core_DetailedSensor.DetailedSensor.html"]')
+      .click();
+    await expect(page.locator("h1.page-title")).toContainText("DetailedSensor");
+
+    await page.goto("/snippets.html", { waitUntil: "networkidle" });
+    await expect(page.locator("#snippet-quickstart")).toBeVisible();
+    const imgStatus = await page.evaluate(() =>
+      Array.from(document.querySelectorAll(".figure-capture img")).map(
+        (img) => ({
+          src: img.getAttribute("src"),
+          ok: img.complete && img.naturalWidth > 0,
+        }),
+      ),
+    );
+    expect(imgStatus.length).toBe(6);
+    expect(imgStatus.every((i) => i.ok)).toBe(true);
+    await page.fill("#snippet-filter", "heatmap");
+    await expect(page.locator("#snippet-heatmap")).toBeVisible();
+    await expect(page.locator("#snippet-omni")).toBeHidden();
 
     await page.goto("/prototype/index.html");
     await expect(

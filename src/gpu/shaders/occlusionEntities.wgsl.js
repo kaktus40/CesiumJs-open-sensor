@@ -7,7 +7,7 @@
  * texel de la page d'atlas, directement compatible avec `Uint8Array` /
  * `SensorVisibilityAtlas.uploadPageBytes()`.
  *
- * @module gpu/shaders/occlusionEntities.wgsl
+ * @module gpu/shaders/occlusionEntities-wgsl
  */
 
 import { ATLAS_ENCODING_WGSL } from "../AtlasEncoding.js";

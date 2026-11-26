@@ -1,0 +1,24 @@
+{
+  "plugins": ["plugins/markdown"],
+  "source": {
+    "include": ["src"],
+    "includePattern": "\\.js$"
+  },
+  "opts": {
+    "destination": "dist/docs",
+    "recurse": true,
+    "readme": "docs/api/open-sensor-api.md",
+    "encoding": "utf8"
+  },
+  "markdown": {
+    "idInHeadings": true
+  },
+  "templates": {
+    "cleverLinks": true,
+    "monospaceLinks": false,
+    "default": {
+      "outputSourceFiles": true,
+      "includeDate": false
+    }
+  }
+}

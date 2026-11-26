@@ -3,7 +3,7 @@
  * LBVH plat en repère RTC. Rend directement les texels `RGBA8` dans la page
  * cible de `SensorVisibilityAtlas` (zéro copie, zéro readback).
  *
- * @module gpu/shaders/occlusionEntities.glsl
+ * @module gpu/shaders/occlusionEntities-glsl
  */
 
 import { ATLAS_ENCODING_GLSL } from "../AtlasEncoding.js";
