@@ -393,11 +393,24 @@ export interface GpuDeviceManagerOptions {
   requireHardware?: boolean;
 }
 
+export interface TilesetAttachOptions {
+  id?: string;
+  enabled?: boolean;
+}
+
+export interface CzmlTilesetSpec {
+  id?: string;
+  url?: string;
+  assetId?: number;
+  enabled?: boolean;
+}
+
 export interface DetailedSensorGraphicsOptions {
   id?: unknown;
   type?: unknown;
   contours?: PatternPoint[][];
   excludedEntityIds?: string[];
+  excludedOccluderIds?: string[];
   zMin?: unknown;
   zMax?: unknown;
   maximumRadius?: unknown;
@@ -571,6 +584,10 @@ export declare class OccluderRegistry {
   readonly count: number;
   readonly version: number;
   readonly changed: unknown;
+  allocateTag(): number;
+  registerExternalAlias(id: string | number, tag: number): void;
+  unregisterExternalAlias(id: string | number): boolean;
+  getEntityTag(entityOrId: unknown): number;
   add(entity: unknown): boolean;
   remove(entity: unknown): boolean;
   addCollection(collection: unknown): boolean;
@@ -604,16 +621,29 @@ export declare function bakeTerrainFromGlobe(
   options?: BakeTerrainOptions,
 ): TerrainGpuField;
 
+export declare function isTileset(obj: unknown): boolean;
+export declare function isPrimitiveCollection(obj: unknown): boolean;
+
 export declare class Tiles3DOcclusionGpu {
   constructor(options?: { registry?: OccluderRegistry });
-  attachTileset(tileset: unknown, options?: Record<string, unknown>): void;
-  detachTileset(tileset: unknown): void;
+  hasTileset(tileset: unknown): boolean;
+  getTilesetById(id: string | number): unknown;
+  getTilesets(): unknown[];
+  attachTileset(tileset: unknown, options?: TilesetAttachOptions): () => void;
+  detachTileset(tileset: unknown): boolean;
   setTilesetEnabled(tileset: unknown, enabled: boolean): void;
+  syncTilesetVisibility(tileset: unknown): void;
+  syncAllVisibility(): void;
+  attachCollection(
+    collection: unknown,
+    options?: TilesetAttachOptions,
+  ): boolean;
+  detachCollection(collection: unknown): boolean;
   getStats(): {
     tilesetCount: number;
     tileCount: number;
     triangleCount: number;
-    obbCount: number;
+    pendingLoads: number;
   };
   destroy(): void;
   isDestroyed(): boolean;
@@ -655,9 +685,15 @@ export declare class SensorManager {
   has(sensor: DetailedSensor): boolean;
   add(sensor: DetailedSensor): DetailedSensor;
   remove(sensor: DetailedSensor): boolean;
-  addOccluder(entity: unknown): boolean;
-  removeOccluder(entity: unknown): boolean;
-  addOccluderCollection(collection: unknown): boolean;
+  addOccluder(
+    entityOrTileset: unknown,
+    options?: TilesetAttachOptions,
+  ): boolean;
+  removeOccluder(entityOrTileset: unknown): boolean;
+  addOccluderCollection(
+    collection: unknown,
+    options?: TilesetAttachOptions,
+  ): boolean;
   removeOccluderCollection(collection: unknown): boolean;
   setTerrainField(terrainField: TerrainGpuField | null): void;
   attachGlobe(
@@ -666,8 +702,8 @@ export declare class SensorManager {
     options?: BakeTerrainOptions,
   ): () => void;
   detachGlobe(): void;
-  attachTileset(tileset: unknown, options?: Record<string, unknown>): void;
-  detachTileset(tileset: unknown): void;
+  attachTileset(tileset: unknown, options?: TilesetAttachOptions): () => void;
+  detachTileset(tileset: unknown): boolean;
   setTilesetEnabled(tileset: unknown, enabled: boolean): void;
   invalidateAll(): void;
   invalidateRegion(boundingSphere: {

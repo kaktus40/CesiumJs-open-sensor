@@ -17,6 +17,7 @@ import { getCesium } from "../cesium.js";
 import { DetailedSensor, SENSOR_TYPE } from "../core/DetailedSensor.js";
 import { SensorManager } from "../core/SensorManager.js";
 import { createSensorPattern } from "../core/SensorPattern.js";
+import { isTileset } from "../gpu/Tiles3DOcclusionGpu.js";
 
 const DEFAULT_MANAGER_ID = "default";
 
@@ -277,6 +278,9 @@ function buildSensorFromSpec(spec, modelMatrix) {
   sensor.excludedEntityIds = Array.isArray(spec.excludedEntityIds)
     ? spec.excludedEntityIds.slice()
     : [];
+  sensor.excludedOccluderIds = Array.isArray(spec.excludedOccluderIds)
+    ? spec.excludedOccluderIds.slice()
+    : [];
   return sensor;
 }
 
@@ -309,6 +313,7 @@ export class DetailedSensorVisualizer {
     this._strictGlobalIds = options.strictGlobalIds === true;
 
     this._ownedManagers = new Map();
+    this._appliedTilesetConfigs = new WeakMap();
     this._entriesByEntity = new Map();
     this._createdCount = 0;
     this._updatedInPlaceCount = 0;
@@ -409,8 +414,121 @@ export class DetailedSensorVisualizer {
         heatmapMax: cfg.heatmapMax,
       });
       this._ownedManagers.set(id, mgr);
+      this._applyTilesetsConfig(mgr, cfg);
     }
     return mgr;
+  }
+
+  _applyTilesetsConfig(mgr, cfg) {
+    if (!mgr || !cfg || this._destroyed) {
+      return;
+    }
+    let state = this._appliedTilesetConfigs.get(mgr);
+    if (!state) {
+      state = { collectionAttached: false, specs: new Map() };
+      this._appliedTilesetConfigs.set(mgr, state);
+    }
+
+    const primitives = this._scene?.primitives;
+    if (cfg.tiles3D === true && primitives && !state.collectionAttached) {
+      state.collectionAttached = mgr.addOccluderCollection(primitives);
+    } else if (
+      cfg.tiles3D === false &&
+      primitives &&
+      state.collectionAttached
+    ) {
+      mgr.removeOccluderCollection(primitives);
+      state.collectionAttached = false;
+    }
+
+    if (!Array.isArray(cfg.tilesets)) {
+      return;
+    }
+
+    const { Cesium3DTileset } = getCesium();
+    for (let i = 0; i < cfg.tilesets.length; i++) {
+      const raw = cfg.tilesets[i];
+      if (!raw) {
+        continue;
+      }
+      const spec = typeof raw === "string" ? { url: raw } : raw;
+      const key =
+        spec.id ||
+        spec.url ||
+        (spec.assetId !== undefined ? `ion:${spec.assetId}` : null);
+      if (!key) {
+        continue;
+      }
+      let rec = state.specs.get(key);
+      if (rec?.tileset) {
+        if (spec.enabled !== undefined) {
+          mgr.setTilesetEnabled(rec.tileset, spec.enabled);
+        }
+        continue;
+      }
+      if (rec?.loading) {
+        continue;
+      }
+
+      // Recherche d'un tileset déjà présent dans scene.primitives
+      let found = null;
+      if (primitives && typeof primitives.get === "function") {
+        const len = primitives.length || 0;
+        for (let j = 0; j < len; j++) {
+          const p = primitives.get(j);
+          if (!isTileset(p)) {
+            continue;
+          }
+          if (
+            (spec.id && p.id === spec.id) ||
+            (spec.url && (p._url === spec.url || p.url === spec.url)) ||
+            (spec.assetId !== undefined && p._assetId === spec.assetId)
+          ) {
+            found = p;
+            break;
+          }
+        }
+      }
+      if (found) {
+        mgr.attachTileset(found, { id: spec.id, enabled: spec.enabled });
+        state.specs.set(key, { tileset: found, loading: false });
+        continue;
+      }
+
+      let loadPromise = null;
+      if (spec.url && typeof Cesium3DTileset?.fromUrl === "function") {
+        loadPromise = Cesium3DTileset.fromUrl(spec.url);
+      } else if (
+        spec.assetId !== undefined &&
+        typeof Cesium3DTileset?.fromIonAssetId === "function"
+      ) {
+        loadPromise = Cesium3DTileset.fromIonAssetId(spec.assetId);
+      }
+      if (loadPromise && typeof loadPromise.then === "function") {
+        state.specs.set(key, { tileset: null, loading: true });
+        loadPromise.then(
+          (ts) => {
+            if (this._destroyed || mgr.isDestroyed() || !ts) {
+              state.specs.delete(key);
+              return;
+            }
+            if (primitives && typeof primitives.add === "function") {
+              const already =
+                typeof primitives.contains === "function" &&
+                primitives.contains(ts);
+              if (!already) {
+                primitives.add(ts);
+              }
+            }
+            mgr.attachTileset(ts, { id: spec.id, enabled: spec.enabled });
+            state.specs.set(key, { tileset: ts, loading: false });
+          },
+          () => {
+            state.specs.delete(key);
+          },
+        );
+      }
+    }
   }
 
   _applyManagerOptions() {
@@ -428,6 +546,7 @@ export class DetailedSensorVisualizer {
       if (cfg.heatmapMax !== undefined) {
         mgr.heatmapMax = cfg.heatmapMax;
       }
+      this._applyTilesetsConfig(mgr, cfg);
     }
   }
 
@@ -477,6 +596,11 @@ export class DetailedSensorVisualizer {
       contours: readPropertyValue(graphics.contours, time, null),
       excludedEntityIds: readPropertyValue(
         graphics.excludedEntityIds,
+        time,
+        null,
+      ),
+      excludedOccluderIds: readPropertyValue(
+        graphics.excludedOccluderIds,
         time,
         null,
       ),
@@ -646,6 +770,9 @@ export class DetailedSensorVisualizer {
     }
     if (Array.isArray(spec.excludedEntityIds)) {
       sensor.excludedEntityIds = spec.excludedEntityIds.slice();
+    }
+    if (Array.isArray(spec.excludedOccluderIds)) {
+      sensor.excludedOccluderIds = spec.excludedOccluderIds.slice();
     }
 
     if (metadataDirty) {

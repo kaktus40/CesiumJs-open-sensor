@@ -561,7 +561,25 @@ export function evaluateSensorTargetCpu(sensor, target, context = {}) {
       }
     }
     if (context.lbvh && context.lbvh.nodeCount > 0) {
-      const excluded = targetTag > 0 ? new Set([targetTag]) : null;
+      let excluded = targetTag > 0 ? new Set([targetTag]) : null;
+      if (context.registry) {
+        const extraIds = [];
+        if (Array.isArray(sensor.excludedEntityIds)) {
+          extraIds.push(...sensor.excludedEntityIds);
+        }
+        if (Array.isArray(sensor.excludedOccluderIds)) {
+          extraIds.push(...sensor.excludedOccluderIds);
+        }
+        for (let i = 0; i < extraIds.length; i++) {
+          const t = context.registry.getEntityTag(extraIds[i]);
+          if (t > 0) {
+            if (!excluded) {
+              excluded = new Set();
+            }
+            excluded.add(t);
+          }
+        }
+      }
       const bHit = raycastLbvhCpu(context.lbvh, sensor.origin, dirW, hitDist, {
         excludedTags: excluded,
         tangencyEpsilon: sensor.tangencyEpsilon,

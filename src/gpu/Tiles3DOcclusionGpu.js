@@ -416,6 +416,63 @@ function isMeshPayloadUrl(url) {
 }
 
 /**
+ * Détecte par duck-typing si un objet est un `Cesium3DTileset` (réel ou mock).
+ *
+ * @param {*} obj
+ * @returns {boolean}
+ */
+export function isTileset(obj) {
+  if (!obj || typeof obj !== "object") {
+    return false;
+  }
+  if (
+    obj.box ||
+    obj.ellipsoid ||
+    obj.cylinder ||
+    obj.wall ||
+    obj.polygon ||
+    obj.model ||
+    obj.position ||
+    obj.detailedSensor
+  ) {
+    return false;
+  }
+  if (
+    typeof obj.tileLoad?.addEventListener === "function" ||
+    typeof obj.tileVisible?.addEventListener === "function" ||
+    typeof obj.allTilesLoaded?.addEventListener === "function"
+  ) {
+    return true;
+  }
+  return Boolean(
+    "root" in obj &&
+    ("maximumScreenSpaceError" in obj ||
+      "allTilesLoaded" in obj ||
+      "_url" in obj ||
+      "basePath" in obj),
+  );
+}
+
+/**
+ * Détecte par duck-typing si un objet est une `PrimitiveCollection` Cesium
+ * (distincte d'une `EntityCollection`).
+ *
+ * @param {*} obj
+ * @returns {boolean}
+ */
+export function isPrimitiveCollection(obj) {
+  if (!obj || typeof obj !== "object" || Array.isArray(obj.values)) {
+    return false;
+  }
+  return (
+    typeof obj.get === "function" &&
+    typeof obj.length === "number" &&
+    (typeof obj.primitiveAdded?.addEventListener === "function" ||
+      typeof obj.contains === "function")
+  );
+}
+
+/**
  * Pont d'occlusion 3D Tiles → `OccluderRegistry` / LBVH GPU.
  */
 export class Tiles3DOcclusionGpu {
@@ -443,6 +500,8 @@ export class Tiles3DOcclusionGpu {
     this._maxTrianglesPerTile = options.maxTrianglesPerTile || 250000;
 
     this._tilesets = new Map(); // tileset -> entry
+    this._idToTileset = new Map(); // id -> tileset
+    this._collections = new Map(); // PrimitiveCollection -> { removers: Function[] }
     this._urlMeshCache = new Map(); // url -> { localMesh, upAxis }
     this._nextTilesetId = 1;
     this._invalidated = new Event();
@@ -488,11 +547,24 @@ export class Tiles3DOcclusionGpu {
     };
   }
 
+  hasTileset(tileset) {
+    return this._tilesets.has(tileset);
+  }
+
+  getTilesetById(id) {
+    return this._idToTileset.get(id) || null;
+  }
+
+  getTilesets() {
+    return Array.from(this._tilesets.keys());
+  }
+
   /**
    * Attache un `Cesium3DTileset` au pipeline d'occlusion GPU.
    *
    * @param {object} tileset Instance `Cesium3DTileset`.
    * @param {object} [options]
+   * @param {string} [options.id] Identifiant logique (défaut `tileset.id` ou généré).
    * @param {boolean} [options.enabled] Force l'état initial (défaut `tileset.show !== false`).
    * @returns {Function} Fonction de détachement.
    */
@@ -500,14 +572,41 @@ export class Tiles3DOcclusionGpu {
     if (this._destroyed || !tileset) {
       return () => {};
     }
-    if (this._tilesets.has(tileset)) {
+    const existing = this._tilesets.get(tileset);
+    if (existing) {
+      if (options._collection) {
+        existing.collections.add(options._collection);
+      } else {
+        existing.explicit = true;
+      }
       return () => this.detachTileset(tileset);
     }
 
-    const id = `tiles3d_${this._nextTilesetId++}`;
+    const explicitId =
+      options.id !== undefined && options.id !== null
+        ? options.id
+        : tileset.id !== undefined && tileset.id !== null
+          ? tileset.id
+          : null;
+    const id =
+      explicitId !== null ? explicitId : `tiles3d_${this._nextTilesetId++}`;
+    const owner = this._idToTileset.get(id);
+    if (owner && owner !== tileset) {
+      throw new Error(
+        `Tiles3DOcclusionGpu ID collision: another tileset already owns id "${id}".`,
+      );
+    }
+
+    const tag = this._registry.allocateTag();
+    this._registry.registerExternalAlias(id, tag);
+
     const entry = {
       id,
+      tag,
       tileset,
+      explicit: !options._collection,
+      collections: new Set(options._collection ? [options._collection] : []),
+      syncWithShow: options.enabled === undefined,
       enabled:
         options.enabled !== undefined
           ? Boolean(options.enabled)
@@ -519,6 +618,7 @@ export class Tiles3DOcclusionGpu {
       detached: false,
     };
     this._tilesets.set(tileset, entry);
+    this._idToTileset.set(id, tileset);
 
     if (tileset.tileLoad?.addEventListener) {
       entry.removers.push(
@@ -575,6 +675,10 @@ export class Tiles3DOcclusionGpu {
     entry.tiles.clear();
     entry.pending.clear();
     this._tilesets.delete(tileset);
+    if (this._idToTileset.get(entry.id) === tileset) {
+      this._idToTileset.delete(entry.id);
+    }
+    this._registry.unregisterExternalAlias(entry.id);
 
     if (removedAny || !this._destroyed) {
       this._invalidated.raiseEvent({
@@ -593,11 +697,15 @@ export class Tiles3DOcclusionGpu {
    *
    * @param {object} tileset
    * @param {boolean} enabled
+   * @param {object} [options]
    */
-  setTilesetEnabled(tileset, enabled) {
+  setTilesetEnabled(tileset, enabled, options = {}) {
     const entry = this._tilesets.get(tileset);
     if (!entry || entry.detached) {
       return;
+    }
+    if (!options._fromShowSync) {
+      entry.syncWithShow = false;
     }
     const next = Boolean(enabled);
     if (entry.enabled === next) {
@@ -612,6 +720,7 @@ export class Tiles3DOcclusionGpu {
             rec.key,
             rec.worldTriangles,
             OCCLUDED_KIND.TILES3D,
+            entry.tag,
           );
           rec.active = true;
         }
@@ -636,10 +745,113 @@ export class Tiles3DOcclusionGpu {
    * @param {object} tileset
    */
   syncTilesetVisibility(tileset) {
-    if (!tileset) {
+    const entry = this._tilesets.get(tileset);
+    if (!entry) {
       return;
     }
-    this.setTilesetEnabled(tileset, tileset.show !== false);
+    entry.syncWithShow = true;
+    this.setTilesetEnabled(tileset, tileset.show !== false, {
+      _fromShowSync: true,
+    });
+  }
+
+  /**
+   * Synchronise `tileset.show` pour tous les tilesets en suivi automatique.
+   */
+  syncAllVisibility() {
+    if (this._destroyed) {
+      return;
+    }
+    this._tilesets.forEach((entry) => {
+      if (!entry.detached && entry.syncWithShow) {
+        this.setTilesetEnabled(entry.tileset, entry.tileset.show !== false, {
+          _fromShowSync: true,
+        });
+      }
+    });
+  }
+
+  /**
+   * Suit une `PrimitiveCollection` Cesium (ex. `viewer.scene.primitives`) et
+   * attache automatiquement chaque `Cesium3DTileset` présent ou ajouté.
+   *
+   * @param {object} collection
+   * @param {object} [options]
+   * @returns {boolean}
+   */
+  attachCollection(collection, options = {}) {
+    if (
+      this._destroyed ||
+      !isPrimitiveCollection(collection) ||
+      this._collections.has(collection)
+    ) {
+      return false;
+    }
+    const len = collection.length || 0;
+    for (let i = 0; i < len; i++) {
+      const prim = collection.get(i);
+      if (isTileset(prim)) {
+        this.attachTileset(prim, { ...options, _collection: collection });
+      }
+    }
+    const removers = [];
+    if (typeof collection.primitiveAdded?.addEventListener === "function") {
+      removers.push(
+        collection.primitiveAdded.addEventListener((prim) => {
+          if (!this._destroyed && isTileset(prim)) {
+            this.attachTileset(prim, { ...options, _collection: collection });
+          }
+        }),
+      );
+    }
+    if (typeof collection.primitiveRemoved?.addEventListener === "function") {
+      removers.push(
+        collection.primitiveRemoved.addEventListener((prim) => {
+          if (this._destroyed) {
+            return;
+          }
+          const entry = this._tilesets.get(prim);
+          if (entry) {
+            entry.collections.delete(collection);
+            if (!entry.explicit && entry.collections.size === 0) {
+              this.detachTileset(prim);
+            }
+          }
+        }),
+      );
+    }
+    this._collections.set(collection, { removers });
+    return true;
+  }
+
+  /**
+   * Détache une `PrimitiveCollection` suivie et retire les tilesets qui n'en
+   * proviennent que par cette collection.
+   *
+   * @param {object} collection
+   * @returns {boolean}
+   */
+  detachCollection(collection) {
+    const rec = this._collections.get(collection);
+    if (!rec) {
+      return false;
+    }
+    rec.removers.forEach((fn) => fn?.());
+    rec.removers.length = 0;
+    this._collections.delete(collection);
+
+    const toDetach = [];
+    this._tilesets.forEach((entry, tileset) => {
+      if (entry.collections.delete(collection)) {
+        if (!entry.explicit && entry.collections.size === 0) {
+          toDetach.push(tileset);
+        }
+      }
+    });
+    for (let i = 0; i < toDetach.length; i++) {
+      this.detachTileset(toDetach[i]);
+    }
+    return true;
   }
 
   /**
@@ -875,6 +1087,7 @@ export class Tiles3DOcclusionGpu {
         rec.key,
         worldTriangles,
         OCCLUDED_KIND.TILES3D,
+        entry.tag,
       );
       rec.active = true;
       this._invalidated.raiseEvent({
@@ -891,10 +1104,15 @@ export class Tiles3DOcclusionGpu {
       return;
     }
     this._destroyed = true;
+    const collections = Array.from(this._collections.keys());
+    for (let i = 0; i < collections.length; i++) {
+      this.detachCollection(collections[i]);
+    }
     const tilesets = Array.from(this._tilesets.keys());
     for (let i = 0; i < tilesets.length; i++) {
       this.detachTileset(tilesets[i]);
     }
+    this._idToTileset.clear();
     this._urlMeshCache.clear();
   }
 }

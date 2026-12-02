@@ -13,6 +13,7 @@ export const DETAILED_SENSOR_GRAPHICS_PROPERTIES = Object.freeze([
   "type",
   "contours",
   "excludedEntityIds",
+  "excludedOccluderIds",
   "zMin",
   "zMax",
   "maximumRadius",

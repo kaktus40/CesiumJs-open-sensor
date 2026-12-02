@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { getCesium } from "../src/cesium.js";
+import { configureCesium, getCesium } from "../src/cesium.js";
 import { DetailedSensorGraphics } from "../src/dataSources/DetailedSensorGraphics.js";
 import { DetailedSensorVisualizer } from "../src/dataSources/DetailedSensorVisualizer.js";
 import {
@@ -148,5 +148,117 @@ describe("Lot L7 — Intégration CZML (openSensor_sensor, openSensor_model, ope
 
     viz.destroy();
     reset();
+  });
+
+  it("supports openSensor_manager.tilesets (multi-tilesets) and excludedOccluderIds in CZML", async () => {
+    const origCesium = getCesium();
+    configureCesium({
+      ...origCesium,
+      PostProcessStage: function MockPostProcessStage() {
+        this.enabled = true;
+        this.uniforms = {};
+      },
+    });
+    try {
+      const { CzmlDataSource, Event, JulianDate } = getCesium();
+      reset();
+      initialize();
+
+      const ts1 = {
+        id: "bati-lyon",
+        _url: "/tiles/bati/tileset.json",
+        show: true,
+        root: null,
+        tileLoad: new Event(),
+        tileUnload: new Event(),
+        tileVisible: new Event(),
+      };
+      const ts2 = {
+        id: "ponts-lyon",
+        _url: "/tiles/ponts/tileset.json",
+        show: true,
+        root: null,
+        tileLoad: new Event(),
+        tileUnload: new Event(),
+        tileVisible: new Event(),
+      };
+      const primList = [ts1, ts2];
+      const mockScene = {
+        mode: 3,
+        primitives: {
+          get length() {
+            return primList.length;
+          },
+          get(i) {
+            return primList[i];
+          },
+          contains(item) {
+            return primList.includes(item);
+          },
+          add(item) {
+            primList.push(item);
+          },
+          remove() {},
+          primitiveAdded: new Event(),
+          primitiveRemoved: new Event(),
+        },
+        postProcessStages: { add() {}, remove() {} },
+        preRender: new Event(),
+        requestRender() {},
+      };
+
+      const czml = [
+        { id: "document", version: "1.0" },
+        {
+          id: "openSensor-manager",
+          openSensor_manager: {
+            ellipsoid: false,
+            backend: "cpu",
+            tilesets: [
+              {
+                id: "bati-lyon",
+                url: "/tiles/bati/tileset.json",
+                enabled: true,
+              },
+              {
+                id: "ponts-lyon",
+                url: "/tiles/ponts/tileset.json",
+                enabled: false,
+              },
+            ],
+          },
+        },
+        {
+          id: "capteur-lyon",
+          position: { cartographicDegrees: [4.835, 45.764, 150] },
+          openSensor_sensor: {
+            type: "omni",
+            maximumRadius: 500,
+            excludedOccluderIds: ["bati-lyon"],
+          },
+        },
+      ];
+
+      const ds = await CzmlDataSource.load(czml);
+      const viz = new DetailedSensorVisualizer(mockScene, ds.entities, {
+        getManagerOptions: () => getManagerOptions(ds.entities),
+      });
+      viz.update(JulianDate.fromIso8601("2026-01-01T00:00:00Z"));
+
+      const mgr = viz.getManager();
+      assert.equal(mgr.tiles3d.getStats().tilesetCount, 2);
+      assert.equal(mgr.tiles3d.getTilesetById("bati-lyon"), ts1);
+      assert.equal(mgr.tiles3d.getTilesetById("ponts-lyon"), ts2);
+      assert.equal(mgr.tiles3d._tilesets.get(ts1).enabled, true);
+      assert.equal(mgr.tiles3d._tilesets.get(ts2).enabled, false);
+
+      const sensor = viz.getSensors()[0];
+      assert.deepEqual(sensor.excludedOccluderIds, ["bati-lyon"]);
+
+      viz.destroy();
+      reset();
+    } finally {
+      configureCesium(origCesium);
+    }
   });
 });

@@ -4,7 +4,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getCesium } from "../src/cesium.js";
 import { buildMinimalGlb } from "../src/core/GltfTriangles.js";
+import { DetailedSensor } from "../src/core/DetailedSensor.js";
 import { OccluderRegistry } from "../src/core/OccluderRegistry.js";
+import { SensorManager } from "../src/core/SensorManager.js";
 import { OCCLUDED_KIND } from "../src/gpu/AtlasEncoding.js";
 import { buildLbvh, raycastLbvhCpu } from "../src/gpu/LbvhBuilder.js";
 import {
@@ -242,5 +244,131 @@ describe("Tiles3DOcclusionGpu (b3dm / glb → LBVH)", () => {
 
     bridge.destroy();
     registry.destroy();
+  });
+
+  it("manages multiple 3D Tilesets as unified occluders with id, PrimitiveCollection, show auto-sync, and per-sensor exclusion", async () => {
+    const { Event, Matrix4 } = getCesium();
+    const manager = new SensorManager(null, {
+      ellipsoidOcclusion: false,
+      backend: "cpu",
+      atlasSize: 256,
+    });
+
+    const boxA = makeBoxMesh(40, -10, -10, 60, 10, 10);
+    const boxB = makeBoxMesh(-60, -10, -10, -40, 10, 10);
+    const b3dmA = buildMinimalB3dm(
+      buildMinimalGlb(
+        new Float32Array(boxA.positions),
+        new Uint16Array(boxA.indices),
+      ),
+    );
+    const b3dmB = buildMinimalB3dm(
+      buildMinimalGlb(
+        new Float32Array(boxB.positions),
+        new Uint16Array(boxB.indices),
+      ),
+    );
+
+    manager.tiles3d._fetcher = async (url) => ({
+      ok: true,
+      async arrayBuffer() {
+        return url.includes("tilesetA") ? b3dmA : b3dmB;
+      },
+    });
+
+    const makeMockTileset = (id, url) => ({
+      id,
+      _url: url,
+      show: true,
+      root: null,
+      tileLoad: new Event(),
+      tileUnload: new Event(),
+      tileVisible: new Event(),
+    });
+
+    const tsA = makeMockTileset("bati", "http://local.test/tilesetA/0.b3dm");
+    const tsB = makeMockTileset(
+      "ouvrages",
+      "http://local.test/tilesetB/0.b3dm",
+    );
+
+    // PrimitiveCollection avec suivi automatique des ajouts/retraits
+    const primList = [tsA];
+    const primitiveCollection = {
+      get length() {
+        return primList.length;
+      },
+      get(idx) {
+        return primList[idx];
+      },
+      contains(item) {
+        return primList.includes(item);
+      },
+      primitiveAdded: new Event(),
+      primitiveRemoved: new Event(),
+    };
+
+    assert.equal(manager.addOccluderCollection(primitiveCollection), true);
+    assert.equal(manager.addOccluder(tsB), true);
+    assert.equal(manager.addOccluder(tsA), false); // déjà suivi
+
+    tsA.tileLoad.raiseEvent({
+      content: { url: "http://local.test/tilesetA/0.b3dm", ready: true },
+      computedTransform: Matrix4.IDENTITY,
+    });
+    tsB.tileLoad.raiseEvent({
+      content: { url: "http://local.test/tilesetB/0.b3dm", ready: true },
+      computedTransform: Matrix4.IDENTITY,
+    });
+    await manager.tiles3d.whenReady();
+
+    assert.equal(manager.tiles3d.getStats().tilesetCount, 2);
+
+    const sensorStrict = DetailedSensor.omni({
+      maximumRadius: 200,
+      modelMatrix: Matrix4.IDENTITY,
+    });
+    const sensorExcludesBati = DetailedSensor.omni({
+      maximumRadius: 200,
+      modelMatrix: Matrix4.IDENTITY,
+    });
+    sensorExcludesBati.excludedEntityIds = ["bati"];
+
+    manager.add(sensorStrict);
+    manager.add(sensorExcludesBati);
+
+    const targetBehindA = { x: 100, y: 0, z: 5 };
+    const targetBehindB = { x: -100, y: 0, z: 5 };
+
+    // Les deux tilesets occultent sensorStrict ; sensorExcludesBati ignore "bati"
+    const res1 = await manager.queryVisibilityBatch([
+      targetBehindA,
+      targetBehindB,
+    ]);
+    assert.equal(res1.occluded[0], 1); // sensorStrict vs A
+    assert.equal(res1.occluded[1], 1); // sensorStrict vs B
+    assert.equal(res1.occluded[2], 0); // sensorExcludesBati vs A (exclu par id)
+    assert.equal(res1.occluded[3], 1); // sensorExcludesBati vs B
+
+    // Synchronisation automatique de tileset.show = false sans appel manuel
+    tsA.show = false;
+    const res2 = await manager.queryVisibilityBatch([
+      targetBehindA,
+      targetBehindB,
+    ]);
+    assert.equal(res2.occluded[0], 0); // tsA masqué
+    assert.equal(res2.occluded[1], 1); // tsB toujours actif
+
+    tsA.show = true;
+    const res3 = await manager.queryVisibilityBatch([targetBehindA]);
+    assert.equal(res3.occluded[0], 1);
+
+    // Retrait via removeOccluder et removeOccluderCollection
+    assert.equal(manager.removeOccluder(tsB), true);
+    assert.equal(manager.tiles3d.getStats().tilesetCount, 1);
+    assert.equal(manager.removeOccluderCollection(primitiveCollection), true);
+    assert.equal(manager.tiles3d.getStats().tilesetCount, 0);
+
+    manager.destroy();
   });
 });

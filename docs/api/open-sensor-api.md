@@ -121,9 +121,9 @@ await manager.setBackend("webgl2");
 
 ### 3.2 Sources d'occlusion
 
-- **Entités & glTF concaves** : `manager.addOccluder(entity)`, `manager.removeOccluder(entity)`, `manager.addOccluderCollection(collection)`, `manager.removeOccluderCollection(collection)`.
+- **Entités, glTF concaves & 3D Tilesets unifiés** : `manager.addOccluder(entityOrTileset, options)`, `manager.removeOccluder(entityOrTileset)`, `manager.addOccluderCollection(entityOrPrimitiveCollection)`, `manager.removeOccluderCollection(entityOrPrimitiveCollection)`. Un `Cesium3DTileset` suit automatiquement `tileset.show` et peut être exclu par capteur via `sensor.excludedEntityIds` / `sensor.excludedOccluderIds`.
 - **Terrain Hi-Z** : `manager.attachGlobe(viewer.scene.globe, rectangle, options)` (auto-rebake sur fin de chargement de tuiles), `manager.detachGlobe()`, `manager.setTerrainField(field)`.
-- **3D Tiles réels (`b3dm`/`glb`)** : `manager.attachTileset(tileset, options)`, `manager.detachTileset(tileset)`, `manager.setTilesetEnabled(tileset, enabled)`.
+- **3D Tiles réels (`b3dm`/`glb`, API dédiée)** : `manager.attachTileset(tileset, { id, enabled })`, `manager.detachTileset(tileset)`, `manager.setTilesetEnabled(tileset, enabled)`.
 - **Invalidation ciblée** : `manager.invalidateAll()`, `manager.invalidateRegion({ center, radius })`.
 - **Cuisson manuelle** : `await manager.updateDirtyPages({ budget, time, forceBackend })`.
 

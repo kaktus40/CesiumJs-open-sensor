@@ -2,6 +2,16 @@
 
 Toutes les modifications notables de **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) sont documentées ici.
 
+## [Unreleased]
+
+### Ajouté
+
+- **Gestion multi-3D Tilesets unifiée comme entités occultantes** :
+  - `SensorManager.addOccluder` / `removeOccluder` et `addOccluderCollection` / `removeOccluderCollection` acceptent désormais directement les `Cesium3DTileset` et `PrimitiveCollection` (détection via `isTileset` / `isPrimitiveCollection`), en plus de `attachTileset` / `detachTileset`.
+  - Chaque tileset possède un `id` et un tag LBVH partagé pour toutes ses tuiles, permettant son exclusion par capteur via `sensor.excludedEntityIds` ou `sensor.excludedOccluderIds`.
+  - Synchronisation automatique de `tileset.show` dans la boucle de rendu et `updateDirtyPages()`.
+  - Schéma CZML `openSensor_manager.tilesets` (liste déclarative par `id`, `url` ou `assetId` Cesium Ion) et support rétrocompatible de `tiles3D: true` sur `scene.primitives`.
+
 ## [2.1.0] — 2026-11-26
 
 ### Ajouté

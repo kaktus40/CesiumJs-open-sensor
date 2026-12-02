@@ -23,7 +23,11 @@ let viewerByScene = new WeakMap();
 let initialized = false;
 let originalDefaultVisualizersCallback = null;
 
-const SENSOR_ARRAY_KEYS = ["contours", "excludedEntityIds"];
+const SENSOR_ARRAY_KEYS = [
+  "contours",
+  "excludedEntityIds",
+  "excludedOccluderIds",
+];
 const SENSOR_NUMBER_KEYS = new Set([
   "zMin",
   "zMax",
@@ -52,6 +56,7 @@ const MANAGER_OPTION_KEYS = [
   "ellipsoid",
   "terrain",
   "tiles3D",
+  "tilesets",
   "renderMode",
   "heatmapMax",
   "atlasSize",

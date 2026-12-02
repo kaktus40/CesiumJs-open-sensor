@@ -24,7 +24,10 @@ au traitement des updaters `Cesium.CzmlDataSource`) :
   "openSensor_manager": {
     "ellipsoid": true,
     "terrain": true,
-    "tiles3D": true,
+    "tilesets": [
+      { "id": "bati", "url": "/terrain/3dtiles/tileset.json", "enabled": true },
+      { "id": "ouvrages", "assetId": 96188, "enabled": true }
+    ],
     "renderMode": "footprint",
     "heatmapMax": 6,
     "atlasSize": 2048
@@ -32,15 +35,16 @@ au traitement des updaters `Cesium.CzmlDataSource`) :
 }
 ```
 
-| Champ        | Type                                      | Défaut        | Description                                                 |
-| ------------ | ----------------------------------------- | ------------- | ----------------------------------------------------------- |
-| `ellipsoid`  | `boolean`                                 | `true`        | Active l'occlusion par l'ellipsoïde WGS84 (`DF64`).         |
-| `terrain`    | `boolean`                                 | `false`       | Indicateur d'occlusion terrain souhaitée.                   |
-| `tiles3D`    | `boolean`                                 | `false`       | Indicateur d'occlusion 3D Tiles souhaitée.                  |
-| `renderMode` | `"footprint" \| "heatmap" \| "viewshed"`  | `"footprint"` | Mode de rendu du `PostProcessStage` différé.                |
-| `heatmapMax` | `number`                                  | `5`           | Seuil de saturation de la rampe heatmap $N$-couverture.     |
-| `atlasSize`  | `number`                                  | `2048`        | Dimension du Méga-Atlas 2D `RGBA8`.                         |
-| `backend`    | `"auto" \| "webgpu" \| "webgl2" \| "cpu"` | `"auto"`      | Force un backend GPGPU (`"webgl2"` pour désactiver WebGPU). |
+| Champ        | Type                                      | Défaut        | Description                                                                          |
+| ------------ | ----------------------------------------- | ------------- | ------------------------------------------------------------------------------------ |
+| `ellipsoid`  | `boolean`                                 | `true`        | Active l'occlusion par l'ellipsoïde WGS84 (`DF64`).                                  |
+| `terrain`    | `boolean`                                 | `false`       | Indicateur d'occlusion terrain souhaitée.                                            |
+| `tilesets`   | `Array<string \| CzmlTilesetSpec>`        | `[]`          | Liste des 3D Tilesets à attacher (par `id`, `url` ou `assetId` Cesium Ion).          |
+| `tiles3D`    | `boolean`                                 | `false`       | Raccourci rétrocompatible : si `true`, suit tous les tilesets de `scene.primitives`. |
+| `renderMode` | `"footprint" \| "heatmap" \| "viewshed"`  | `"footprint"` | Mode de rendu du `PostProcessStage` différé.                                         |
+| `heatmapMax` | `number`                                  | `5`           | Seuil de saturation de la rampe heatmap $N$-couverture.                              |
+| `atlasSize`  | `number`                                  | `2048`        | Dimension du Méga-Atlas 2D `RGBA8`.                                                  |
+| `backend`    | `"auto" \| "webgpu" \| "webgl2" \| "cpu"` | `"auto"`      | Force un backend GPGPU (`"webgl2"` pour désactiver WebGPU).                          |
 
 ---
 

@@ -378,6 +378,7 @@ export class OccluderRegistry {
     this._idToEntity = new Map();
     this._collections = new Map();
     this._externalMeshes = new Map(); // id -> { triangles, kind, tag }
+    this._externalAliases = new Map(); // id -> tag (ex. tilesetId partagé)
 
     this._nextTag = 1;
     this._version = 0;
@@ -412,13 +413,36 @@ export class OccluderRegistry {
     return this._destroyed;
   }
 
+  allocateTag() {
+    return this._nextTag++;
+  }
+
+  registerExternalAlias(id, tag) {
+    if (
+      this._destroyed ||
+      (typeof id !== "string" && typeof id !== "number") ||
+      !(tag > 0)
+    ) {
+      return;
+    }
+    this._externalAliases.set(id, tag);
+  }
+
+  unregisterExternalAlias(id) {
+    return this._externalAliases.delete(id);
+  }
+
   getEntityTag(entityOrId) {
     if (typeof entityOrId === "string" || typeof entityOrId === "number") {
       const ent = this._idToEntity.get(entityOrId);
       if (ent) {
         return this._entries.get(ent)?.tag ?? 0;
       }
-      return this._externalMeshes.get(entityOrId)?.tag ?? 0;
+      const meshTag = this._externalMeshes.get(entityOrId)?.tag;
+      if (meshTag !== undefined) {
+        return meshTag;
+      }
+      return this._externalAliases.get(entityOrId) ?? 0;
     }
     return this._entries.get(entityOrId)?.tag ?? 0;
   }
@@ -620,13 +644,24 @@ export class OccluderRegistry {
    * @param {string} id Identifiant unique du lot.
    * @param {Float64Array} trianglesWorld 9 doubles par triangle.
    * @param {number} [kind=OCCLUDED_KIND.TILES3D]
+   * @param {number|null} [tagOverride=null] Tag partagé optionnel (ex. tag du tileset parent).
    */
-  setExternalTriangles(id, trianglesWorld, kind = OCCLUDED_KIND.TILES3D) {
+  setExternalTriangles(
+    id,
+    trianglesWorld,
+    kind = OCCLUDED_KIND.TILES3D,
+    tagOverride = null,
+  ) {
     if (this._destroyed) {
       return;
     }
     const existing = this._externalMeshes.get(id);
-    const tag = existing ? existing.tag : this._nextTag++;
+    const tag =
+      typeof tagOverride === "number" && tagOverride > 0
+        ? tagOverride
+        : existing
+          ? existing.tag
+          : this._nextTag++;
     this._externalMeshes.set(id, { triangles: trianglesWorld, kind, tag });
     this._version++;
     this._changed.raiseEvent(this);
@@ -852,6 +887,7 @@ export class OccluderRegistry {
     this._entries.clear();
     this._idToEntity.clear();
     this._externalMeshes.clear();
+    this._externalAliases.clear();
     if (this._ownsGltfCache) {
       this._gltfCache.clear();
     }

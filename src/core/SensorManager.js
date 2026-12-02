@@ -23,7 +23,11 @@ import { SensorMetadataTexture } from "../gpu/SensorMetadataTexture.js";
 import { SensorVisibilityAtlas } from "../gpu/SensorVisibilityAtlas.js";
 import { bakeTerrainFromGlobe } from "../gpu/TerrainGpuField.js";
 import { TerrainOcclusionRunner } from "../gpu/TerrainOcclusionRunner.js";
-import { Tiles3DOcclusionGpu } from "../gpu/Tiles3DOcclusionGpu.js";
+import {
+  Tiles3DOcclusionGpu,
+  isTileset,
+  isPrimitiveCollection,
+} from "../gpu/Tiles3DOcclusionGpu.js";
 import {
   GpuVisibilityQuery,
   OCCLUDED_BY_LABEL,
@@ -387,19 +391,35 @@ export class SensorManager {
 
   // --- Occulteurs (Entités, Terrain, 3D Tiles) -----------------------------
 
-  addOccluder(entity) {
-    return this._registry.add(entity);
+  addOccluder(entityOrTileset, options = {}) {
+    if (isTileset(entityOrTileset)) {
+      if (this._tiles3d.hasTileset(entityOrTileset)) {
+        return false;
+      }
+      this._tiles3d.attachTileset(entityOrTileset, options);
+      return true;
+    }
+    return this._registry.add(entityOrTileset);
   }
 
-  removeOccluder(entity) {
-    return this._registry.remove(entity);
+  removeOccluder(entityOrTileset) {
+    if (isTileset(entityOrTileset)) {
+      return this._tiles3d.detachTileset(entityOrTileset);
+    }
+    return this._registry.remove(entityOrTileset);
   }
 
-  addOccluderCollection(collection) {
+  addOccluderCollection(collection, options = {}) {
+    if (isPrimitiveCollection(collection)) {
+      return this._tiles3d.attachCollection(collection, options);
+    }
     return this._registry.addCollection(collection);
   }
 
   removeOccluderCollection(collection) {
+    if (isPrimitiveCollection(collection)) {
+      return this._tiles3d.detachCollection(collection);
+    }
     return this._registry.removeCollection(collection);
   }
 
@@ -598,6 +618,7 @@ export class SensorManager {
       if (this._destroyed || this._sensors.length === 0) {
         return 0;
       }
+      this._tiles3d.syncAllVisibility();
       this._detectMovedSensors();
       const budget = options.budget !== undefined ? options.budget : Infinity;
       const batch = this._atlas.takeDirtyBatch(budget);
@@ -614,8 +635,10 @@ export class SensorManager {
         if (!this._sensorSet.has(sensor)) {
           continue;
         }
+        const excludedTags = this._resolveExcludedTags(sensor);
         const entityRes = await this._entityRunner.computeSensorPage(sensor, {
           ellipsoid: this._ellipsoidOcclusion,
+          excludedTags,
           forceBackend: options.forceBackend,
         });
         if (hasTerrain && this._sensorSet.has(sensor) && !this._destroyed) {
@@ -637,6 +660,36 @@ export class SensorManager {
     return next;
   }
 
+  _resolveExcludedTags(sensor) {
+    const ids = [];
+    if (Array.isArray(sensor?.excludedEntityIds)) {
+      ids.push(...sensor.excludedEntityIds);
+    }
+    if (Array.isArray(sensor?.excludedOccluderIds)) {
+      ids.push(...sensor.excludedOccluderIds);
+    }
+    if (ids.length === 0) {
+      return null;
+    }
+    const tags = new Set();
+    for (let i = 0; i < ids.length; i++) {
+      const item = ids[i];
+      if (item === null || item === undefined) {
+        continue;
+      }
+      const tag = this._registry.getEntityTag(item);
+      if (tag > 0) {
+        tags.add(tag);
+      } else if (isTileset(item)) {
+        const entry = this._tiles3d._tilesets.get(item);
+        if (entry && entry.tag > 0) {
+          tags.add(entry.tag);
+        }
+      }
+    }
+    return tags.size > 0 ? tags : null;
+  }
+
   _onPreRender() {
     if (this._destroyed || !this._scene) {
       return;
@@ -645,6 +698,7 @@ export class SensorManager {
     if (this._scene.mode !== SceneMode.SCENE3D) {
       return;
     }
+    this._tiles3d.syncAllVisibility();
     const moved = this._detectMovedSensors();
     if (moved) {
       this._syncMetadata();

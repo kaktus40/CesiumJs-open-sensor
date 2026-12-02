@@ -555,12 +555,14 @@ await manager.attachGlobe(viewer.scene.globe, zone, {
   maxRadius: 15000,
 });
 
-// 2. Occlusion par un Cesium3DTileset (extraction triangulaire b3dm/glb -> LBVH GPU)
+// 2. Occlusion par un ou plusieurs Cesium3DTileset comme entités (b3dm/glb -> LBVH GPU)
 const tileset = await Cesium.Cesium3DTileset.fromUrl(
   "/terrain/3dtiles/tileset.json",
 );
 viewer.scene.primitives.add(tileset);
-manager.attachTileset(tileset);
+manager.addOccluder(tileset, { id: "bati" });
+// Ou suivi automatique de tous les tilesets de la scène :
+// manager.addOccluderCollection(viewer.scene.primitives);
 
 // 3. Occlusion par une entité Cesium (mur, boîte, cylindre ou modèle glTF)
 const wall = viewer.entities.add({

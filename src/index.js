@@ -27,7 +27,11 @@ export {
   TerrainGpuField,
   bakeTerrainFromGlobe,
 } from "./gpu/TerrainGpuField.js";
-export { Tiles3DOcclusionGpu } from "./gpu/Tiles3DOcclusionGpu.js";
+export {
+  Tiles3DOcclusionGpu,
+  isTileset,
+  isPrimitiveCollection,
+} from "./gpu/Tiles3DOcclusionGpu.js";
 export { GpuVisibilityQuery } from "./queries/GpuVisibilityQuery.js";
 export {
   SHADOW_HEIGHT_REFERENCE,
