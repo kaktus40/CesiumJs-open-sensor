@@ -2,7 +2,7 @@
 
 Toutes les modifications notables de **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) sont documentées ici.
 
-## [Unreleased]
+## [2.2.0] — 2026-12-02
 
 ### Ajouté
 
