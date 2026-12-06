@@ -1,49 +1,67 @@
-# CesiumJs-open-sensor (`cesiumjs-open-sensor` v2.0.0)
+# CesiumJs-open-sensor (`cesiumjs-open-sensor` v2.2.0)
 
-Bibliothèque **GPGPU-First** de volumes de senseurs 3D et d'antennes RF pour
-**CesiumJS `1.147.0`** (scène 3D uniquement).
+[![npm version](https://img.shields.io/npm/v/cesiumjs-open-sensor.svg)](https://www.npmjs.com/package/cesiumjs-open-sensor)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE.md)
+[![CesiumJS](https://img.shields.io/badge/CesiumJS-1.147.0-brightgreen.svg)](package.json)
 
-- **Paquet npm** : `cesiumjs-open-sensor` (`npm install cesiumjs-open-sensor`)
-- **Dépôt GitHub** : `https://github.com/kaktus40/CesiumJs-open-sensor`
-- **Archive legacy (`cesium-sensors`)** : tag `legacy`
+**GPGPU-First 3D Sensor Volumes, RF Antenna Patterns, Exact Terrain/3D-Tiles Occlusion, Viewshed/Heatmap Rendering & Shadow-Zone Analysis for Open-Source CesiumJS** _(zero Cesium ion SDK required)_.
 
-## Architecture & fonctionnalités clés
+- **npm package**: `cesiumjs-open-sensor` (`npm install cesiumjs-open-sensor cesium`)
+- **GitHub repository**: `https://github.com/kaktus40/CesiumJs-open-sensor`
+- **Legacy v1 archive (`cesium-sensors`)**: git tag `legacy`
 
-- **Calculs GPGPU multi-niveaux** : **WebGPU Compute (WGSL)** si disponible sur
-  GPU matériel, sinon **WebGL2 GPGPU (GLSL ES 300)**, sinon repli **CPU** exact
-  — avec forçage explicite possible (`backend: "webgl2" | "webgpu" | "cpu" | "auto"`
-  et bascule dynamique `await manager.setBackend(...)`).
-- **11 fabriques de senseurs & antennes RF (`DetailedSensor`)** :
-  - Géométries génériques : `conic`, `rectangular`, `new DetailedSensor({ pattern, projection })`
-  - Antennes RF complètes : `antenna` (panneau sectoriel), `omni` (360° octaédrique),
-    `beamforming` (enveloppe 5G balayant les orientations maximales), `parabolic`
-    (FH point-à-point / satellite), `bidirectional` (dos-à-dos / tunnel), `yagi`,
-    `cardioid` (`> 180°` avec encoche arrière) et `fromRadiationPattern` (tables
-    constructeur H + V type MSI/NSMA).
-- **Sortie WebGL2 native pour CesiumJS `1.147.0`** :
-  - **Méga-Atlas 2D `RGBA8`** (`Cesium.Texture`, 24 bits distance + 8 bits
-    drapeaux, paliers `256/128/64`, projections angulaire et octaédrique).
-  - **Rendu sol différé anti-overdraw** (`PostProcessStage` Clustered 16×16 sur
-    `depthTexture` + `globeDepthTexture` : empreinte, liseré exact, **heatmap
-    $N$-couverture**, viewshed).
-  - **Enveloppes volumiques instanciées** (`InstancedSensorVolume` en **1 seul
-    `DrawCommand` VTF**, atténuation physique `r²` native et picking natif
-    `scene.pick()`).
-- **Occlusion exacte unifiée** : Ellipsoïde WGS84 (`DF64`), entités analytiques
-  & modèles glTF concaves (LBVH GPU au triangle près), relief terrain
-  (Max-Pyramid Hi-Z VRAM) et **3D Tiles réels (`b3dm`/`glb` → LBVH)**.
-- **Requêtes & analyse spatiale GPGPU** :
-  - `await manager.queryVisibilityBatch(targets)` (50 000 paires asynchrones,
-    zéro `gl.finish()`) ;
-  - `await sensor.viewOf(target)` (directement sur le Méga-Atlas VRAM, zéro
-    miroir CPU requis en mode GPU) ;
-  - `await manager.analyzeShadowZones(polygon, { height, resolution })`
-    (cartographie raster + extraction de polygones vectoriels de zones d'ombre
-    avec trous intérieurs, tous occulteurs et relief inclus).
-- **Scène 3D uniquement** : court-circuit propre sans erreur en modes `2D`,
-  `COLUMBUS_VIEW` et `MORPHING`.
+---
 
-## Installation rapide
+## Why `cesiumjs-open-sensor`? (Open-Source Alternative to Cesium ion SDK Sensor Volumes)
+
+Open-source CesiumJS removed built-in sensor volumes (`ConicSensor`, `RectangularSensor`, `CustomPatternSensor`) and viewshed/occlusion analytics in favor of the commercial **Cesium ion SDK**. `cesiumjs-open-sensor` v2 fills that gap with a **modern, Apache-2.0, GPGPU-first engine** built for **CesiumJS `1.147.0`**:
+
+- **5,000× faster than CPU mesh rebuilding:** Renders **500 dynamic sensors in `< 0.1 ms` / frame** on hardware GPU (`0.8 ms` on headless SwiftShader vs `557 ms` in v1) via a single `InstancedSensorVolume` `DrawCommand` and a fixed `16.0 MiB` `RGBA8` 2D Mega-Atlas.
+- **Exact unified GPU occlusion:** Ellipsoid WGS84 (`DF64` up to >1,200 km orbital range), terrain **Max-Pyramid Hi-Z**, concave glTF models & **real OGC 3D Tiles (`b3dm`/`glb` → GPU LBVH triangle-exact)**.
+- **Zero render/query divergence:** `queryVisibilityBatch()`, `sensor.viewOf()`, and `analyzeShadowZones()` read the exact same VRAM Mega-Atlas (`0` mismatches vs `32.48%` terrain divergence in v1) with asynchronous `PBO + fenceSync` readback (**50,000 pairs in `7.8 ms`**, `0` `gl.finish()` calls).
+- **100% self-hosted stack:** Pairs directly with **[`cesiumjs-gdal-gpu-tiler`](https://github.com/kaktus40/cesiumjs-gdal-gpu-tiler)** to run sensor & viewshed analysis over your own self-hosted 1 m `quantized-mesh-1.0` terrain and OGC 3D Tiles 1.1 buildings with zero Cesium ion dependency.
+
+|                            $N$-Coverage Heatmap (Terrain + 3D Tiles)                            |                                  Vectorized Shadow-Zone Polygons                                  |
+| :---------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------: |
+|  ![N-coverage heatmap over Alpine terrain and 3D Tiles](docs/screenshots/pylones-heatmap.png)   | ![Vectorized shadow-zone polygons with interior holes](docs/screenshots/pylones-shadow-zones.png) |
+|                           **RF Antenna Pattern & $r^2$ Attenuation**                            |                        **500 Real-Time Moving Sensors (1 `DrawCommand`)**                         |
+| ![RF antenna volumetric pattern with r² attenuation](docs/screenshots/antennes-attenuation.png) |         ![500 real-time moving sensors stress test](docs/screenshots/stress-500-czml.png)         |
+
+---
+
+## Measured Benchmarks (`v1.0.0-cpu` vs `v2.2.0` GPGPU-First)
+
+Reproducible via `npm run benchmark` ([`docs/benchmarks/v1-vs-v2-gpgpu.md`](docs/benchmarks/v1-vs-v2-gpgpu.md)):
+
+| Scenario                                   | `v1.0.0-cpu`            | `v2` SwiftShader WebGL2         | `v2` Hardware GPU (WebGPU + WebGL2) | Speedup / Notes                                  |
+| ------------------------------------------ | ----------------------- | ------------------------------- | ----------------------------------- | ------------------------------------------------ |
+| **1 sensor** (frame time)                  | ~2 ms                   | **1.5 ms**                      | **2.5 ms** (1st frame compile)      | Unified 2D `RGBA8` Mega-Atlas                    |
+| **100 sensors** (frame time)               | ~110 ms                 | **0.5 ms** (`1` instanced draw) | **`< 0.1 ms`**                      | **> 1,000×**, zero CPU meshing                   |
+| **500 sensors** (frame time)               | **557 ms** (~1.8 FPS)   | **0.8 ms**                      | **`< 0.1 ms`**                      | **> 5,000×**, 1 `DrawCommand` + 16×16 clustering |
+| **50,000 visibility pairs** (`50 × 1,000`) | ~150–400 ms (UI freeze) | **51.8 ms** (async PBO)         | **7.8 ms** (async PBO)              | **20–50×**, `0` `gl.finish()` calls              |
+| **VRAM Mega-Atlas budget (`2048²`)**       | ~40 MiB JS heap         | **16.0 MiB fixed**              | **16.0 MiB fixed**                  | Bounded regardless of sensor count               |
+| **100 create/render/destroy cycles**       | —                       | **100 / 100**, `+0.00 MiB` leak | **100 / 100**, `0` WebGL errors     | Clean `2D` / `COLUMBUS_VIEW` short-circuit       |
+
+---
+
+## Key Features
+
+- **Multi-tier GPGPU compute backends:** **WebGPU Compute (WGSL)** when available on hardware GPU, automatic fallback to **WebGL2 GPGPU (GLSL ES 300)** or exact **CPU**, with explicit override (`backend: "auto" | "webgpu" | "webgl2" | "cpu"`) and live switching (`await manager.setBackend(...)`).
+- **11 Sensor & RF Antenna Factories (`DetailedSensor`):**
+  - Generic volumes: `conic`, `rectangular`, `new DetailedSensor({ pattern, projection })`
+  - RF antennas: `antenna` (sectoral panel), `omni` (360° octahedral), `beamforming` (5G sweeping envelope), `parabolic` (point-to-point / satellite), `bidirectional` (back-to-back / tunnel), `yagi`, `cardioid` (`> 180°` with rear null), and `fromRadiationPattern` (manufacturer H + V tables, MSI/NSMA style).
+- **Anti-overdraw deferred ground rendering:** Clustered 16×16 `PostProcessStage` over `depthTexture` + `globeDepthTexture` supporting **footprint**, **exact contour**, **$N$-coverage heatmap**, and **viewshed**.
+- **Instanced volumetric envelopes:** `InstancedSensorVolume` rendered in **1 `DrawCommand`**, physical `r²` attenuation, and native `scene.pick()` support.
+- **GPGPU Spatial Analysis:**
+  - `await manager.queryVisibilityBatch(targets)` (up to 50,000+ async pairs)
+  - `await sensor.viewOf(target)` (direct VRAM Mega-Atlas lookup, no CPU mirror required)
+  - `await manager.analyzeShadowZones(polygon, { height, resolution })` (raster map + vectorized shadow-zone polygons with interior holes, including terrain & all occluders)
+- **CZML v2 integration:** `openSensor_sensor` and `openSensor_manager` schemas.
+- **3D Scene only:** Clean no-op short-circuit in `2D`, `COLUMBUS_VIEW`, and `MORPHING` modes.
+
+---
+
+## Quick Start
 
 ```bash
 npm install cesiumjs-open-sensor cesium
@@ -61,7 +79,7 @@ import {
 configureCesium(Cesium);
 
 const manager = new SensorManager(viewer.scene, {
-  backend: "webgl2",
+  backend: "webgl2", // "auto" | "webgpu" | "webgl2" | "cpu"
   renderMode: RENDER_MODE.FOOTPRINT,
 });
 await manager.initializeGpu();
@@ -73,47 +91,73 @@ const sector = DetailedSensor.beamforming({
   attenuationRadius: 6000,
 });
 manager.add(sector);
+
+// Async GPGPU visibility & shadow-zone queries
+const visible = await sector.viewOf(targetCartesian3);
+const batch = await manager.queryVisibilityBatch([targetA, targetB]);
 ```
+
+### Browser & CesiumJS Requirements
+
+- **CesiumJS peer dependency:** `>= 1.147.0 < 1.148.0`.
+- **GPU backends:** WebGPU Compute or WebGL2 (`"auto"` picks the best available backend and falls back cleanly to exact CPU if needed).
+- **Scene mode:** Active in `SCENE3D`; clean no-op short-circuit in `2D`, `COLUMBUS_VIEW`, and `MORPHING`.
+
+### Mapping from Cesium ion SDK / `cesium-sensors` v1
+
+| Legacy / ion SDK Concept           | `cesiumjs-open-sensor` v2 Equivalent                                                                |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `ConicSensor`                      | `DetailedSensor.conic(...)`                                                                         |
+| `RectangularSensor`                | `DetailedSensor.rectangular(...)`                                                                   |
+| `CustomPatternSensor`              | `DetailedSensor.fromRadiationPattern(...)` or `new DetailedSensor({ pattern, projection })`         |
+| `Viewshed` / ground footprint      | `SensorManager` with `RENDER_MODE.VIEWSHED`, `HEATMAP`, `FOOTPRINT`, or `CONTOUR`                   |
+| Point / polygon visibility queries | `sensor.viewOf(target)`, `manager.queryVisibilityBatch(targets)`, `manager.analyzeShadowZones(...)` |
+| CZML sensor packets                | `openSensor_sensor` and `openSensor_manager` schemas                                                |
+
+---
 
 ## Documentation (Markdown, PDF A4 & JSDoc)
 
-- [Architecture, algorithmes & guide de maintenance (schémas & pseudo-code)](docs/architecture-et-algorithmes.md) ([PDF](docs/architecture-et-algorithmes.pdf))
-- [Référence API publique V2](docs/api/open-sensor-api.md) ([PDF](docs/api/open-sensor-api.pdf))
-- [Schéma CZML V2 (`openSensor_sensor`, `openSensor_manager`)](docs/api/czml-schema.md) ([PDF](docs/api/czml-schema.pdf))
-- [Campagne de benchmarks v1 vs v2](docs/benchmarks/v1-vs-v2-gpgpu.md) ([PDF](docs/benchmarks/v1-vs-v2-gpgpu.pdf))
-- [Spécification technique GPGPU-First](docs/spec-gpgpu-first.md) ([PDF](docs/spec-gpgpu-first.pdf))
-- [Plan des lots et stratégie de tests (`L0` à `L8`)](docs/plan-lots-et-tests.md) ([PDF](docs/plan-lots-et-tests.pdf))
-- [Suivi des lots (`TODO`)](docs/TODO.md) ([PDF](docs/TODO.pdf))
+- [Architecture, Algorithms & Maintenance Guide](docs/architecture-et-algorithmes.md) ([PDF](docs/architecture-et-algorithmes.pdf))
+- [Public V2 API Reference](docs/api/open-sensor-api.md) ([PDF](docs/api/open-sensor-api.pdf))
+- [CZML V2 Schema (`openSensor_sensor`, `openSensor_manager`)](docs/api/czml-schema.md) ([PDF](docs/api/czml-schema.pdf))
+- [Benchmark Campaign: `v1` vs `v2` GPGPU](docs/benchmarks/v1-vs-v2-gpgpu.md) ([PDF](docs/benchmarks/v1-vs-v2-gpgpu.pdf))
+- [GPGPU-First Technical Specification](docs/spec-gpgpu-first.md) ([PDF](docs/spec-gpgpu-first.pdf))
+- [Lot Plan & Test Strategy (`L0`–`L8`)](docs/plan-lots-et-tests.md) ([PDF](docs/plan-lots-et-tests.pdf))
+- [Progress Tracker (`TODO`)](docs/TODO.md) ([PDF](docs/TODO.pdf))
 
-## Prototypes & pages locales (`npm run start:prototype`)
+---
 
-- Accueil : `http://localhost:5173/`
-- **Snippets de code & captures WebGL2** : `http://localhost:5173/snippets.html`
-- **API JSDoc générée** : `http://localhost:5173/api/`
-- **Pylônes** (Écrins, 3D Tiles, mur, heatmap, analyse zones d'ombre) :
-  `http://localhost:5173/prototype/pylones.html`
-- **Antennes** (`antenna`, `omni`, `5G beamforming`, `parabolic`, `bidirectional`, `yagi`, `cardioid`) :
-  `http://localhost:5173/prototype/antennes.html`
-- **Stress-500 & CZML** (`500` mobiles temps réel, batch 50k, `benchmark-500.czml`) :
-  `http://localhost:5173/prototype/stress-500.html`
+## Local Prototypes (`npm run start:prototype`)
 
-## Commandes
+- Home: `http://localhost:5173/`
+- **Code Snippets & WebGL2 Captures:** `http://localhost:5173/snippets.html`
+- **Generated JSDoc API:** `http://localhost:5173/api/`
+- **Pylons** (Alpine terrain, 3D Tiles, wall, heatmap, shadow-zone analysis): `http://localhost:5173/prototype/pylones.html`
+- **Antennas** (`antenna`, `omni`, `5G beamforming`, `parabolic`, `bidirectional`, `yagi`, `cardioid`): `http://localhost:5173/prototype/antennes.html`
+- **Stress-500 & CZML** (`500` real-time moving sensors, 50k batch, `benchmark-500.czml`): `http://localhost:5173/prototype/stress-500.html`
+
+---
+
+## Development Scripts
 
 ```bash
 npm install
-npm run preflight        # contrôle Node.js + formatage Prettier
-npm test                 # tests unitaires Node (55) + contrôle d'injection Cesium
+npm run preflight        # Node.js check + Prettier format check
+npm test                 # Unit tests (55) + Cesium injection check
 npm run lint             # ESLint
-npm run typecheck        # vérification des déclarations TypeScript (.d.ts)
-npm run build            # bundle ESM -> dist/open-sensor.js + dist/open-sensor.d.ts
-npm run docs             # génération JSDoc -> dist/docs/ (servie sur /api/)
-npm run docs:pages       # assemblage site GitHub Pages -> dist/pages/
-npm run docs:pdf         # génération des 8 PDF A4 (Mermaid SVG + MathML) dans docs/
-npm run docs:screenshots # captures WebGL2 -> docs/screenshots/ (pour snippets.html)
-npm run test:e2e         # tests Playwright WebGL2/CesiumJS (19)
-npm run benchmark        # campagne de mesures -> docs/benchmarks/latest-results.json
+npm run typecheck        # TypeScript declaration check (.d.ts)
+npm run build            # ESM bundle -> dist/open-sensor.js + dist/open-sensor.d.ts
+npm run docs             # JSDoc generation -> dist/docs/
+npm run docs:pages       # GitHub Pages bundle -> dist/pages/
+npm run docs:pdf         # Build 8 A4 PDFs in docs/
+npm run docs:screenshots # WebGL2 captures -> docs/screenshots/
+npm run test:e2e         # Playwright WebGL2/CesiumJS E2E tests (19)
+npm run benchmark        # Benchmark suite -> docs/benchmarks/latest-results.json
 ```
 
-## Licence
+---
 
-Apache 2.0. Voir [LICENSE.md](LICENSE.md).
+## License
+
+Apache 2.0. See [LICENSE.md](LICENSE.md).
