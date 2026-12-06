@@ -29,26 +29,29 @@ function copyRecursive(src, dest, filter = () => true) {
   }
 }
 
-function rewriteRootRelativeLinks(html) {
+function rewriteRootRelativeLinks(html, prefix = "./") {
   return html
-    .replaceAll('href="/index.css"', 'href="./index.css"')
-    .replaceAll('href="/snippets.html"', 'href="./snippets.html"')
-    .replaceAll('href="/api/"', 'href="./api/"')
-    .replaceAll('href="/api/', 'href="./api/')
-    .replaceAll('href="/docs/', 'href="./docs/')
-    .replaceAll('src="/docs/', 'src="./docs/')
-    .replaceAll('href="/"', 'href="./"')
+    .replaceAll('href="/index.css"', `href="${prefix}index.css"`)
+    .replaceAll('href="/snippets.html"', `href="${prefix}snippets.html"`)
+    .replaceAll('href="/api/"', `href="${prefix}api/"`)
+    .replaceAll('href="/api/', `href="${prefix}api/`)
+    .replaceAll('href="/docs/', `href="${prefix}docs/`)
+    .replaceAll('src="/docs/', `src="${prefix}docs/`)
+    .replaceAll('href="/prototype/', `href="${prefix}prototype/`)
+    .replaceAll('href="/"', `href="${prefix}"`);
+}
+
+function rewritePrototypeAssets(content) {
+  return rewriteRootRelativeLinks(content, "../")
+    .replaceAll("/node_modules/cesium/Build/Cesium/", "../cesium/")
     .replaceAll(
-      'href="/prototype/pylones.html"',
-      'href="https://github.com/kaktus40/CesiumJs-open-sensor#prototypes--pages-locales-npm-run-startprototype"',
+      '"/terrain/3dtiles/tileset.json"',
+      '"../terrain/3dtiles/tileset.json"',
     )
+    .replaceAll('"/terrain"', '"../terrain"')
     .replaceAll(
-      'href="/prototype/antennes.html"',
-      'href="https://github.com/kaktus40/CesiumJs-open-sensor#prototypes--pages-locales-npm-run-startprototype"',
-    )
-    .replaceAll(
-      'href="/prototype/stress-500.html"',
-      'href="https://github.com/kaktus40/CesiumJs-open-sensor#prototypes--pages-locales-npm-run-startprototype"',
+      '"/Specs/fixtures/benchmark-500.czml"',
+      '"../Specs/fixtures/benchmark-500.czml"',
     );
 }
 
@@ -86,12 +89,58 @@ function buildPagesIndexHtml() {
         </p>
         <h1>Le volume de ce que vos senseurs voient, calculé sur GPU.</h1>
         <p class="introduction">
-          11 fabriques de senseurs et d’antennes RF (5G beamforming, paraboles
-          FH, omni, Yagi, bi-directionnelles, cardioïdes, diagrammes MSI),
-          Méga-Atlas GPU, occlusion exacte (ellipsoïde, relief Hi-Z, 3D Tiles,
-          glTF), analyse de zones d’ombre <code>analyzeShadowZones()</code> et
-          déclarations TypeScript natives.
+          16+ sensor &amp; RF antenna factories (<code>conic</code>,
+          <code>rectangular</code>, <code>elliptical</code>, <code>sar</code>,
+          <code>torus</code>, <code>lidar</code>, <code>dome</code>,
+          <code>scanningPair</code>, 5G beamforming, parabolic, omni, Yagi,
+          bidirectional, cardioid, MSI/NSMA tables), GPU Mega-Atlas, exact
+          occlusion (ellipsoid, Hi-Z terrain, 3D Tiles, glTF), shadow-zone
+          analysis <code>analyzeShadowZones()</code>, volumetric calculation
+          <code>computeVolume()</code>, and native TypeScript declarations.
         </p>
+      </section>
+
+      <section class="scenes" aria-labelledby="titre-demos">
+        <h2 id="titre-demos">Interactive Live Demos (WebGL2)</h2>
+        <div class="grille">
+          <article class="carte">
+            <p class="etiquette">All 17 Configurations</p>
+            <h3><a href="./prototype/catalog.html">Static Sensor Catalog</a></h3>
+            <p class="description">
+              All 17 sensor types rendered simultaneously in 1 instanced
+              DrawCommand, with Footprint / Viewshed / Heatmap toggle and
+              per-sensor volume calculation.
+            </p>
+            <span class="ouvrir">Open Catalog →</span>
+          </article>
+          <article class="carte">
+            <p class="etiquette">Terrain + 3D Tiles</p>
+            <h3><a href="./prototype/pylones.html">Pylons &amp; Occlusion</a></h3>
+            <p class="description">
+              Alpine quantized-mesh terrain, 3D Tiles buildings, shadow zones,
+              N-coverage heatmap, and GPU visibility queries.
+            </p>
+            <span class="ouvrir">Open Pylons →</span>
+          </article>
+          <article class="carte">
+            <p class="etiquette">RF &amp; r² Attenuation</p>
+            <h3><a href="./prototype/antennes.html">RF Antennas</a></h3>
+            <p class="description">
+              Sectoral, omni, 5G beamforming, parabolic, bidirectional, Yagi,
+              and cardioid patterns with native r² attenuation.
+            </p>
+            <span class="ouvrir">Open Antennas →</span>
+          </article>
+          <article class="carte">
+            <p class="etiquette">500 Sensors + CZML</p>
+            <h3><a href="./prototype/stress-500.html">Stress-500 &amp; CZML</a></h3>
+            <p class="description">
+              500 real-time moving sensors, 50,000 async GPU queries, and
+              <code>benchmark-500.czml</code> loading.
+            </p>
+            <span class="ouvrir">Open Stress-500 →</span>
+          </article>
+        </div>
       </section>
 
       <section class="scenes" aria-labelledby="titre-doc">
@@ -187,6 +236,35 @@ export function buildPages() {
   copyRecursive(path.join(ROOT, "docs"), path.join(PAGES_DIR, "docs"), (p) =>
     p.endsWith(".pdf"),
   );
+
+  // Copy runtime sources, CesiumJS assets, fixtures, terrain tiles, and rewritten prototypes
+  copyRecursive(path.join(ROOT, "src"), path.join(PAGES_DIR, "src"));
+  copyRecursive(
+    path.join(ROOT, "node_modules", "cesium", "Build", "Cesium"),
+    path.join(PAGES_DIR, "cesium"),
+  );
+  copyRecursive(
+    path.join(ROOT, "Specs", "fixtures"),
+    path.join(PAGES_DIR, "Specs", "fixtures"),
+  );
+  copyRecursive(
+    path.join(ROOT, "terrain"),
+    path.join(PAGES_DIR, "terrain"),
+    (p) => !path.basename(p).startsWith("alps_100km_wgs84.tif"),
+  );
+
+  const protoDest = path.join(PAGES_DIR, "prototype");
+  fs.mkdirSync(protoDest, { recursive: true });
+  for (const entry of fs.readdirSync(path.join(ROOT, "prototype"))) {
+    const srcFile = path.join(ROOT, "prototype", entry);
+    const dstFile = path.join(protoDest, entry);
+    if (entry.endsWith(".html") || entry.endsWith(".js")) {
+      const raw = fs.readFileSync(srcFile, "utf8");
+      fs.writeFileSync(dstFile, rewritePrototypeAssets(raw), "utf8");
+    } else {
+      fs.copyFileSync(srcFile, dstFile);
+    }
+  }
 
   // Empêche Jekyll de filtrer les fichiers commençant par `_`
   fs.writeFileSync(path.join(PAGES_DIR, ".nojekyll"), "", "utf8");
