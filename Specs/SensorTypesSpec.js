@@ -310,4 +310,92 @@ describe("DetailedSensor (5 formes) & SensorBounds", function () {
       expect(s.isDestroyed()).toBe(true);
     }
   });
+
+  it("constructs conic wedge, elliptical, fanBeam/sar, torus, lidar, and dome sensors", function () {
+    const wedge = DetailedSensor.conic({
+      id: "wedge",
+      outerHalfAngle: Math.PI / 4,
+      minimumClockAngle: 0.2,
+      maximumClockAngle: 1.4,
+      zMax: 5000,
+    });
+    expect(wedge.type).toBe(SENSOR_TYPE.CONIC);
+    expect(wedge.pattern.contains(0.8, Math.PI / 3)).toBe(true);
+    expect(wedge.pattern.contains(2.5, Math.PI / 3)).toBe(false);
+
+    const elliptical = DetailedSensor.elliptical({
+      id: "ellip",
+      xHalfAngle: 0.5,
+      yHalfAngle: 0.2,
+      zMax: 4000,
+    });
+    expect(elliptical.type).toBe(SENSOR_TYPE.ELLIPTICAL);
+    expect(elliptical.pattern.contains(0.0, Math.PI / 2 - 0.4)).toBe(true);
+    expect(elliptical.pattern.contains(Math.PI / 2, Math.PI / 2 - 0.4)).toBe(
+      false,
+    );
+
+    const sar = DetailedSensor.sar({
+      id: "sar-1",
+      horizontalHalfAngle: 0.05,
+      verticalHalfAngle: 0.6,
+      innerVerticalHalfAngle: 0.2,
+      zMax: 8000,
+    });
+    expect(sar.type).toBe(SENSOR_TYPE.FAN_BEAM);
+    expect(sar.pattern.contains(0.0, Math.PI / 2 - 0.4)).toBe(true);
+    expect(sar.pattern.contains(0.0, Math.PI / 2 - 0.05)).toBe(false);
+
+    const torus = DetailedSensor.torus({
+      id: "torus-1",
+      verticalHalfAngle: 0.25,
+      zMax: 3000,
+    });
+    expect(torus.type).toBe(SENSOR_TYPE.TORUS);
+    expect(torus.projection).toBe(ATLAS_PROJECTION.OCTAHEDRAL);
+    expect(torus.pattern.contains(1.0, 0.0)).toBe(true);
+    expect(torus.pattern.contains(1.0, -0.15)).toBe(true);
+    expect(torus.pattern.contains(1.0, 0.5)).toBe(false);
+    const torusMask = torus.pattern.rasterizeMask(
+      32,
+      32,
+      ATLAS_PROJECTION.OCTAHEDRAL,
+    );
+    expect(torusMask.some((v) => v === 1)).toBe(true);
+
+    const lidar = DetailedSensor.lidar({
+      id: "lidar-1",
+      lowerHalfAngle: 0.26,
+      upperHalfAngle: 0.26,
+      zMax: 200,
+    });
+    expect(lidar.type).toBe(SENSOR_TYPE.LIDAR);
+    expect(lidar.pattern.contains(0.0, -0.2)).toBe(true);
+
+    const dome = DetailedSensor.dome({
+      id: "dome-1",
+      outerHalfAngle: Math.PI,
+      zMax: 1000,
+    });
+    expect(dome.type).toBe(SENSOR_TYPE.DOME);
+    expect(dome.projection).toBe(ATLAS_PROJECTION.OCTAHEDRAL);
+    expect(dome.bounds.minimum.z).toBeLessThan(0);
+
+    for (const s of [wedge, elliptical, sar, torus, lidar, dome]) {
+      s.destroy();
+    }
+
+    const pair = DetailedSensor.scanningPair({
+      id: "radar-pair",
+      zMax: 2500,
+    });
+    expect(pair.fieldOfRegard.type).toBe(SENSOR_TYPE.TORUS);
+    expect(pair.fieldOfView.type).toBe(SENSOR_TYPE.RECTANGULAR);
+    const prevVer = pair.fieldOfView._version;
+    pair.updateScan(0.75, 0.1);
+    expect(pair.fieldOfView._version).toBeGreaterThan(prevVer);
+    pair.destroy();
+    expect(pair.fieldOfRegard.isDestroyed()).toBe(true);
+    expect(pair.fieldOfView.isDestroyed()).toBe(true);
+  });
 });

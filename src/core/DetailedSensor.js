@@ -13,6 +13,7 @@
  */
 
 import { getCesium } from "../cesium.js";
+import { computeSensorVolumeFromAtlas } from "../queries/SensorVolumeCalculator.js";
 import { computeSensorBounds } from "./SensorBounds.js";
 import {
   ATLAS_PROJECTION,
@@ -22,10 +23,16 @@ import {
   createBidirectionalSensor,
   createCardioidSensor,
   createConicSensor,
+  createDomeSensor,
+  createEllipticalSensor,
+  createFanBeamSensor,
+  createLidarSensor,
   createOmniSensor,
   createParabolicSensor,
   createRadiationPatternSensor,
   createRectangularSensor,
+  createScanningPair,
+  createTorusSensor,
   createYagiSensor,
   resolveZBounds,
 } from "./SensorFactories.js";
@@ -49,8 +56,9 @@ function resolveProjection(explicitProjection, pattern) {
   }
   if (
     pattern &&
-    pattern.elevationMin <= POLAR_ELEVATION * 10.0 &&
-    pattern.clockSpan >= TWO_PI - 1e-4
+    (pattern.elevationMin <= 0.0 ||
+      (pattern.elevationMin <= POLAR_ELEVATION * 10.0 &&
+        pattern.clockSpan >= TWO_PI - 1e-4))
   ) {
     return ATLAS_PROJECTION.OCTAHEDRAL;
   }
@@ -275,6 +283,25 @@ export class DetailedSensor {
     };
   }
 
+  /**
+   * Computes theoretical, visible (unoccluded), and occluded sensor volumes
+   * (in m³). Delegates to the attached `SensorManager` to account for GPU
+   * occlusion in the Mega-Atlas.
+   *
+   * @param {object} [options]
+   * @param {number} [options.resolution=64] Quadrature resolution when standalone.
+   * @returns {Promise<object|null>}
+   */
+  async computeVolume(options = {}) {
+    if (this._destroyed) {
+      return null;
+    }
+    if (this._manager && !this._manager.isDestroyed()) {
+      return this._manager.computeSensorVolume(this, options);
+    }
+    return computeSensorVolumeFromAtlas(this, null, options.resolution || 64);
+  }
+
   destroy() {
     if (this._destroyed) {
       return;
@@ -300,6 +327,59 @@ export class DetailedSensor {
    */
   static rectangular(options = {}) {
     return createRectangularSensor(DetailedSensor, options);
+  }
+
+  /**
+   * Creates a smooth elliptical cone sensor (`xHalfAngle`, `yHalfAngle`).
+   */
+  static elliptical(options = {}) {
+    return createEllipticalSensor(DetailedSensor, options);
+  }
+
+  /**
+   * Creates a fan-beam / SAR radar swath sensor (`horizontalHalfAngle`,
+   * `verticalHalfAngle`, `innerVerticalHalfAngle`).
+   */
+  static fanBeam(options = {}) {
+    return createFanBeamSensor(DetailedSensor, options);
+  }
+
+  /**
+   * Alias for `DetailedSensor.fanBeam(options)` for SAR radar imagery.
+   */
+  static sar(options = {}) {
+    return createFanBeamSensor(DetailedSensor, options);
+  }
+
+  /**
+   * Creates a 360° or sectorial torus sensor spanning `[elevationMin, elevationMax]`
+   * around the equatorial plane (compatible with `TorusSensor` / `agi_torusSensor`).
+   */
+  static torus(options = {}) {
+    return createTorusSensor(DetailedSensor, options);
+  }
+
+  /**
+   * Creates a 3D LiDAR sensor (`360°` or sector × `[-lowerHalfAngle, +upperHalfAngle]`).
+   */
+  static lidar(options = {}) {
+    return createLidarSensor(DetailedSensor, options);
+  }
+
+  /**
+   * Creates a hemispherical, wide-angle, or full-sphere dome sensor
+   * (`outerHalfAngle` in `(0, π]`, octahedral projection).
+   */
+  static dome(options = {}) {
+    return createDomeSensor(DetailedSensor, options);
+  }
+
+  /**
+   * Creates a coupled Field-of-Regard (`fieldOfRegard`) + animated
+   * Field-of-View (`fieldOfView`) scanning pair for radars or gimbals.
+   */
+  static scanningPair(options = {}) {
+    return createScanningPair(DetailedSensor, options);
   }
 
   /**

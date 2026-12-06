@@ -119,9 +119,9 @@ describe("Lot L5 — ScreenTileClusterer, SensorDeferredStage & InstancedSensorV
 
   it("builds valid parametric volume template geometry with cap and lateral skirt", () => {
     const tpl = buildVolumeTemplateGeometry(16, 12);
-    const expectedVerts = 17 * 13 + 17 * 2;
+    const expectedVerts = 17 * 13 + 17 * 8;
     assert.equal(tpl.vertices.length, expectedVerts * 3);
-    assert.equal(tpl.indexCount, (16 * 12 * 2 + 16 * 2) * 3);
+    assert.equal(tpl.indexCount, (16 * 12 * 2 + 16 * 8) * 3);
     let maxIdx = 0;
     for (let i = 0; i < tpl.indices.length; i++) {
       if (tpl.indices[i] > maxIdx) maxIdx = tpl.indices[i];

@@ -33,10 +33,18 @@ const SENSOR_NUMBER_KEYS = new Set([
   "zMax",
   "outerHalfAngle",
   "innerHalfAngle",
+  "minimumClockAngle",
+  "maximumClockAngle",
   "xHalfAngle",
   "yHalfAngle",
+  "samples",
   "horizontalHalfAngle",
   "verticalHalfAngle",
+  "innerVerticalHalfAngle",
+  "elevationMin",
+  "elevationMax",
+  "lowerHalfAngle",
+  "upperHalfAngle",
   "sideLobeCount",
   "sideLobeRatio",
   "frontToBackRatio",
@@ -210,6 +218,127 @@ export function processSensorManager(entity, packet, entityCollection) {
 }
 
 /**
+ * Converts a legacy `agi_customPatternSensor.directions` CZML packet into
+ * `[{ clock, elevation }]` contours.
+ */
+function agiDirectionsToContours(directions) {
+  if (!directions) {
+    return null;
+  }
+  const HALF_PI = 0.5 * Math.PI;
+  const clampElev = (e) => Math.max(1e-6, Math.min(HALF_PI - 1e-6, e));
+  const contour = [];
+  if (Array.isArray(directions.unitSpherical)) {
+    const arr = directions.unitSpherical;
+    for (let i = 0; i + 1 < arr.length; i += 2) {
+      contour.push({
+        clock: arr[i],
+        elevation: clampElev(HALF_PI - arr[i + 1]),
+      });
+    }
+  } else if (Array.isArray(directions.spherical)) {
+    const arr = directions.spherical;
+    for (let i = 0; i + 2 < arr.length; i += 3) {
+      contour.push({
+        clock: arr[i],
+        elevation: clampElev(HALF_PI - arr[i + 1]),
+      });
+    }
+  } else if (Array.isArray(directions.unitCartesian)) {
+    const arr = directions.unitCartesian;
+    for (let i = 0; i + 2 < arr.length; i += 3) {
+      const x = arr[i];
+      const y = arr[i + 1];
+      const z = arr[i + 2];
+      contour.push({
+        clock: Math.atan2(y, x),
+        elevation: clampElev(Math.asin(Math.max(-1.0, Math.min(1.0, z)))),
+      });
+    }
+  }
+  return contour.length >= 3 ? [contour] : null;
+}
+
+function mapAgiPacket(type, raw) {
+  const mapped = { type };
+  const passthrough = [
+    "id",
+    "show",
+    "showIntersection",
+    "intersectionColor",
+    "intersectionWidth",
+    "outerHalfAngle",
+    "innerHalfAngle",
+    "minimumClockAngle",
+    "maximumClockAngle",
+    "xHalfAngle",
+    "yHalfAngle",
+    "verticalHalfAngle",
+    "elevationMin",
+    "elevationMax",
+    "zMin",
+    "zMax",
+    "maximumRadius",
+    "color",
+    "managerId",
+  ];
+  for (let i = 0; i < passthrough.length; i++) {
+    const k = passthrough[i];
+    if (raw[k] !== undefined) {
+      mapped[k] = raw[k];
+    }
+  }
+  if (raw.radius !== undefined && mapped.zMax === undefined) {
+    mapped.zMax = raw.radius;
+  }
+  if (
+    mapped.color === undefined &&
+    raw.lateralSurfaceMaterial?.solidColor?.color !== undefined
+  ) {
+    mapped.color = raw.lateralSurfaceMaterial.solidColor.color;
+  }
+  if (type === "arbitrary" && raw.directions) {
+    const contours = agiDirectionsToContours(raw.directions);
+    if (contours) {
+      mapped.contours = contours;
+    }
+  }
+  return mapped;
+}
+
+/**
+ * Legacy CZML compatibility updater for AGI sensor packets
+ * (`agi_conicSensor`, `agi_rectangularSensor`, `agi_torusSensor`,
+ * `agi_customPatternSensor`).
+ */
+export function processAgiSensors(entity, packet, entityCollection, sourceUri) {
+  const { defined } = getCesium();
+  const entries = [
+    ["conic", packet.agi_conicSensor],
+    ["rectangular", packet.agi_rectangularSensor],
+    ["torus", packet.agi_torusSensor],
+    ["arbitrary", packet.agi_customPatternSensor],
+  ];
+  for (let i = 0; i < entries.length; i++) {
+    const [type, raw] = entries[i];
+    if (!defined(raw)) {
+      continue;
+    }
+    const graphics =
+      entity.detailedSensor instanceof DetailedSensorGraphics
+        ? entity.detailedSensor
+        : new DetailedSensorGraphics();
+    entity.detailedSensor = graphics;
+    applySensorPacketToGraphics(
+      graphics,
+      mapAgiPacket(type, raw),
+      entityCollection,
+      sourceUri,
+    );
+  }
+}
+
+/**
  * Enregistre les updaters CZML et le `DetailedSensorVisualizer` sur CesiumJS.
  * Idempotent : peut être appelé plusieurs fois sans duplication.
  *
@@ -236,6 +365,12 @@ export function initialize(viewer) {
     !CzmlDataSource.updaters.includes(processSensorManager)
   ) {
     CzmlDataSource.updaters.push(processSensorManager);
+  }
+  if (
+    Array.isArray(CzmlDataSource?.updaters) &&
+    !CzmlDataSource.updaters.includes(processAgiSensors)
+  ) {
+    CzmlDataSource.updaters.push(processAgiSensors);
   }
 
   if (DataSourceDisplay && DataSourceDisplay.defaultVisualizersCallback) {
@@ -277,6 +412,10 @@ export function reset() {
     const idx2 = CzmlDataSource.updaters.indexOf(processSensorManager);
     if (idx2 >= 0) {
       CzmlDataSource.updaters.splice(idx2, 1);
+    }
+    const idx3 = CzmlDataSource.updaters.indexOf(processAgiSensors);
+    if (idx3 >= 0) {
+      CzmlDataSource.updaters.splice(idx3, 1);
     }
   }
   if (originalDefaultVisualizersCallback && DataSourceDisplay) {

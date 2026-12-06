@@ -127,12 +127,81 @@ export interface ArbitrarySensorOptions extends CommonSensorOptions {
 export interface ConicSensorOptions extends CommonSensorOptions {
   outerHalfAngle: number;
   innerHalfAngle?: number;
+  minimumClockAngle?: number;
+  maximumClockAngle?: number;
 }
 
 export interface RectangularSensorOptions extends CommonSensorOptions {
   xHalfAngle: number;
   yHalfAngle: number;
   samplesPerSide?: number;
+}
+
+export interface EllipticalSensorOptions extends CommonSensorOptions {
+  xHalfAngle: number;
+  yHalfAngle: number;
+  samples?: number;
+}
+
+export interface FanBeamSensorOptions extends CommonSensorOptions {
+  azimuth?: number;
+  tilt?: number;
+  horizontalHalfAngle?: number;
+  verticalHalfAngle?: number;
+  innerVerticalHalfAngle?: number;
+}
+
+export interface TorusSensorOptions extends CommonSensorOptions {
+  azimuth?: number;
+  tilt?: number;
+  verticalHalfAngle?: number;
+  elevationMin?: number;
+  elevationMax?: number;
+  minimumClockAngle?: number;
+  maximumClockAngle?: number;
+}
+
+export interface LidarSensorOptions extends CommonSensorOptions {
+  azimuth?: number;
+  tilt?: number;
+  lowerHalfAngle?: number;
+  upperHalfAngle?: number;
+  minimumClockAngle?: number;
+  maximumClockAngle?: number;
+}
+
+export interface DomeSensorOptions extends CommonSensorOptions {
+  outerHalfAngle?: number;
+  innerHalfAngle?: number;
+}
+
+export interface ScanningPairOptions extends CommonSensorOptions {
+  origin?: Cartesian3Like;
+  azimuth?: number;
+  tilt?: number;
+  fovHorizontalHalfAngle?: number;
+  fovVerticalHalfAngle?: number;
+  forVerticalHalfAngle?: number;
+  forId?: string;
+  fovId?: string;
+  forColor?: unknown;
+  fovColor?: unknown;
+}
+
+export interface ScanningPairResult {
+  fieldOfRegard: DetailedSensor;
+  fieldOfView: DetailedSensor;
+  updateScan(azimuth: number, tilt?: number): void;
+  destroy(): void;
+}
+
+export interface SensorVolumeResult {
+  theoreticalVolume: number;
+  visibleVolume: number;
+  occludedVolume: number;
+  occludedRatio: number;
+  texelCount: number;
+  occludedTexelCount: number;
 }
 
 export interface AntennaSensorOptions extends CommonSensorOptions {
@@ -298,6 +367,8 @@ export interface ShadowZoneSummary {
   totalAreaM2: number;
   visibleAreaM2: number;
   shadowAreaM2: number;
+  occludedAreaM2: number;
+  outOfRangeAreaM2: number;
   coverageRatio: number;
   shadowRatio: number;
   occludedByBreakdown: {
@@ -465,6 +536,11 @@ export declare const SENSOR_TYPE: Readonly<{
   ARBITRARY: "arbitrary";
   CONIC: "conic";
   RECTANGULAR: "rectangular";
+  ELLIPTICAL: "elliptical";
+  FAN_BEAM: "fan_beam";
+  TORUS: "torus";
+  LIDAR: "lidar";
+  DOME: "dome";
   ANTENNA: "antenna";
   OMNI: "omni";
   BEAMFORMING: "beamforming";
@@ -552,11 +628,24 @@ export declare class DetailedSensor {
     target: Cartesian3Like,
     options?: ViewOfOptions,
   ): Promise<ViewOfResult | null>;
+  computeVolume(options?: {
+    resolution?: number;
+    flushDirty?: boolean;
+    time?: unknown;
+    forceBackend?: GpuBackendRequest;
+  }): Promise<SensorVolumeResult | null>;
   destroy(): void;
   isDestroyed(): boolean;
 
   static conic(options: ConicSensorOptions): DetailedSensor;
   static rectangular(options: RectangularSensorOptions): DetailedSensor;
+  static elliptical(options: EllipticalSensorOptions): DetailedSensor;
+  static fanBeam(options?: FanBeamSensorOptions): DetailedSensor;
+  static sar(options?: FanBeamSensorOptions): DetailedSensor;
+  static torus(options: TorusSensorOptions): DetailedSensor;
+  static lidar(options: LidarSensorOptions): DetailedSensor;
+  static dome(options: DomeSensorOptions): DetailedSensor;
+  static scanningPair(options: ScanningPairOptions): ScanningPairResult;
   static antenna(options?: AntennaSensorOptions): DetailedSensor;
   static omni(options?: OmniSensorOptions): DetailedSensor;
   static beamforming(options?: BeamformingSensorOptions): DetailedSensor;
@@ -724,6 +813,19 @@ export declare class SensorManager {
     polygon: ShadowPolygonInput,
     options?: ShadowZoneAnalysisOptions,
   ): Promise<ShadowZoneAnalysisResult>;
+  computeSensorVolume(
+    sensor: DetailedSensor,
+    options?: {
+      flushDirty?: boolean;
+      time?: unknown;
+      forceBackend?: GpuBackendRequest;
+    },
+  ): Promise<SensorVolumeResult | null>;
+  setRenderMode(mode: RenderMode): void;
+  updateDynamicLod(options?: {
+    highResDistance?: number;
+    midResDistance?: number;
+  }): number;
   getStats(): SensorManagerStats;
   destroy(): void;
 }

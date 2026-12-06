@@ -71,9 +71,9 @@ export function createSensorPattern(contours) {
           `Contour ${contourIdx} point ${ptIdx} requires finite clock and elevation.`,
         );
       }
-      if (!(pt.elevation > 0.0) || !(pt.elevation < HALF_PI)) {
+      if (!(pt.elevation > -HALF_PI) || !(pt.elevation < HALF_PI)) {
         throw new Error(
-          `Contour ${contourIdx} point ${ptIdx} elevation must be in (0, π/2).`,
+          `Contour ${contourIdx} point ${ptIdx} elevation must be in (-π/2, π/2).`,
         );
       }
       clockMin = Math.min(clockMin, pt.clock);
@@ -153,14 +153,12 @@ export function createSensorPattern(contours) {
         let inside = false;
         if (projection === "octahedral") {
           octDecode(u, v, dir);
-          if (dir[2] > EPSILON) {
-            let clk = Math.atan2(dir[1], dir[0]);
-            if (clk < 0.0) {
-              clk += TWO_PI;
-            }
-            const elev = Math.asin(Math.min(1.0, dir[2]));
-            inside = contains(clk, elev);
+          let clk = Math.atan2(dir[1], dir[0]);
+          if (clk < 0.0) {
+            clk += TWO_PI;
           }
+          const elev = Math.asin(Math.max(-1.0, Math.min(1.0, dir[2])));
+          inside = contains(clk, elev);
         } else {
           const clk = clockMin + u * clockSpan;
           const elev = elevationMin + v * elevSpan;
@@ -198,9 +196,9 @@ export function createConicPattern(
   elevationMin,
   elevationMax = HALF_PI - 1e-6,
 ) {
-  if (!(elevationMin > 0.0) || !(elevationMin < elevationMax)) {
+  if (!(elevationMin > -HALF_PI) || !(elevationMin < elevationMax)) {
     throw new Error(
-      "createConicPattern requires 0 < elevationMin < elevationMax.",
+      "createConicPattern requires -π/2 < elevationMin < elevationMax.",
     );
   }
   return createSensorPattern([

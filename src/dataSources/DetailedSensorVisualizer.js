@@ -89,10 +89,18 @@ function computeStructuralKey(spec) {
     spec.maxRadius,
     spec.outerHalfAngle,
     spec.innerHalfAngle,
+    spec.minimumClockAngle,
+    spec.maximumClockAngle,
     spec.xHalfAngle,
     spec.yHalfAngle,
+    spec.samples,
     spec.horizontalHalfAngle,
     spec.verticalHalfAngle,
+    spec.innerVerticalHalfAngle,
+    spec.elevationMin,
+    spec.elevationMax,
+    spec.lowerHalfAngle,
+    spec.upperHalfAngle,
     spec.sideLobeCount,
     spec.sideLobeRatio,
     spec.frontToBackRatio,
@@ -161,6 +169,8 @@ function buildSensorFromSpec(spec, modelMatrix) {
         ...base,
         outerHalfAngle: spec.outerHalfAngle,
         innerHalfAngle: spec.innerHalfAngle,
+        minimumClockAngle: spec.minimumClockAngle,
+        maximumClockAngle: spec.maximumClockAngle,
       });
       break;
     case SENSOR_TYPE.RECTANGULAR:
@@ -168,6 +178,58 @@ function buildSensorFromSpec(spec, modelMatrix) {
         ...base,
         xHalfAngle: spec.xHalfAngle,
         yHalfAngle: spec.yHalfAngle,
+      });
+      break;
+    case SENSOR_TYPE.ELLIPTICAL:
+      sensor = DetailedSensor.elliptical({
+        ...base,
+        xHalfAngle: spec.xHalfAngle,
+        yHalfAngle: spec.yHalfAngle,
+        samples: spec.samples,
+      });
+      break;
+    case SENSOR_TYPE.FAN_BEAM:
+      sensor = DetailedSensor.fanBeam({
+        ...base,
+        projection: spec.projection,
+        azimuth: spec.azimuth,
+        tilt: spec.tilt,
+        horizontalHalfAngle: spec.horizontalHalfAngle,
+        verticalHalfAngle: spec.verticalHalfAngle,
+        innerVerticalHalfAngle: spec.innerVerticalHalfAngle,
+      });
+      break;
+    case SENSOR_TYPE.TORUS:
+      sensor = DetailedSensor.torus({
+        ...base,
+        projection: spec.projection,
+        azimuth: spec.azimuth,
+        tilt: spec.tilt,
+        verticalHalfAngle: spec.verticalHalfAngle,
+        elevationMin: spec.elevationMin,
+        elevationMax: spec.elevationMax,
+        minimumClockAngle: spec.minimumClockAngle,
+        maximumClockAngle: spec.maximumClockAngle,
+      });
+      break;
+    case SENSOR_TYPE.LIDAR:
+      sensor = DetailedSensor.lidar({
+        ...base,
+        projection: spec.projection,
+        azimuth: spec.azimuth,
+        tilt: spec.tilt,
+        lowerHalfAngle: spec.lowerHalfAngle,
+        upperHalfAngle: spec.upperHalfAngle,
+        minimumClockAngle: spec.minimumClockAngle,
+        maximumClockAngle: spec.maximumClockAngle,
+      });
+      break;
+    case SENSOR_TYPE.DOME:
+      sensor = DetailedSensor.dome({
+        ...base,
+        projection: spec.projection,
+        outerHalfAngle: spec.outerHalfAngle,
+        innerHalfAngle: spec.innerHalfAngle,
       });
       break;
     case SENSOR_TYPE.ANTENNA:
@@ -618,8 +680,19 @@ export class DetailedSensorVisualizer {
         time,
         undefined,
       ),
+      minimumClockAngle: readPropertyValue(
+        graphics.minimumClockAngle,
+        time,
+        undefined,
+      ),
+      maximumClockAngle: readPropertyValue(
+        graphics.maximumClockAngle,
+        time,
+        undefined,
+      ),
       xHalfAngle: readPropertyValue(graphics.xHalfAngle, time, undefined),
       yHalfAngle: readPropertyValue(graphics.yHalfAngle, time, undefined),
+      samples: readPropertyValue(graphics.samples, time, undefined),
       horizontalHalfAngle: readPropertyValue(
         graphics.horizontalHalfAngle,
         time,
@@ -627,6 +700,23 @@ export class DetailedSensorVisualizer {
       ),
       verticalHalfAngle: readPropertyValue(
         graphics.verticalHalfAngle,
+        time,
+        undefined,
+      ),
+      innerVerticalHalfAngle: readPropertyValue(
+        graphics.innerVerticalHalfAngle,
+        time,
+        undefined,
+      ),
+      elevationMin: readPropertyValue(graphics.elevationMin, time, undefined),
+      elevationMax: readPropertyValue(graphics.elevationMax, time, undefined),
+      lowerHalfAngle: readPropertyValue(
+        graphics.lowerHalfAngle,
+        time,
+        undefined,
+      ),
+      upperHalfAngle: readPropertyValue(
+        graphics.upperHalfAngle,
         time,
         undefined,
       ),

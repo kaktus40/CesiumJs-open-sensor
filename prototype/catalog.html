@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>open-sensor v2 — Complete Static Sensor Catalog</title>
+    <link
+      href="/node_modules/cesium/Build/Cesium/Widgets/widgets.css"
+      rel="stylesheet"
+    />
+    <link href="style.css" rel="stylesheet" />
+    <script src="/node_modules/cesium/Build/Cesium/Cesium.js"></script>
+  </head>
+  <body>
+    <header class="scene-header">
+      <a class="scene-brand" href="/">
+        <span aria-hidden="true">◈</span> open-sensor v2
+      </a>
+      <nav aria-label="Scene navigation">
+        <a href="/">Home</a>
+        <a href="/snippets.html">Snippets</a>
+        <a href="/api/">API (JSDoc)</a>
+        <a href="/prototype/pylones.html">Pylons</a>
+        <a href="/prototype/antennes.html">Antennas</a>
+        <a href="/prototype/stress-500.html">Stress-500</a>
+        <a href="/prototype/catalog.html" aria-current="page">Catalog</a>
+      </nav>
+    </header>
+    <div id="cesiumContainer"></div>
+    <div id="toolbar">
+      <div id="title">Static Sensor Catalog (All Types)</div>
+      <div id="legend">
+        All <strong>17 static sensor configurations</strong> rendered
+        simultaneously in 1 instanced <code>DrawCommand</code> + deferred
+        footprint stage. Click any sensor in the 3D scene or list to inspect its
+        volume.
+      </div>
+      <div class="scene-guide">
+        <strong>Status</strong>
+        <p id="status">Initializing WebGL2…</p>
+        <p id="volume-readout"></p>
+      </div>
+      <div class="button-row">
+        <button id="btn-overview" type="button">Overview (All)</button>
+        <button id="btn-toggle-footprint" type="button">Mode: FOOTPRINT</button>
+      </div>
+      <div
+        id="sensor-list"
+        style="
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 4px;
+          margin-top: 8px;
+          max-height: 260px;
+          overflow-y: auto;
+        "
+      ></div>
+    </div>
+    <script type="module" src="catalog.js"></script>
+  </body>
+</html>

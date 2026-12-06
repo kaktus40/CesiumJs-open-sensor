@@ -5,7 +5,17 @@
  */
 
 import { getCesium } from "../cesium.js";
+import { validateClockRange } from "./ExtendedSensorFactories.js";
 import { createConicPattern, createSensorPattern } from "./SensorPattern.js";
+
+export {
+  createDomeSensor,
+  createEllipticalSensor,
+  createFanBeamSensor,
+  createLidarSensor,
+  createScanningPair,
+  createTorusSensor,
+} from "./ExtendedSensorFactories.js";
 
 const HALF_PI = 0.5 * Math.PI;
 const TWO_PI = 2.0 * Math.PI;
@@ -36,6 +46,11 @@ export const SENSOR_TYPE = Object.freeze({
   ARBITRARY: "arbitrary",
   CONIC: "conic",
   RECTANGULAR: "rectangular",
+  ELLIPTICAL: "elliptical",
+  FAN_BEAM: "fan_beam",
+  TORUS: "torus",
+  LIDAR: "lidar",
+  DOME: "dome",
   ANTENNA: "antenna",
   OMNI: "omni",
   BEAMFORMING: "beamforming",
@@ -323,19 +338,41 @@ export function createConicSensor(SensorClass, options = {}) {
   if (inner < 0.0 || inner >= options.outerHalfAngle) {
     throw new Error("innerHalfAngle must be in [0, outerHalfAngle).");
   }
+  const minClock =
+    options.minimumClockAngle !== undefined ? options.minimumClockAngle : 0.0;
+  const maxClock =
+    options.maximumClockAngle !== undefined
+      ? options.maximumClockAngle
+      : TWO_PI;
+  validateClockRange(minClock, maxClock);
   const lower = HALF_PI - options.outerHalfAngle;
   const upper =
     options.innerHalfAngle !== undefined
       ? Math.min(HALF_PI - inner, TOP_ELEVATION)
       : TOP_ELEVATION;
+  const isFullCircle = maxClock - minClock >= TWO_PI - 1e-6;
+  const pattern = isFullCircle
+    ? createConicPattern(lower, upper)
+    : createSensorPattern(
+        wrapContours([
+          [
+            { clock: minClock, elevation: lower },
+            { clock: maxClock, elevation: lower },
+            { clock: maxClock, elevation: upper },
+            { clock: minClock, elevation: upper },
+          ],
+        ]),
+      );
   const sensor = new SensorClass({
     ...options,
-    pattern: createConicPattern(lower, upper),
+    pattern,
     _type: SENSOR_TYPE.CONIC,
     _projection: ATLAS_PROJECTION.ANGULAR,
   });
   sensor.outerHalfAngle = options.outerHalfAngle;
   sensor.innerHalfAngle = inner;
+  sensor.minimumClockAngle = minClock;
+  sensor.maximumClockAngle = maxClock;
   return sensor;
 }
 

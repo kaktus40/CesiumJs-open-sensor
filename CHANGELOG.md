@@ -1,6 +1,30 @@
 # Changelog
 
-Toutes les modifications notables de **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) sont documentées ici.
+All notable changes to **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) are documented here.
+
+## [2.3.0] — 2026-12-06
+
+### Added
+
+- **Extended Sensor Catalog (`ExtendedSensorFactories`) & Spherical Extension (`elevation ∈ (-π/2, π/2)`)**:
+  - `DetailedSensor.conic()`: added `minimumClockAngle` and `maximumClockAngle` for partial azimuthal wedges.
+  - `DetailedSensor.elliptical()`: smooth elliptical cone (`xHalfAngle`, `yHalfAngle`, `samples`).
+  - `DetailedSensor.fanBeam()` / `DetailedSensor.sar()`: narrow-azimuth, wide-elevation radar/SAR swath.
+  - `DetailedSensor.torus()`: 360° or sectorial equatorial torus (`TorusSensor` equivalent).
+  - `DetailedSensor.lidar()`: 3D LiDAR scanner (`[-lowerHalfAngle, +upperHalfAngle]`).
+  - `DetailedSensor.dome()`: hemispherical, wide-angle, or full-sphere (`outerHalfAngle ∈ (0, π]`).
+  - `DetailedSensor.scanningPair()`: coupled Field-of-Regard + animated Field-of-View pair with `updateScan(azimuth, tilt)`.
+- **Occluded Volume Calculation (`m³`)**: `sensor.computeVolume()` and `manager.computeSensorVolume(sensor)` via spherical quadrature over the VRAM Mega-Atlas (`SensorVolumeCalculator`).
+- **Legacy AGI CZML Compatibility**: `processAgiSensors` supporting `agi_conicSensor`, `agi_rectangularSensor`, `agi_torusSensor`, and `agi_customPatternSensor`.
+- **Dynamic Atlas LOD & Render Mode API**: `manager.updateDynamicLod()` and `manager.setRenderMode()`.
+- **Shadow-Zone Area Breakdown**: added `occludedAreaM2` and `outOfRangeAreaM2` to `analyzeShadowZones().summary`.
+- **Static Catalog Prototype & English Docs**: `prototype/catalog.html` (all 17 configurations), `docs/developer-guide.md`, `docs/sensor-catalog.md`, `docs/self-hosted-stack.md`, and `README.md` updates.
+
+### Fixed
+
+- **2-Pass Instanced Volume Rendering (`InstancedSensorVolume`)**: added depth-only pre-pass (`LESS_OR_EQUAL` color pass), spherical `(clock, elevation)` mesh parameterization, closed azimuthal/elevation walls, and valid-neighbor distance smoothing to eliminate sawtooth edges and double-alpha radial stripes.
+- **`SensorManager.computeSensorVolume()` WebGL2 Readback**: switched FBO attachment from `gl.FRAMEBUFFER` to `gl.READ_FRAMEBUFFER` so Cesium's active `DRAW_FRAMEBUFFER` is preserved.
+- **GitHub Actions**: enabled `ci.yml` and `pages.yml` on both `main` and `master`.
 
 ## [2.2.0] — 2026-12-02
 

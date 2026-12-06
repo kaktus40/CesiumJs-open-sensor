@@ -127,3 +127,25 @@ Lorsque `position`, `orientation`, `show`, `color`, `intersectionColor`,
 `DetailedSensorVisualizer.update(time)` met à jour le `DetailedSensor` et sa
 ligne `SensorMetadataTexture` **en place** (zéro destruction/recréation de
 senseur ou de primitive WebGL).
+
+---
+
+## 4. Extended Types & Legacy AGI CZML Compatibility (English Reference)
+
+### Additional `openSensor_sensor.type` Values & Fields
+
+- **`"conic"`**: Optional `minimumClockAngle`, `maximumClockAngle` (radians) for conic wedges.
+- **`"elliptical"`**: `xHalfAngle`, `yHalfAngle`, `samples`.
+- **`"fan_beam"`**: `horizontalHalfAngle`, `verticalHalfAngle`, `innerVerticalHalfAngle`, `azimuth`, `tilt`.
+- **`"torus"`**: `verticalHalfAngle`, `elevationMin`, `elevationMax`, `minimumClockAngle`, `maximumClockAngle`, `azimuth`, `tilt`.
+- **`"lidar"`**: `lowerHalfAngle`, `upperHalfAngle`, `minimumClockAngle`, `maximumClockAngle`, `azimuth`, `tilt`.
+- **`"dome"`**: `outerHalfAngle` (`(0, π]`), `innerHalfAngle`.
+
+### Legacy AGI Packet Compatibility (`agi_*`)
+
+`initialize(viewer)` automatically registers `processAgiSensors`, allowing existing STK / `cesium-sensors` / Ion SDK CZML files to load without rewriting:
+
+- **`agi_conicSensor`**: Maps `outerHalfAngle`, `innerHalfAngle`, `minimumClockAngle`, `maximumClockAngle`, `radius` → `zMax`, `lateralSurfaceMaterial.solidColor.color` → `color`, `show`, `showIntersection`, `intersectionColor`, `intersectionWidth`.
+- **`agi_rectangularSensor`**: Maps `xHalfAngle`, `yHalfAngle`, `radius` → `zMax`, material/intersection properties.
+- **`agi_torusSensor`**: Maps `verticalHalfAngle`, `elevationMin`, `elevationMax`, `radius` → `zMax`, material/intersection properties.
+- **`agi_customPatternSensor`**: Maps `directions` (`unitSpherical`, `spherical`, or `unitCartesian`) → `contours`, plus `radius` → `zMax` and display properties.

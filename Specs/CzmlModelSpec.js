@@ -261,4 +261,97 @@ describe("Lot L7 — Intégration CZML (openSensor_sensor, openSensor_model, ope
       configureCesium(origCesium);
     }
   });
+
+  it("supports legacy agi_conicSensor, agi_rectangularSensor, agi_torusSensor and agi_customPatternSensor", async function () {
+    const origCesium = getCesium();
+    const { CzmlDataSource, Event, JulianDate, SceneMode } = origCesium;
+    configureCesium({
+      ...origCesium,
+      PostProcessStage: function MockPostProcessStage() {
+        return { isDestroyed: () => false, destroy() {} };
+      },
+    });
+    reset();
+    try {
+      initialize();
+      const mockScene = {
+        mode: SceneMode.SCENE3D,
+        frameState: { frameNumber: 1 },
+        primitives: {
+          contains() {
+            return false;
+          },
+          add() {},
+          remove() {},
+          primitiveAdded: new Event(),
+          primitiveRemoved: new Event(),
+        },
+        postProcessStages: { add() {}, remove() {} },
+        preRender: new Event(),
+        requestRender() {},
+      };
+
+      const czml = [
+        {
+          id: "document",
+          version: "1.0",
+          openSensor_manager: { backend: "cpu", ellipsoid: false },
+        },
+        {
+          id: "sat-conic",
+          position: { cartesian: [7000000, 0, 0] },
+          agi_conicSensor: {
+            outerHalfAngle: 0.4,
+            minimumClockAngle: 0.2,
+            maximumClockAngle: 1.5,
+            radius: 500000,
+          },
+        },
+        {
+          id: "sat-rect",
+          position: { cartesian: [7000000, 1000, 0] },
+          agi_rectangularSensor: {
+            xHalfAngle: 0.3,
+            yHalfAngle: 0.2,
+            radius: 400000,
+          },
+        },
+        {
+          id: "sat-torus",
+          position: { cartesian: [7000000, 2000, 0] },
+          agi_torusSensor: {
+            verticalHalfAngle: 0.2,
+            radius: 300000,
+          },
+        },
+        {
+          id: "sat-custom",
+          position: { cartesian: [7000000, 3000, 0] },
+          agi_customPatternSensor: {
+            radius: 250000,
+            directions: {
+              unitSpherical: [0, 0.3, 1.57, 0.3, 3.14, 0.3, 4.71, 0.3],
+            },
+          },
+        },
+      ];
+
+      const ds = await CzmlDataSource.load(czml);
+      const viz = new DetailedSensorVisualizer(mockScene, ds.entities, {
+        getManagerOptions: () => getManagerOptions(ds.entities),
+      });
+      viz.update(JulianDate.fromIso8601("2026-01-01T00:00:00Z"));
+
+      const sensors = viz.getSensors();
+      assert.equal(sensors.length, 4);
+      assert.equal(sensors[0].minimumClockAngle, 0.2);
+      assert.equal(sensors[2].type, "torus");
+
+      viz.destroy();
+      reset();
+    } finally {
+      reset();
+      configureCesium(origCesium);
+    }
+  });
 });

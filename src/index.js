@@ -17,6 +17,7 @@ export { DetailedSensorGraphics } from "./dataSources/DetailedSensorGraphics.js"
 export { DetailedSensorVisualizer } from "./dataSources/DetailedSensorVisualizer.js";
 export {
   initialize,
+  processAgiSensors,
   processDetailedSensor,
   processSensorManager,
   reset as resetCzml,
@@ -33,6 +34,7 @@ export {
   isPrimitiveCollection,
 } from "./gpu/Tiles3DOcclusionGpu.js";
 export { GpuVisibilityQuery } from "./queries/GpuVisibilityQuery.js";
+export { computeSensorVolumeFromAtlas } from "./queries/SensorVolumeCalculator.js";
 export {
   SHADOW_HEIGHT_REFERENCE,
   SHADOW_REASON,

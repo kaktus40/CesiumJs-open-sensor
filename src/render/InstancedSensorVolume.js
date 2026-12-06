@@ -34,7 +34,9 @@ out vec4 v_color;
 out vec4 v_pickColor;
 out float v_range;
 out float v_attenRadius;
-out float v_inPattern;
+out float v_maxDist;
+out vec2 v_atlasUv;
+out float v_isSkirt;
 
 ${OCTAHEDRAL_GLSL}
 ${ATLAS_ENCODING_GLSL}
@@ -54,52 +56,154 @@ void main() {
 
   int flags = int(t6.w + 0.5);
   bool visible = (flags & 1) != 0 && (flags & 2) != 0 && t2.z > 0.0 && t2.w > 0.0;
+  // Step 1: Identify which part of the template mesh this vertex belongs to.
+  // - shellPart = 0 : outer spherical cap (at distance tEnd)
+  // - shellPart = 1 : lower elevation rim wall (connects tStart to tEnd)
+  // - shellPart = 2 : upper elevation rim wall (closes torus / lidar / SAR)
+  // - shellPart = 3, 4 : left/right azimuthal walls for partial clock wedges
   bool isOctahedral = (flags & 8) != 0;
+  bool isRimSkirt = a_uvPart.z > 0.5 && a_uvPart.z < 2.5;
+  bool isUpperSkirt = a_uvPart.z > 1.5 && a_uvPart.z < 2.5;
+  bool isClockWall = a_uvPart.z > 2.5;
+  bool isMaxClockWall = a_uvPart.z > 3.5;
+  bool isAnyWall = a_uvPart.z > 0.5;
 
   v_color = t7;
   v_pickColor = t9;
   v_attenRadius = t5.w;
 
-  if (!visible || (a_uvPart.z > 0.5 && isOctahedral)) {
+  // Step 2: Collapse unused wall parts off-screen (outside clip space [-1, 1])
+  // so we can reuse one single template mesh for all sensor shapes.
+  bool hasUpperRim = (t3.z + t3.w) < 1.56; // < ~90 deg => open top rim exists
+  bool hasClockWalls = t3.y < 6.28;        // < 360 deg => azimuthal wedge walls exist
+  bool skipUpper = isUpperSkirt && (!hasUpperRim || (isOctahedral && t3.w >= 3.13));
+  bool skipLower = (a_uvPart.z > 0.5 && a_uvPart.z < 1.5) && isOctahedral && t3.w >= 3.13;
+  bool skipClock = isClockWall && !hasClockWalls;
+  if (!visible || skipUpper || skipLower || skipClock) {
     v_range = 0.0;
-    v_inPattern = 0.0;
+    v_maxDist = 1.0;
+    v_atlasUv = vec2(0.0);
+    v_isSkirt = 0.0;
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
 
-  float u = a_uvPart.x;
-  float v = a_uvPart.z > 0.5 ? 0.0 : a_uvPart.y;
+  float u = isClockWall ? (isMaxClockWall ? 1.0 : 0.0) : a_uvPart.x;
+  float v = isClockWall ? a_uvPart.x : (isRimSkirt ? 0.0 : a_uvPart.y);
   float maxDist = t0.w;
   float zMin = t1.w;
   float zMax = t4.w;
 
-  vec3 localDir;
-  if (isOctahedral) {
-    localDir = oct_decode(vec2(u, v));
-  } else {
-    float clk = t3.x + u * t3.y;
-    float elev = t3.z + v * t3.w;
-    float ce = cos(elev);
-    localDir = vec3(ce * cos(clk), ce * sin(clk), sin(elev));
-  }
-
   vec2 pad = vec2(0.5 * u_atlasTexelSize);
   vec2 pageMin = t2.xy + pad;
   vec2 pageMax = t2.xy + t2.zw - pad;
-  vec2 atlasUv = clamp(t2.xy + vec2(u, v) * t2.zw, pageMin, pageMax);
 
+  // For angular non-conic patterns (rectangular, elliptical, antennas), locate
+  // the actual lower elevation boundary in column u (smoothed across neighbors
+  // to avoid 1/256 texel staircasing) so the skirt follows the true pyramid faces.
+  bool skipSkirtColumn = false;
+  if (isRimSkirt && !isOctahedral) {
+    float du = 1.0 / 128.0;
+    float vSum = 0.0;
+    float vCount = 0.0;
+    for (int s = -1; s <= 1; s++) {
+      float us = fract(u + float(s) * du);
+      float vFound = 0.0;
+      bool hit = false;
+      for (int k = 0; k <= 32; k++) {
+        float vk = float(k) / 32.0;
+        vec2 uvK = clamp(t2.xy + vec2(us, vk) * t2.zw, pageMin, pageMax);
+        AtlasTexel tk = decode_atlas_rgba8(texture(u_atlasTex, uvK), maxDist);
+        if (tk.inPattern) {
+          vFound = vk;
+          hit = true;
+          break;
+        }
+      }
+      if (hit && vFound > 0.0) {
+        float lo = max(0.0, vFound - 1.0 / 32.0);
+        float hi = vFound;
+        for (int r = 0; r < 5; r++) {
+          float mid = 0.5 * (lo + hi);
+          vec2 uvM = clamp(t2.xy + vec2(us, mid) * t2.zw, pageMin, pageMax);
+          AtlasTexel tm = decode_atlas_rgba8(texture(u_atlasTex, uvM), maxDist);
+          if (tm.inPattern) {
+            hi = mid;
+          } else {
+            lo = mid;
+          }
+        }
+        vFound = hi;
+      }
+      if (hit) {
+        float w = (s == 0) ? 2.0 : 1.0;
+        vSum += w * vFound;
+        vCount += w;
+      }
+    }
+    skipSkirtColumn = (vCount <= 0.0);
+    float oneTexelV = u_atlasTexelSize / max(t2.w, 1e-6);
+    v = !skipSkirtColumn ? min(1.0, (vSum / vCount) + 1.5 * oneTexelV) : 0.0;
+  }
+
+  float clkSpan = min(t3.y, 6.2831853);
+  float clk = t3.x + u * clkSpan;
+  float elev = isUpperSkirt ? (t3.z + t3.w) : (t3.z + v * t3.w);
+  float ce = cos(elev);
+  vec3 localDir = vec3(ce * cos(clk), ce * sin(clk), sin(elev));
+  vec2 sampleUv = isOctahedral ? oct_encode(localDir) : vec2(u, v);
+
+  vec2 atlasUv = clamp(t2.xy + sampleUv * t2.zw, pageMin, pageMax);
   AtlasTexel tex = decode_atlas_rgba8(texture(u_atlasTex, atlasUv), maxDist);
+  if (isRimSkirt && isOctahedral && !tex.inPattern) {
+    skipSkirtColumn = true;
+  }
+
+  // Smooth continuous ground/ellipsoid distances across valid neighbors (and
+  // extrapolate from valid in-pattern neighbors at pattern boundaries to avoid
+  // spikes to maxDist on triangles straddling the boundary).
+  float smoothedDist = tex.distance;
+  bool hasValidDist = tex.valid;
+  {
+    vec2 stepUv = vec2(u_atlasTexelSize);
+    vec2 texCoord = atlasUv / u_atlasTexelSize - 0.5;
+    vec2 f = fract(texCoord);
+    vec2 uv00 = clamp((floor(texCoord) + 0.5) * u_atlasTexelSize, pageMin, pageMax);
+    vec2 uv10 = clamp(uv00 + vec2(stepUv.x, 0.0), pageMin, pageMax);
+    vec2 uv01 = clamp(uv00 + vec2(0.0, stepUv.y), pageMin, pageMax);
+    vec2 uv11 = clamp(uv00 + stepUv, pageMin, pageMax);
+    AtlasTexel t00 = decode_atlas_rgba8(texture(u_atlasTex, uv00), maxDist);
+    AtlasTexel t10 = decode_atlas_rgba8(texture(u_atlasTex, uv10), maxDist);
+    AtlasTexel t01 = decode_atlas_rgba8(texture(u_atlasTex, uv01), maxDist);
+    AtlasTexel t11 = decode_atlas_rgba8(texture(u_atlasTex, uv11), maxDist);
+    float refDist = tex.valid ? tex.distance : (t00.valid ? t00.distance : (t10.valid ? t10.distance : (t01.valid ? t01.distance : t11.distance)));
+    float tol = max(10.0, 0.15 * refDist);
+    float w00 = (t00.valid && abs(t00.distance - refDist) < tol) ? (1.0 - f.x) * (1.0 - f.y) : 0.0;
+    float w10 = (t10.valid && abs(t10.distance - refDist) < tol) ? f.x * (1.0 - f.y) : 0.0;
+    float w01 = (t01.valid && abs(t01.distance - refDist) < tol) ? (1.0 - f.x) * f.y : 0.0;
+    float w11 = (t11.valid && abs(t11.distance - refDist) < tol) ? f.x * f.y : 0.0;
+    float wSum = w00 + w10 + w01 + w11;
+    if (wSum > 0.001) {
+      smoothedDist = (w00 * t00.distance + w10 * t10.distance + w01 * t01.distance + w11 * t11.distance) / wSum;
+      hasValidDist = true;
+    }
+  }
+
   float tBound = (!isOctahedral && localDir.z > 1e-6)
     ? min(maxDist, zMax / max(localDir.z, 1e-6))
     : maxDist;
-  float tEnd = tex.valid ? min(tBound, tex.distance) : tBound;
+  float tEnd = hasValidDist ? min(tBound, smoothedDist) : tBound;
   float tStart = (!isOctahedral && localDir.z > 1e-6)
     ? min(tEnd, zMin / max(localDir.z, 1e-6))
     : 0.0;
 
-  float t = a_uvPart.z > 0.5 ? mix(tStart, tEnd, a_uvPart.y) : tEnd;
+  float t = skipSkirtColumn
+    ? 0.0
+    : (isAnyWall ? mix(tStart, tEnd, a_uvPart.y) : tEnd);
   v_range = t;
-  v_inPattern = tex.inPattern ? 1.0 : 0.0;
+  v_maxDist = maxDist;
+  v_atlasUv = atlasUv;
+  v_isSkirt = (isAnyWall && !skipSkirtColumn) ? 1.0 : 0.0;
 
   vec3 pLocal = localDir * t;
 
@@ -116,15 +220,27 @@ void main() {
 `;
 
 const INSTANCED_VOLUME_FRAG_GLSL = /* glsl */ `
+uniform sampler2D u_atlasTex;
+
 in vec4 v_color;
 in vec4 v_pickColor;
 in float v_range;
 in float v_attenRadius;
-in float v_inPattern;
+in float v_maxDist;
+in vec2 v_atlasUv;
+in float v_isSkirt;
+
+${ATLAS_ENCODING_GLSL}
 
 void main() {
-  if (v_inPattern < 0.5 || v_color.a <= 0.001) {
+  if (v_color.a <= 0.001) {
     discard;
+  }
+  if (v_isSkirt < 0.5) {
+    AtlasTexel tex = decode_atlas_rgba8(texture(u_atlasTex, v_atlasUv), v_maxDist);
+    if (!tex.inPattern) {
+      discard;
+    }
   }
   float atten = v_attenRadius > 0.0
     ? 1.0 / (1.0 + pow(v_range / v_attenRadius, 2.0))
@@ -151,10 +267,10 @@ export function buildVolumeTemplateGeometry(gridU = 32, gridV = 24) {
   const rows = Math.max(4, Math.floor(gridV));
   const capVerts = (cols + 1) * (rows + 1);
   const skirtVerts = (cols + 1) * 2;
-  const vertices = new Float32Array((capVerts + skirtVerts) * 3);
+  const vertices = new Float32Array((capVerts + skirtVerts * 4) * 3);
 
   let vCur = 0;
-  // Calotte (shellPart = 0)
+  // Cap (shellPart = 0)
   for (let j = 0; j <= rows; j++) {
     const v = j / rows;
     for (let i = 0; i <= cols; i++) {
@@ -164,19 +280,21 @@ export function buildVolumeTemplateGeometry(gridU = 32, gridV = 24) {
       vertices[vCur++] = 0.0;
     }
   }
-  // Jupe latérale de zMin à tEnd au bord v = 0 (shellPart = 1)
-  for (let j = 0; j <= 1; j++) {
-    const tFrac = j;
-    for (let i = 0; i <= cols; i++) {
-      const u = i / cols;
-      vertices[vCur++] = u;
-      vertices[vCur++] = tFrac;
-      vertices[vCur++] = 1.0;
+  // Lower & upper rim skirts (shellPart = 1, 2) + clockMin/clockMax walls (shellPart = 3, 4)
+  for (let part = 1; part <= 4; part++) {
+    for (let j = 0; j <= 1; j++) {
+      const tFrac = j;
+      for (let i = 0; i <= cols; i++) {
+        const u = i / cols;
+        vertices[vCur++] = u;
+        vertices[vCur++] = tFrac;
+        vertices[vCur++] = part;
+      }
     }
   }
 
   const capTris = cols * rows * 2;
-  const skirtTris = cols * 2;
+  const skirtTris = cols * 8;
   const indices = new Uint16Array((capTris + skirtTris) * 3);
   let iCur = 0;
   const stride = cols + 1;
@@ -196,17 +314,20 @@ export function buildVolumeTemplateGeometry(gridU = 32, gridV = 24) {
     }
   }
 
-  for (let i = 0; i < cols; i++) {
-    const a = capVerts + i;
-    const b = a + 1;
-    const c = a + stride;
-    const d = c + 1;
-    indices[iCur++] = a;
-    indices[iCur++] = b;
-    indices[iCur++] = d;
-    indices[iCur++] = a;
-    indices[iCur++] = d;
-    indices[iCur++] = c;
+  for (let part = 0; part < 4; part++) {
+    const partBase = capVerts + part * skirtVerts;
+    for (let i = 0; i < cols; i++) {
+      const a = partBase + i;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      indices[iCur++] = a;
+      indices[iCur++] = b;
+      indices[iCur++] = d;
+      indices[iCur++] = a;
+      indices[iCur++] = d;
+      indices[iCur++] = c;
+    }
   }
 
   return { vertices, indices, indexCount: indices.length };
@@ -222,8 +343,8 @@ export class InstancedSensorVolume {
    * @param {object} options.atlas Instance `SensorVisibilityAtlas`.
    * @param {object} options.metadata Instance `SensorMetadataTexture`.
    * @param {Function} options.getSensors Retourne les senseurs actifs (ordre = lignes de `metadata`).
-   * @param {number} [options.gridU=32]
-   * @param {number} [options.gridV=24]
+   * @param {number} [options.gridU=128]
+   * @param {number} [options.gridV=48]
    * @param {boolean} [options.show=true]
    */
   constructor(options = {}) {
@@ -237,8 +358,8 @@ export class InstancedSensorVolume {
     this._metadata = options.metadata;
     this._getSensors =
       typeof options.getSensors === "function" ? options.getSensors : () => [];
-    this._gridU = options.gridU || 32;
-    this._gridV = options.gridV || 24;
+    this._gridU = options.gridU || 128;
+    this._gridV = options.gridV || 48;
     this.show = options.show !== false;
 
     this._cameraHi = new Cartesian3();
@@ -253,6 +374,8 @@ export class InstancedSensorVolume {
     this._shaderProgram = null;
     this._renderState = null;
     this._drawCommand = null;
+    this._depthDrawCommand = null;
+    this._depthRenderState = null;
     this._indexCount = 0;
     this._destroyed = false;
   }
@@ -316,9 +439,12 @@ export class InstancedSensorVolume {
     const Cesium = getCesium();
     const {
       BlendingState,
+      BoundingSphere,
       Buffer,
       BufferUsage,
+      Cartesian3,
       ComponentDatatype,
+      DepthFunction,
       DrawCommand,
       IndexDatatype,
       Matrix4,
@@ -364,8 +490,45 @@ export class InstancedSensorVolume {
       attributeLocations: { a_uvPart: 0 },
     });
 
-    this._renderState = RenderState.fromCache({
+    const uniformMap = {
+      u_atlasTex: () => this._atlas.getCesiumTexture(),
+      u_metadataTex: () => this._metadata.getCesiumTexture(),
+      u_cameraHi: () => this._cameraHi,
+      u_cameraLo: () => this._cameraLo,
+      u_atlasTexelSize: () => 1.0 / Math.max(1, this._atlas.size),
+    };
+
+    // Depth-only pre-pass: writes the closest volume surface to the depth buffer
+    // without drawing color, so overlapping transparent faces never double-blend.
+    this._depthRenderState = RenderState.fromCache({
       depthTest: { enabled: true },
+      depthMask: true,
+      colorMask: { red: false, green: false, blue: false, alpha: false },
+      cull: { enabled: false },
+    });
+
+    this._depthDrawCommand = new DrawCommand({
+      owner: this,
+      modelMatrix: Matrix4.IDENTITY,
+      boundingVolume: new BoundingSphere(Cartesian3.ZERO, 1e8),
+      primitiveType: PrimitiveType.TRIANGLES,
+      vertexArray: this._vertexArray,
+      count: this._indexCount,
+      instanceCount: 0,
+      shaderProgram: this._shaderProgram,
+      renderState: this._depthRenderState,
+      pass: Pass.TRANSLUCENT,
+      cull: false,
+      occlude: false,
+      uniformMap,
+    });
+
+    // Color pass: draws only pixels matching the frontmost depth (LESS_OR_EQUAL).
+    this._renderState = RenderState.fromCache({
+      depthTest: {
+        enabled: true,
+        func: DepthFunction?.LESS_OR_EQUAL ?? 0x0203,
+      },
       depthMask: false,
       cull: { enabled: false },
       blending: BlendingState.ALPHA_BLEND,
@@ -374,6 +537,7 @@ export class InstancedSensorVolume {
     this._drawCommand = new DrawCommand({
       owner: this,
       modelMatrix: Matrix4.IDENTITY,
+      boundingVolume: new BoundingSphere(Cartesian3.ZERO, 1e8),
       primitiveType: PrimitiveType.TRIANGLES,
       vertexArray: this._vertexArray,
       count: this._indexCount,
@@ -384,13 +548,7 @@ export class InstancedSensorVolume {
       cull: false,
       occlude: false,
       pickId: "v_pickColor",
-      uniformMap: {
-        u_atlasTex: () => this._atlas.getCesiumTexture(),
-        u_metadataTex: () => this._metadata.getCesiumTexture(),
-        u_cameraHi: () => this._cameraHi,
-        u_cameraLo: () => this._cameraLo,
-        u_atlasTexelSize: () => 1.0 / Math.max(1, this._atlas.size),
-      },
+      uniformMap,
     });
   }
 
@@ -465,6 +623,10 @@ export class InstancedSensorVolume {
     this._cameraLo.y = this._scratchLo[1];
     this._cameraLo.z = this._scratchLo[2];
 
+    if (passes.render) {
+      this._depthDrawCommand.instanceCount = sensors.length;
+      frameState.commandList.push(this._depthDrawCommand);
+    }
     this._drawCommand.instanceCount = sensors.length;
     frameState.commandList.push(this._drawCommand);
   }
@@ -479,6 +641,8 @@ export class InstancedSensorVolume {
     this._vertexArray = null;
     this._shaderProgram = null;
     this._drawCommand = null;
+    this._depthDrawCommand = null;
+    this._depthRenderState = null;
     this._renderState = null;
   }
 

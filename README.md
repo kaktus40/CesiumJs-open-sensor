@@ -1,4 +1,4 @@
-# CesiumJs-open-sensor (`cesiumjs-open-sensor` v2.2.0)
+# CesiumJs-open-sensor (`cesiumjs-open-sensor` v2.3.0)
 
 [![npm version](https://img.shields.io/npm/v/cesiumjs-open-sensor.svg)](https://www.npmjs.com/package/cesiumjs-open-sensor)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE.md)
@@ -47,16 +47,17 @@ Reproducible via `npm run benchmark` ([`docs/benchmarks/v1-vs-v2-gpgpu.md`](docs
 ## Key Features
 
 - **Multi-tier GPGPU compute backends:** **WebGPU Compute (WGSL)** when available on hardware GPU, automatic fallback to **WebGL2 GPGPU (GLSL ES 300)** or exact **CPU**, with explicit override (`backend: "auto" | "webgpu" | "webgl2" | "cpu"`) and live switching (`await manager.setBackend(...)`).
-- **11 Sensor & RF Antenna Factories (`DetailedSensor`):**
-  - Generic volumes: `conic`, `rectangular`, `new DetailedSensor({ pattern, projection })`
+- **16 Sensor & RF Antenna Factories (`DetailedSensor`):**
+  - Generic & spherical volumes: `conic` (with optional `minimumClockAngle`/`maximumClockAngle` wedge), `rectangular`, `elliptical`, `fanBeam` / `sar`, `torus`, `lidar`, `dome`, `scanningPair` (Field of Regard + animated Field of View), `new DetailedSensor({ pattern, projection })`
   - RF antennas: `antenna` (sectoral panel), `omni` (360° octahedral), `beamforming` (5G sweeping envelope), `parabolic` (point-to-point / satellite), `bidirectional` (back-to-back / tunnel), `yagi`, `cardioid` (`> 180°` with rear null), and `fromRadiationPattern` (manufacturer H + V tables, MSI/NSMA style).
 - **Anti-overdraw deferred ground rendering:** Clustered 16×16 `PostProcessStage` over `depthTexture` + `globeDepthTexture` supporting **footprint**, **exact contour**, **$N$-coverage heatmap**, and **viewshed**.
 - **Instanced volumetric envelopes:** `InstancedSensorVolume` rendered in **1 `DrawCommand`**, physical `r²` attenuation, and native `scene.pick()` support.
-- **GPGPU Spatial Analysis:**
+- **GPGPU Spatial & Volumetric Analysis:**
   - `await manager.queryVisibilityBatch(targets)` (up to 50,000+ async pairs)
   - `await sensor.viewOf(target)` (direct VRAM Mega-Atlas lookup, no CPU mirror required)
+  - `await sensor.computeVolume()` / `await manager.computeSensorVolume(sensor)` (theoretical, visible, and occluded volume in $\text{m}^3$ from the VRAM Mega-Atlas)
   - `await manager.analyzeShadowZones(polygon, { height, resolution })` (raster map + vectorized shadow-zone polygons with interior holes, including terrain & all occluders)
-- **CZML v2 integration:** `openSensor_sensor` and `openSensor_manager` schemas.
+- **CZML v2 & Legacy AGI Integration:** `openSensor_sensor`, `openSensor_manager`, plus compatibility updaters for `agi_conicSensor`, `agi_rectangularSensor`, `agi_torusSensor`, and `agi_customPatternSensor`.
 - **3D Scene only:** Clean no-op short-circuit in `2D`, `COLUMBUS_VIEW`, and `MORPHING` modes.
 
 ---
@@ -105,19 +106,70 @@ const batch = await manager.queryVisibilityBatch([targetA, targetB]);
 
 ### Mapping from Cesium ion SDK / `cesium-sensors` v1
 
-| Legacy / ion SDK Concept           | `cesiumjs-open-sensor` v2 Equivalent                                                                |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `ConicSensor`                      | `DetailedSensor.conic(...)`                                                                         |
-| `RectangularSensor`                | `DetailedSensor.rectangular(...)`                                                                   |
-| `CustomPatternSensor`              | `DetailedSensor.fromRadiationPattern(...)` or `new DetailedSensor({ pattern, projection })`         |
-| `Viewshed` / ground footprint      | `SensorManager` with `RENDER_MODE.VIEWSHED`, `HEATMAP`, `FOOTPRINT`, or `CONTOUR`                   |
-| Point / polygon visibility queries | `sensor.viewOf(target)`, `manager.queryVisibilityBatch(targets)`, `manager.analyzeShadowZones(...)` |
-| CZML sensor packets                | `openSensor_sensor` and `openSensor_manager` schemas                                                |
+| Legacy / ion SDK Concept            | `cesiumjs-open-sensor` v2 Equivalent                                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `ConicSensor` (full or clock wedge) | `DetailedSensor.conic({ outerHalfAngle, minimumClockAngle, maximumClockAngle })`                                    |
+| `RectangularSensor`                 | `DetailedSensor.rectangular(...)`                                                                                   |
+| `TorusSensor`                       | `DetailedSensor.torus(...)`                                                                                         |
+| `CustomPatternSensor`               | `DetailedSensor.fromRadiationPattern(...)` or `new DetailedSensor({ pattern })`                                     |
+| `Viewshed` / ground footprint       | `SensorManager` with `RENDER_MODE.VIEWSHED`, `HEATMAP`, `FOOTPRINT`, or `CONTOUR`                                   |
+| Point / polygon / volume queries    | `sensor.viewOf(target)`, `manager.queryVisibilityBatch()`, `sensor.computeVolume()`, `manager.analyzeShadowZones()` |
+| CZML sensor packets                 | `openSensor_sensor`, `openSensor_manager`, and legacy `agi_*` compatibility                                         |
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart LR
+  S["DetailedSensor (16+ Factories / CZML)"] --> M["SensorManager"]
+  T["cesiumjs-gdal-gpu-tiler (Terrain + 3D Tiles)"] --> M
+  M --> K["GPGPU Kernels (DF64 Ellipsoid + Hi-Z Terrain + LBVH 3D Tiles)"]
+  K --> A["2D RGBA8 Mega-Atlas (16 MiB VRAM)"]
+  A --> R1["InstancedSensorVolume (2-Pass Depth + Color)"]
+  A --> R2["SensorDeferredStage (Footprint / Viewshed / Heatmap)"]
+  A --> Q["Queries (viewOf, queryVisibilityBatch, analyzeShadowZones, computeVolume)"]
+```
+
+---
+
+## 100% Self-Hosted Stack (`cesiumjs-gdal-gpu-tiler` + `cesiumjs-open-sensor`)
+
+Pair `cesiumjs-open-sensor` with your own self-hosted 1 m `quantized-mesh-1.0` terrain and OGC 3D Tiles 1.1 buildings generated by **[`cesiumjs-gdal-gpu-tiler`](https://github.com/kaktus40/cesiumjs-gdal-gpu-tiler)**—with **zero Cesium ion dependency**.
+
+See the full integration guide & screenshots in **[Self-Hosted Stack Guide](docs/self-hosted-stack.md)** and the full visual gallery of all 17 sensor configurations in **[Sensor Catalog & Volume Guide](docs/sensor-catalog.md)**.
+
+---
+
+## Deferred Ground Rendering Modes (`RENDER_MODE`)
+
+[`SensorDeferredStage`](src/render/SensorDeferredStage.js) projects the VRAM Mega-Atlas onto the real 3D scene depth (`globe + terrain + 3D Tiles + entities`) in a single 16×16 clustered `PostProcessStage`:
+
+| Mode                                    | Visual Behavior                                                                                                                                                                                                                                                                                                           | Typical Use Case                                                              |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| **`RENDER_MODE.FOOTPRINT`** _(default)_ | Colors only the **visible ground** reached by each sensor using its own `sensor.color` and radial $r^2$ attenuation (`attenuationRadius`). Occluded areas behind obstacles remain uncolored. Enable `showIntersection: true` to draw crisp boundary & occlusion contour lines (`intersectionColor`, `intersectionWidth`). | Individual beam footprints, RF sector coverage, and range/contour inspection. |
+| **`RENDER_MODE.VIEWSHED`**              | Binary **visible vs. occluded** visibility map aggregated across all active sensors: **green** where at least one sensor has line-of-sight, **red** where the point lies inside a sensor's geometric volume but is blocked by terrain, buildings, or entities.                                                            | Security, surveillance, line-of-sight validation, and shadow-zone inspection. |
+| **`RENDER_MODE.HEATMAP`**               | **N-coverage density** (`coverageCount / heatmapMax`): colors each pixel by how many sensors see it simultaneously using a thermal color ramp.                                                                                                                                                                            | Multi-tower 5G/RF network planning, overlap & redundancy analysis.            |
+
+|     `RENDER_MODE.FOOTPRINT` (with `showIntersection`)     | `RENDER_MODE.VIEWSHED` (Green = Visible, Red = Occluded) |      `RENDER_MODE.HEATMAP` (N-Coverage Density)       |
+| :-------------------------------------------------------: | :------------------------------------------------------: | :---------------------------------------------------: |
+| ![Footprint mode](docs/screenshots/pylones-footprint.png) | ![Viewshed mode](docs/screenshots/catalog-viewshed.png)  | ![Heatmap mode](docs/screenshots/pylones-heatmap.png) |
+
+```js
+// Switch rendering modes at runtime without rebuilding any geometry
+manager.setRenderMode(RENDER_MODE.VIEWSHED);
+// or:
+manager.renderMode = RENDER_MODE.HEATMAP;
+manager.heatmapMax = 6;
+```
 
 ---
 
 ## Documentation (Markdown, PDF A4 & JSDoc)
 
+- [Beginner-Friendly Developer Guide (English)](docs/developer-guide.md)
+- [Sensor Catalog & Volumetric Analysis (English)](docs/sensor-catalog.md)
+- [Self-Hosted Stack Guide (`cesiumjs-gdal-gpu-tiler`)](docs/self-hosted-stack.md)
 - [Architecture, Algorithms & Maintenance Guide](docs/architecture-et-algorithmes.md) ([PDF](docs/architecture-et-algorithmes.pdf))
 - [Public V2 API Reference](docs/api/open-sensor-api.md) ([PDF](docs/api/open-sensor-api.pdf))
 - [CZML V2 Schema (`openSensor_sensor`, `openSensor_manager`)](docs/api/czml-schema.md) ([PDF](docs/api/czml-schema.pdf))

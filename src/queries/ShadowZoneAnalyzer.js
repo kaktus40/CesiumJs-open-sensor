@@ -911,6 +911,8 @@ export async function analyzeShadowZonesOnManager(
       totalAreaM2,
       visibleAreaM2,
       shadowAreaM2,
+      occludedAreaM2: occludedCells * cellAreaM2,
+      outOfRangeAreaM2: outOfRangeCells * cellAreaM2,
       coverageRatio: totalCells > 0 ? visibleCells / totalCells : 0.0,
       shadowRatio: totalCells > 0 ? shadowCells / totalCells : 0.0,
       occludedByBreakdown,

@@ -190,3 +190,37 @@ Prend automatiquement en compte **tous les occulteurs actifs** sur le `SensorMan
 | Atténuation `r²` par shader custom local                       | Utiliser directement `attenuationRadius` sur `DetailedSensor` / `DetailedSensorGraphics`.   |
 | Occlusion 3D Tiles par proxies OBB/sphères                     | Remplacée par `manager.attachTileset(tileset)` (extraction exacte `b3dm`/`glb` → LBVH GPU). |
 | Modes 2D / Columbus / Morphing                                 | Désactivés proprement sans erreur (scène 3D uniquement).                                    |
+
+---
+
+## 6. Extended Sensor Catalog & Volumetric Analysis (v2.3+, English Reference)
+
+### Extended `DetailedSensor` Factories
+
+All factories below run natively on the GPU Mega-Atlas (`InstancedSensorVolume`, `SensorDeferredStage`, `queryVisibilityBatch`, `viewOf`, `analyzeShadowZones`, and `computeVolume`):
+
+- **`DetailedSensor.conic({ outerHalfAngle, innerHalfAngle, minimumClockAngle, maximumClockAngle, zMax, ... })`**: Supports full cones and partial azimuthal clock wedges (`0 < max - min <= 2π`).
+- **`DetailedSensor.elliptical({ xHalfAngle, yHalfAngle, samples = 64, zMax, ... })`**: Smooth elliptical cone cross-section.
+- **`DetailedSensor.fanBeam(options)` / `DetailedSensor.sar(options)`**: Narrow-azimuth, wide-elevation fan-beam / SAR swath (`horizontalHalfAngle`, `verticalHalfAngle`, `innerVerticalHalfAngle`, `azimuth`, `tilt`).
+- **`DetailedSensor.torus({ verticalHalfAngle, elevationMin, elevationMax, minimumClockAngle, maximumClockAngle, zMax, ... })`**: 360° or sectorial torus spanning `elevation ∈ (-π/2, π/2)` around the local equatorial plane (octahedral projection, compatible with `TorusSensor`).
+- **`DetailedSensor.lidar({ lowerHalfAngle, upperHalfAngle, minimumClockAngle, maximumClockAngle, zMax, ... })`**: 3D LiDAR scanner (`[-lowerHalfAngle, +upperHalfAngle]` vertical FOV, octahedral projection).
+- **`DetailedSensor.dome({ outerHalfAngle = π/2, innerHalfAngle = 0, zMax, ... })`**: Hemispherical, wide-angle, or full-sphere (`outerHalfAngle ∈ (0, π]`, octahedral projection).
+- **`DetailedSensor.scanningPair({ origin, azimuth, tilt, fovHorizontalHalfAngle, fovVerticalHalfAngle, forVerticalHalfAngle, zMax, ... })`**: Returns `{ fieldOfRegard, fieldOfView, updateScan(azimuth, tilt), destroy() }` for rotating radars or gimbals.
+
+### Occluded Sensor Volume Calculation (`m³`)
+
+```js
+const stats = await sensor.computeVolume();
+// or via manager:
+const mgrStats = await manager.computeSensorVolume(sensor, {
+  flushDirty: true,
+});
+// {
+//   theoreticalVolume,   // Unoccluded geometric volume (m³)
+//   visibleVolume,       // Unoccluded free volume after GPU occlusion (m³)
+//   occludedVolume,      // Blocked volume = theoreticalVolume - visibleVolume (m³)
+//   occludedRatio,       // occludedVolume / theoreticalVolume in [0, 1]
+//   texelCount,          // In-pattern atlas texels integrated
+//   occludedTexelCount,  // Occluded in-pattern texels
+// }
+```

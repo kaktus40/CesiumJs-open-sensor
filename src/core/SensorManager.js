@@ -32,6 +32,7 @@ import {
   GpuVisibilityQuery,
   OCCLUDED_BY_LABEL,
 } from "../queries/GpuVisibilityQuery.js";
+import { computeSensorVolumeFromAtlas } from "../queries/SensorVolumeCalculator.js";
 import { analyzeShadowZonesOnManager } from "../queries/ShadowZoneAnalyzer.js";
 import { InstancedSensorVolume } from "../render/InstancedSensorVolume.js";
 import {
@@ -271,7 +272,61 @@ export class SensorManager {
   set renderMode(mode) {
     if (this._deferredStage) {
       this._deferredStage.renderMode = mode;
+      this._scene?.requestRender?.();
     }
+  }
+
+  /**
+   * Sets the deferred ground rendering mode (`RENDER_MODE`).
+   *
+   * @param {string} mode
+   */
+  setRenderMode(mode) {
+    this.renderMode = mode;
+  }
+
+  /**
+   * Dynamically adjusts each sensor's atlas LOD tier (`0`=256, `1`=128, `2`=64)
+   * based on distance from the camera, preserving VRAM budget at scale.
+   *
+   * @param {object} [options]
+   * @param {number} [options.highResDistance=5000] Distance threshold (m) for Tier 0.
+   * @param {number} [options.midResDistance=20000] Distance threshold (m) for Tier 1.
+   * @returns {number} Number of sensors whose LOD tier changed.
+   */
+  updateDynamicLod(options = {}) {
+    if (this._destroyed || !this._scene?.camera?.positionWC) {
+      return 0;
+    }
+    const cam = this._scene.camera.positionWC;
+    const highDist =
+      options.highResDistance !== undefined ? options.highResDistance : 5000.0;
+    const midDist =
+      options.midResDistance !== undefined ? options.midResDistance : 20000.0;
+
+    let resized = 0;
+    for (let i = 0; i < this._sensors.length; i++) {
+      const s = this._sensors[i];
+      if (!s || s.isDestroyed?.()) {
+        continue;
+      }
+      const d = Math.hypot(
+        s.origin.x - cam.x,
+        s.origin.y - cam.y,
+        s.origin.z - cam.z,
+      );
+      const targetLod = d <= highDist ? 0 : d <= midDist ? 1 : 2;
+      if (s.lod !== targetLod) {
+        s.lod = targetLod;
+        this._atlas.resize(s, targetLod);
+        resized++;
+      }
+    }
+    if (resized > 0) {
+      this._syncMetadata();
+      this._scene?.requestRender?.();
+    }
+    return resized;
   }
 
   get heatmapMax() {
@@ -797,6 +852,67 @@ export class SensorManager {
       hitDistance: res.hitDistance[0],
       backend: res.backend,
     };
+  }
+
+  /**
+   * Computes theoretical, visible (unoccluded), and occluded volumes (in m³)
+   * for a registered sensor from its VRAM Mega-Atlas page.
+   *
+   * @param {object} sensor `DetailedSensor` instance.
+   * @param {object} [options]
+   * @param {boolean} [options.flushDirty=true]
+   * @param {object} [options.time]
+   * @param {"webgpu"|"webgl2"|"cpu"} [options.forceBackend]
+   * @returns {Promise<object|null>}
+   */
+  async computeSensorVolume(sensor, options = {}) {
+    if (this._destroyed || !sensor || !this._sensors.includes(sensor)) {
+      return null;
+    }
+    if (options.flushDirty !== false) {
+      await this.updateDirtyPages({
+        time: options.time,
+        forceBackend: options.forceBackend,
+      });
+    }
+    const page = this._atlas.getPage(sensor);
+    if (!page) {
+      return null;
+    }
+
+    const pageSize = page.width;
+    let rgbaBytes = page.cpuMirror || null;
+    if (!rgbaBytes) {
+      const gl = this._scene?.context?._gl;
+      const tex = this._atlas.getCesiumTexture();
+      const glTex = tex?._texture;
+      if (gl && glTex) {
+        const fbo = gl.createFramebuffer();
+        const prevReadFbo = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fbo);
+        gl.framebufferTexture2D(
+          gl.READ_FRAMEBUFFER,
+          gl.COLOR_ATTACHMENT0,
+          gl.TEXTURE_2D,
+          glTex,
+          0,
+        );
+        try {
+          rgbaBytes = await this._readback.readWebGl2Framebuffer(gl, {
+            x: page.x,
+            y: page.y,
+            width: pageSize,
+            height: page.height,
+            framebuffer: fbo,
+          });
+        } finally {
+          gl.bindFramebuffer(gl.READ_FRAMEBUFFER, prevReadFbo);
+          gl.deleteFramebuffer(fbo);
+        }
+      }
+    }
+
+    return computeSensorVolumeFromAtlas(sensor, rgbaBytes, pageSize);
   }
 
   /**

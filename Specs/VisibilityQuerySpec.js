@@ -323,4 +323,61 @@ describe("Lot L6 — GpuVisibilityQuery, viewOf() & SensorManager", () => {
     manager.destroy();
     sensors.forEach((s) => s.destroy());
   });
+
+  it("computes theoretical, visible, and occluded volume accurately from the Mega-Atlas", async function () {
+    const { Cartesian3, Matrix4 } = getCesium();
+    const sensor = DetailedSensor.conic({
+      id: "vol-conic",
+      outerHalfAngle: Math.PI / 6,
+      zMax: 100.0,
+      modelMatrix: Matrix4.IDENTITY,
+    });
+
+    const standalone = await sensor.computeVolume({ resolution: 64 });
+    assert.ok(standalone);
+    assert.equal(standalone.occludedVolume, 0);
+    assert.ok(standalone.theoreticalVolume > 0);
+    // Volume exact d'un cône de hauteur H=100 et demi-angle 30° : (π/3) * H^3 * tan²(30°) ≈ 34906.6 m³
+    const exactConeVol =
+      (Math.PI / 3) * Math.pow(100, 3) * Math.pow(Math.tan(Math.PI / 6), 2);
+    assert.ok(
+      Math.abs(standalone.theoreticalVolume - exactConeVol) / exactConeVol <
+        0.05,
+    );
+
+    const manager = new SensorManager(null, {
+      backend: "cpu",
+      ellipsoid: false,
+    });
+    const wall = {
+      id: "wall-box",
+      box: { dimensions: new Cartesian3(200, 200, 10) },
+      position: new Cartesian3(0, 0, 50),
+    };
+    manager.addOccluder(wall);
+    manager.add(sensor);
+
+    const occluded = await manager.computeSensorVolume(sensor, {
+      forceBackend: "cpu",
+    });
+    assert.ok(occluded);
+    assert.ok(occluded.occludedVolume > 0);
+    assert.ok(occluded.visibleVolume < occluded.theoreticalVolume);
+    assert.ok(occluded.occludedRatio > 0.5 && occluded.occludedRatio <= 1.0);
+
+    // Dynamic LOD resizing based on camera distance
+    manager._scene = {
+      camera: { positionWC: new Cartesian3(0, 0, 100) },
+      requestRender() {},
+    };
+    const resized = manager.updateDynamicLod({
+      highResDistance: 500,
+      midResDistance: 2000,
+    });
+    assert.equal(resized, 1);
+    assert.equal(sensor.lod, 0);
+
+    manager.destroy();
+    sensor.destroy();
+  });
 });

@@ -291,6 +291,8 @@ describe("ShadowZoneAnalyzer — SensorManager.analyzeShadowZones()", () => {
 
     expect(res.summary.visibleCells).toBeGreaterThan(5);
     expect(res.summary.shadowCells).toBeGreaterThan(100);
+    expect(res.summary.occludedAreaM2 >= 0).toBe(true);
+    expect(res.summary.outOfRangeAreaM2).toBeGreaterThan(0);
     expect(res.shadowZones.length).toBe(1);
     expect(res.shadowZones[0].holes.length).toBe(1);
     expect(res.shadowZones[0].holes[0].length).toBeGreaterThan(3);

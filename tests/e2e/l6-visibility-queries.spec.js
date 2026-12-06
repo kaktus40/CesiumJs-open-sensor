@@ -588,4 +588,112 @@ test.describe("Lot L6 — Requêtes GPGPU (queryVisibilityBatch + viewOf + reque
     expect(report.highOccluded).toBeLessThan(report.lowOccluded);
     expect(report.highCoverageRatio).toBeGreaterThan(report.lowCoverageRatio);
   });
+
+  test("calcule le volume théorique, visible et occulté sur WebGL2 réel et valide torus/lidar/elliptical/sar", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.addScriptTag({
+      url: "/node_modules/cesium/Build/Cesium/Cesium.js",
+    });
+    const report = await page.evaluate(async () => {
+      window.CESIUM_BASE_URL = "/node_modules/cesium/Build/Cesium/";
+      const { Cartesian3, Matrix4, Transforms, Viewer } = window.Cesium;
+      const { configureCesium, DetailedSensor, SensorManager } =
+        await import("/src/index.js");
+      configureCesium(window.Cesium);
+
+      const container = document.createElement("div");
+      container.style.width = "320px";
+      container.style.height = "240px";
+      document.body.appendChild(container);
+      const viewer = new Viewer(container, {
+        animation: false,
+        timeline: false,
+        baseLayerPicker: false,
+        geocoder: false,
+        homeButton: false,
+        sceneModePicker: false,
+        navigationHelpButton: false,
+        fullscreenButton: false,
+      });
+
+      const origin = Cartesian3.fromDegrees(5.0, 45.0, 100.0);
+      const enu = Transforms.eastNorthUpToFixedFrame(origin);
+      const manager = new SensorManager(viewer.scene, {
+        backend: "webgl2",
+        ellipsoid: false,
+      });
+      await manager.initializeGpu();
+
+      const conic = DetailedSensor.conic({
+        id: "e2e-vol-conic",
+        outerHalfAngle: Math.PI / 6,
+        zMax: 120.0,
+        modelMatrix: enu,
+      });
+      const wall = {
+        id: "e2e-vol-wall",
+        box: { dimensions: new Cartesian3(240, 240, 10) },
+        position: Matrix4.multiplyByPoint(
+          enu,
+          new Cartesian3(0, 0, 60),
+          new Cartesian3(),
+        ),
+      };
+      manager.addOccluder(wall);
+      manager.add(conic);
+
+      const vol = await manager.computeSensorVolume(conic, {
+        forceBackend: "webgl2",
+      });
+
+      const torus = DetailedSensor.torus({
+        id: "e2e-torus",
+        zMax: 500,
+        modelMatrix: enu,
+      });
+      const lidar = DetailedSensor.lidar({
+        id: "e2e-lidar",
+        zMax: 200,
+        modelMatrix: enu,
+      });
+      const elliptical = DetailedSensor.elliptical({
+        id: "e2e-elliptical",
+        xHalfAngle: 0.4,
+        yHalfAngle: 0.2,
+        zMax: 300,
+        modelMatrix: enu,
+      });
+      const sar = DetailedSensor.sar({
+        id: "e2e-sar",
+        zMax: 400,
+        modelMatrix: enu,
+      });
+      manager.add(torus);
+      manager.add(lidar);
+      manager.add(elliptical);
+      manager.add(sar);
+      await manager.updateDirtyPages({ forceBackend: "webgl2" });
+
+      const glError = viewer.scene.context._gl.getError();
+      manager.destroy();
+      [conic, torus, lidar, elliptical, sar].forEach((s) => s.destroy());
+      viewer.destroy();
+
+      return {
+        glError,
+        theoreticalVolume: vol?.theoreticalVolume || 0,
+        visibleVolume: vol?.visibleVolume || 0,
+        occludedVolume: vol?.occludedVolume || 0,
+        occludedRatio: vol?.occludedRatio || 0,
+      };
+    });
+
+    expect(report.glError).toBe(0);
+    expect(report.theoreticalVolume).toBeGreaterThan(0);
+    expect(report.occludedVolume).toBeGreaterThan(0);
+    expect(report.visibleVolume).toBeLessThan(report.theoreticalVolume);
+    expect(report.occludedRatio).toBeGreaterThan(0.5);
+  });
 });

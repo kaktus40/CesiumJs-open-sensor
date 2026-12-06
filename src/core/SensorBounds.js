@@ -31,18 +31,33 @@ export function computeSensorBounds(pattern, zMin, zMax, maxRadius) {
     throw new Error("zMax must be a finite number greater than zMin.");
   }
 
-  const tanMin = Math.tan(pattern.elevationMin);
-  const sinMin = Math.sin(pattern.elevationMin);
-  let radius = zMax / Math.max(tanMin, EPSILON);
-  if (Number.isFinite(maxRadius) && maxRadius > 0.0) {
-    radius = Math.min(radius, maxRadius);
+  const isSpherical = pattern.elevationMin <= 0.0;
+  let radius;
+  let maxDistance;
+  if (isSpherical) {
+    radius =
+      Number.isFinite(maxRadius) && maxRadius > 0.0
+        ? Math.min(maxRadius, zMax)
+        : zMax;
+    maxDistance = radius;
+  } else {
+    const tanMin = Math.tan(pattern.elevationMin);
+    const sinMin = Math.sin(pattern.elevationMin);
+    radius = zMax / Math.max(tanMin, EPSILON);
+    if (Number.isFinite(maxRadius) && maxRadius > 0.0) {
+      radius = Math.min(radius, maxRadius);
+    }
+    maxDistance = Math.min(
+      zMax / Math.max(sinMin, EPSILON),
+      Math.hypot(radius, zMax),
+    );
   }
-  const maxDistance = Math.min(
-    zMax / Math.max(sinMin, EPSILON),
-    Math.hypot(radius, zMax),
-  );
-  const centerZ = 0.5 * (minZ + zMax);
-  const halfHeight = 0.5 * (zMax - minZ);
+  const boundMinZ =
+    pattern.elevationMin < 0.0
+      ? Math.max(-radius, radius * Math.sin(pattern.elevationMin))
+      : minZ;
+  const centerZ = 0.5 * (boundMinZ + zMax);
+  const halfHeight = 0.5 * (zMax - boundMinZ);
   const boundingSphereRadius = Math.hypot(radius, halfHeight);
 
   return Object.freeze({
@@ -53,7 +68,7 @@ export function computeSensorBounds(pattern, zMin, zMax, maxRadius) {
     radius,
     maxDistance,
     boundingSphereRadius,
-    minimum: Object.freeze({ x: -radius, y: -radius, z: minZ }),
+    minimum: Object.freeze({ x: -radius, y: -radius, z: boundMinZ }),
     maximum: Object.freeze({ x: radius, y: radius, z: zMax }),
   });
 }
