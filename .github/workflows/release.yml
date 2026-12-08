@@ -5,13 +5,20 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      publish_npm:
+        description: "Publish package to npm via Trusted Publishing (OIDC)"
+        required: false
+        default: false
+        type: boolean
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -21,6 +28,18 @@ jobs:
         with:
           node-version: "24"
           cache: "npm"
+
+      - name: Verify tag matches package.json version
+        if: github.ref_type == 'tag'
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          EXPECTED_TAG="v${PKG_VERSION}"
+          if [ "$TAG_NAME" != "$EXPECTED_TAG" ]; then
+            echo "::error::Tag ${TAG_NAME} does not match package.json version ${PKG_VERSION} (expected ${EXPECTED_TAG})."
+            exit 1
+          fi
 
       - name: Install dependencies
         run: npm ci
@@ -52,3 +71,47 @@ jobs:
               --title "$TAG_NAME" \
               --generate-notes
           fi
+
+  publish-npm:
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_npm)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Ensure npm supports OIDC Trusted Publishing (>= 11.5.1)
+        run: |
+          NPM_VERSION=$(npm --version)
+          if ! node -e "const [maj, min, pat] = process.argv[1].split('.').map(Number); process.exit(maj > 11 || (maj === 11 && (min > 5 || (min === 5 && pat >= 1))) ? 0 : 1);" "$NPM_VERSION"; then
+            npm install -g npm@latest
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Publish to npm via Trusted Publishing (OIDC)
+        run: |
+          PKG_NAME=$(node -p "require('./package.json').name")
+          PKG_VERSION=$(node -p "require('./package.json').version")
+
+          if npm view "${PKG_NAME}@${PKG_VERSION}" version >/dev/null 2>&1; then
+            echo "::notice::${PKG_NAME}@${PKG_VERSION} is already published on npm; skipping."
+            exit 0
+          fi
+
+          NPM_TAG="latest"
+          case "$PKG_VERSION" in
+            *-*) NPM_TAG="next" ;;
+          esac
+
+          npm publish --provenance --access public --tag "${NPM_TAG}"
