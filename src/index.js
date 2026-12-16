@@ -41,6 +41,11 @@ export {
   isPrimitiveCollection,
 } from "./gpu/Tiles3DOcclusionGpu.js";
 export { GpuVisibilityQuery } from "./queries/GpuVisibilityQuery.js";
+export {
+  LOS_MODE,
+  LineOfSightAnalysis,
+  generateSectorTargets,
+} from "./queries/LineOfSightAnalysis.js";
 export { computeSensorVolumeFromAtlas } from "./queries/SensorVolumeCalculator.js";
 export {
   SHADOW_HEIGHT_REFERENCE,

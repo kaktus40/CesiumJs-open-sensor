@@ -19,7 +19,8 @@ Every feature, refactor, or fix **MUST** satisfy all gates below **before** any 
   - `src/render/` — `PostProcessStage` deferred viewshed/heatmap/footprint rendering, screen-tile clustering, instanced volume rendering.
   - `src/queries/` — async GPU visibility queries, volume calculator, shadow zone analyzer, line-of-sight analysis.
   - `src/dataSources/` — CesiumJS `Entity` graphics/visualizer and CZML processors.
-  - `src/cesium.js` (and any CesiumJS version adapter) — strict isolation of CesiumJS global/private APIs.
+  - `src/cesium.js` and `src/cesiumAdapter.js` — strict isolation of CesiumJS global/private APIs and resource/URL resolution.
+- **Strict Separation of Concerns (SoC)**: each module must own a single, well-defined layer of responsibility. Never mix transport/URL-scheme resolution, CesiumJS resource hooks, UI/DOM logic, or serialization concerns into GPU/compute, occlusion, or rendering modules (for example, all `Cesium.Resource` / URL fetching belongs in `src/cesiumAdapter.js`, never inside `src/gpu/*`, `src/render/*`, or `src/queries/*`).
 - **Module-level header comment**: every source file must start with a concise header comment (`@module ...`) explaining its purpose, its role in the data/rendering pipeline, and its key design decisions/invariants.
 - **Comprehensive JSDoc & Type Declarations (`/** ... */`)**:
   - Every exported function, class, interface, type, enum, and non-trivial internal helper/field must have a JSDoc comment specifying intent, inputs/outputs, units (meters, radians, degrees, bytes, milliseconds, ECEF/RTC coordinates, zoom/LOD tiers), and important invariants (e.g., `DF64` split precision, `RGBA8` 24+8-bit atlas encoding, WebGPU/WebGL2/CPU fallback parity, zero `gl.finish()` calls, CesiumJS injection via `getCesium()`).

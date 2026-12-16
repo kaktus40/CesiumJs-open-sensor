@@ -72,6 +72,7 @@ const serveur = http.createServer((req, res) => {
     rediriger(res, `/prototype/index.html${search}`);
     return;
   }
+
   if (pathname === "/api" || pathname === "/api.html") {
     rediriger(res, `/api/${search}`);
     return;

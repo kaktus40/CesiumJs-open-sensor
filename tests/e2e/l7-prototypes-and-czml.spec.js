@@ -273,4 +273,40 @@ test.describe("Lot L7 — Intégration CesiumJS (Entity / CZML) & Prototypes V2"
     expect(report.batchBackend).toBe("webgl2");
     expect(report.czmlEntities).toBe(500);
   });
+
+  test("charge le prototype LOS + Viewshed (OpenViewshed PCF + LineOfSightAnalysis + profil SVG)", async ({
+    page,
+  }) => {
+    const pageErrors = [];
+    page.on("pageerror", (err) => pageErrors.push(String(err)));
+
+    await page.goto("/prototype/los.html");
+    await page.waitForFunction(() => Boolean(window.__openSensorPrototype), {
+      timeout: 25000,
+    });
+
+    const report = await page.evaluate(async () => {
+      const p = window.__openSensorPrototype;
+      const targetsOut = await p.runAnalysis();
+      document.getElementById("los-mode").value = "sector";
+      const sectorOut = await p.runAnalysis();
+      const geo = p.los.toGeoJson();
+      return {
+        targetsTotal: targetsOut.summary.total,
+        targetsOccluded: targetsOut.summary.occluded,
+        sectorTotal: sectorOut.summary.total,
+        geoCount: geo.features.length,
+        svgChildren: document.getElementById("los-profile-svg").children.length,
+        glError: p.viewer.scene.context._gl.getError(),
+      };
+    });
+
+    expect(pageErrors).toEqual([]);
+    expect(report.glError).toBe(0);
+    expect(report.targetsTotal).toBe(6);
+    expect(report.targetsOccluded).toBeGreaterThan(0);
+    expect(report.sectorTotal).toBe(15);
+    expect(report.geoCount).toBeGreaterThan(15);
+    expect(report.svgChildren).toBeGreaterThan(0);
+  });
 });

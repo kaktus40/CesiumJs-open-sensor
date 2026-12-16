@@ -959,3 +959,93 @@ export declare class OpenViewshed {
   update(params?: Partial<OpenViewshedOptions>): void;
   destroy(): void;
 }
+
+export type LosMode = "hybrid" | "scene" | "analytic";
+
+export declare const LOS_MODE: {
+  readonly HYBRID: "hybrid";
+  readonly SCENE: "scene";
+  readonly ANALYTIC: "analytic";
+};
+
+export interface LosSectorOptions {
+  azimuth?: number;
+  elevation?: number;
+  fovHorizontal?: number;
+  minRange?: number;
+  maxRange?: number;
+  azimuthSteps?: number;
+  rangeSteps?: number;
+}
+
+export interface LosProfileSample {
+  distanceM: number;
+  terrainHeightM: number | null;
+  rayHeightM: number;
+  clearanceM: number | null;
+}
+
+export interface LosTargetResult {
+  index: number;
+  target: Cartesian3Like;
+  visible: boolean;
+  obstructionPoint: Cartesian3Like | null;
+  distanceM: number;
+  targetDistanceM: number;
+  clearanceM: number;
+  occludedBy: string;
+  profile?: LosProfileSample[];
+}
+
+export interface LosAnalysisResult {
+  origin: Cartesian3Like;
+  mode: LosMode;
+  elapsedMs: number;
+  summary: {
+    total: number;
+    visible: number;
+    occluded: number;
+  };
+  results: LosTargetResult[];
+}
+
+export interface LineOfSightAnalysisOptions {
+  scene?: unknown;
+  manager?: SensorManager;
+  origin: Cartesian3Like;
+  targets?: Cartesian3Like[];
+  sector?: LosSectorOptions | null;
+  terrainField?: TerrainGpuField | null;
+  registry?: OccluderRegistry | null;
+  ellipsoidOcclusion?: boolean;
+  mode?: LosMode;
+  includeProfile?: boolean;
+  profileSamples?: number;
+  toleranceM?: number;
+  visibleColor?: unknown;
+  occludedColor?: unknown;
+  markerColor?: unknown;
+  lineWidth?: number;
+  markerSize?: number;
+  enabled?: boolean;
+  objectsToExclude?: unknown[];
+}
+
+export declare function generateSectorTargets(
+  origin: Cartesian3Like,
+  sector?: LosSectorOptions,
+): Cartesian3Like[];
+
+export declare class LineOfSightAnalysis {
+  constructor(options: LineOfSightAnalysisOptions);
+  analyze(
+    overrideOptions?: Partial<LineOfSightAnalysisOptions>,
+  ): Promise<LosAnalysisResult>;
+  update(params?: Partial<LineOfSightAnalysisOptions>): LineOfSightAnalysis;
+  setEnabled(enabled: boolean): void;
+  isEnabled(): boolean;
+  isDestroyed(): boolean;
+  exportJson(): LosAnalysisResult | null;
+  toGeoJson(): { type: "FeatureCollection"; features: unknown[] };
+  destroy(): void;
+}

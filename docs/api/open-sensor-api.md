@@ -280,3 +280,48 @@ import {
 const info = getCesiumAdapterInfo();
 // { version: { major: 1, minor: 147, patch: 0, raw: "1.147.0" }, supported: true, range: { min: "1.120.0", maxExclusive: "2.0.0" } }
 ```
+
+---
+
+## 8. Multi-Target Line-of-Sight & Elevation Profile (`LineOfSightAnalysis`)
+
+### `LineOfSightAnalysis`
+
+Computes exact 1-observer-to-$N$-targets or sector-grid line-of-sight intersections, renders bicolour 3D segments (green up to the obstacle, red beyond) with impact markers, samples terrain elevation profiles, and exports JSON / GeoJSON (`cesium-open-analytics` compatible):
+
+```js
+import * as Cesium from "cesium";
+import {
+  LOS_MODE,
+  LineOfSightAnalysis,
+  configureCesium,
+} from "cesiumjs-open-sensor";
+
+configureCesium(Cesium);
+
+const los = new LineOfSightAnalysis({
+  scene: viewer.scene,
+  origin: Cesium.Cartesian3.fromDegrees(6.03, 45.05, 1450),
+  targets: [
+    Cesium.Cartesian3.fromDegrees(6.055, 45.068, 900),
+    Cesium.Cartesian3.fromDegrees(6.062, 45.055, 850),
+  ],
+  mode: LOS_MODE.HYBRID, // "hybrid" | "scene" | "analytic"
+  includeProfile: true,
+  profileSamples: 24,
+});
+
+const analysis = await los.analyze();
+// analysis.summary -> { total: 2, visible: 1, occluded: 1 }
+// analysis.results[0] -> { target, visible, obstructionPoint, distanceM, clearanceM, occludedBy, profile }
+
+const geojson = los.toGeoJson(); // GeoJSON FeatureCollection for cesium-open-analytics
+los.setEnabled(false);
+los.destroy();
+```
+
+### Ecosystem Integration (`cesium-pmtiles` + `cesium-open-analytics`)
+
+1. Load your self-hosted terrain, imagery, and 3D Tiles via `cesium-pmtiles`.
+2. Attach `OpenViewshed` (with `manager.attachTileset(...)`) and `LineOfSightAnalysis` to `viewer.scene`.
+3. Export `los.toGeoJson()` or `los.exportJson()` directly into downstream analytics pipelines such as `cesium-open-analytics`.

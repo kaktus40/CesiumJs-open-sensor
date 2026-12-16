@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>open-sensor v2 — OpenViewshed + LineOfSightAnalysis</title>
+    <link
+      href="/node_modules/cesium/Build/Cesium/Widgets/widgets.css"
+      rel="stylesheet"
+    />
+    <link href="style.css" rel="stylesheet" />
+    <script src="/node_modules/cesium/Build/Cesium/Cesium.js"></script>
+  </head>
+  <body>
+    <header class="scene-header">
+      <a class="scene-brand" href="/">
+        <span aria-hidden="true">◈</span> open-sensor v2
+      </a>
+      <nav aria-label="Scene navigation">
+        <a href="/">Home</a>
+        <a href="/snippets.html">Snippets</a>
+        <a href="/api/">API (JSDoc)</a>
+        <a href="/prototype/pylones.html">Pylons</a>
+        <a href="/prototype/antennes.html">Antennas</a>
+        <a href="/prototype/stress-500.html">Stress-500</a>
+        <a href="/prototype/los.html" aria-current="page">LOS + Viewshed</a>
+      </nav>
+    </header>
+    <div id="cesiumContainer"></div>
+    <div id="toolbar">
+      <div id="title">OpenViewshed + LineOfSightAnalysis</div>
+      <div id="legend">
+        Real-time 3D Viewshed (with 4-tap PCF) paired with multi-target
+        Line-of-Sight raycasting, bicolour segments, and elevation profile.
+      </div>
+      <div class="button-row">
+        <label for="los-imagery">Imagery</label>
+        <select id="los-imagery">
+          <option value="ign" selected>IGN Ortho (WMTS)</option>
+          <option value="osm">OpenStreetMap</option>
+          <option value="none">None (solid globe)</option>
+        </select>
+      </div>
+      <div class="button-row">
+        <label for="los-mode">LOS Mode</label>
+        <select id="los-mode">
+          <option value="targets" selected>1 Observer -> 6 Targets</option>
+          <option value="sector">Sector Probe Grid (5x3)</option>
+        </select>
+      </div>
+      <div class="button-row">
+        <label for="los-pcf">Viewshed PCF</label>
+        <input id="los-pcf" type="checkbox" checked />
+      </div>
+      <div class="button-row">
+        <button id="btn-run-los">Run LOS Analysis</button>
+        <button id="btn-export-geojson">Export GeoJSON</button>
+      </div>
+      <div id="status">Initializing LOS + Viewshed scene...</div>
+      <div id="los-profile-box">
+        <strong>Elevation Profile (Ray #0)</strong>
+        <svg
+          id="los-profile-svg"
+          width="280"
+          height="90"
+          viewBox="0 0 280 90"
+          style="
+            display: block;
+            margin-top: 6px;
+            background: #0f172a;
+            border-radius: 4px;
+          "
+        ></svg>
+      </div>
+      <div id="query-results"></div>
+    </div>
+    <script type="module" src="./los.js"></script>
+  </body>
+</html>

@@ -113,6 +113,7 @@ await import("./Specs/Tiles3DOcclusionSpec.js");
 await import("./Specs/RenderPipelineSpec.js");
 await import("./Specs/OpenViewshedSpec.js");
 await import("./Specs/VisibilityQuerySpec.js");
+await import("./Specs/LineOfSightAnalysisSpec.js");
 await import("./Specs/ShadowZoneAnalyzerSpec.js");
 await import("./Specs/CzmlModelSpec.js");
 await import("./Specs/DetailedSensorVisualizerSpec.js");

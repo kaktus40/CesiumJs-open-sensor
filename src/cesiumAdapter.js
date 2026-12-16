@@ -139,6 +139,62 @@ export function getViewportDimensions(scene) {
 }
 
 /**
+ * Picks the closest surface hit along a world-space `Cesium.Ray` against scene
+ * primitives, 3D Tiles, and terrain using `scene.pickFromRayMostDetailed` when
+ * available, falling back to `scene.pickFromRay`.
+ *
+ * @param {object|null|undefined} scene `Cesium.Scene` instance.
+ * @param {object} ray `Cesium.Ray` (`{ origin, direction }`).
+ * @param {object[]} [objectsToExclude] Optional primitives/entities to ignore.
+ * @returns {Promise<{ object: unknown, position: object }|null>}
+ */
+export async function pickSceneRay(scene, ray, objectsToExclude = undefined) {
+  if (!scene || !ray) {
+    return null;
+  }
+  if (typeof scene.pickFromRayMostDetailed === "function") {
+    try {
+      const hit = await scene.pickFromRayMostDetailed(ray, objectsToExclude);
+      if (hit && hit.position) {
+        return hit;
+      }
+    } catch {
+      // Fall through to synchronous pickFromRay when detailed picking is unsupported.
+    }
+  }
+  if (typeof scene.pickFromRay === "function") {
+    try {
+      const hit = scene.pickFromRay(ray, objectsToExclude);
+      if (hit && hit.position) {
+        return hit;
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Fetches binary content (`Response` or `ArrayBuffer`) using `Cesium.Resource`
+ * when available (so custom Cesium resource hooks such as `pmtiles://` work
+ * transparently), falling back to `globalThis.fetch`.
+ *
+ * @param {string} url Resource URL.
+ * @returns {Promise<ArrayBuffer|Response|null>}
+ */
+export async function fetchBinaryResource(url) {
+  const { Resource } = getCesium();
+  if (typeof Resource?.fetchArrayBuffer === "function") {
+    return Resource.fetchArrayBuffer({ url });
+  }
+  if (typeof globalThis.fetch === "function") {
+    return globalThis.fetch(url);
+  }
+  return null;
+}
+
+/**
  * Returns diagnostic information about the active CesiumJS adapter state.
  *
  * @param {object} [cesium=getCesium()] Optional CesiumJS namespace override.

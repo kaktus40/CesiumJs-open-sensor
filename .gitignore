@@ -11,3 +11,6 @@ test-results/
 *.log
 .freebuff/
 .venv/
+.env
+.env.*
+!.env.example

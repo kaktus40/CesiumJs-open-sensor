@@ -140,6 +140,16 @@ function buildPagesIndexHtml() {
             </p>
             <span class="ouvrir">Open Stress-500 →</span>
           </article>
+          <article class="carte">
+            <p class="etiquette">Phase 2 · Local Fixture</p>
+            <h3><a href="./prototype/los.html">LOS + Viewshed (Alpine)</a></h3>
+            <p class="description">
+              Offline <code>OpenViewshed</code> +
+              <code>LineOfSightAnalysis</code> (1→N targets, sector probe grid,
+              SVG elevation profile).
+            </p>
+            <span class="ouvrir">Open LOS Demo →</span>
+          </article>
         </div>
       </section>
 

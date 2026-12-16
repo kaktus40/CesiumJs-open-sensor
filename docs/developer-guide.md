@@ -144,3 +144,32 @@ Every acronym used in this repository and its documentation is expanded, explain
 | **VRAM**       | Video Random Access Memory                             | Dedicated GPU memory holding textures, atlas pages, and LBVH buffers.                                                         | `2048×2048` `RGBA8` Mega-Atlas uses a fixed `16.0 MiB` of VRAM.               |
 | **VTF**        | Vertex Texture Fetch                                   | Reading GPU textures (`SensorMetadataTexture`) inside a vertex shader to position/shape instanced geometry.                   | `InstancedSensorVolume.js` reads per-sensor pose & bounds via VTF.            |
 | **WGSL**       | WebGPU Shading Language                                | Modern shader language used by WebGPU compute shaders.                                                                        | `src/gpu/shaders/occlusionEntities.wgsl.js`.                                  |
+| **AGL**        | Above Ground Level                                     | Vertical height measured relative to the local terrain surface rather than sea level.                                         | A `300 m AGL` pylon sits `300 m` above the ground beneath it.                 |
+| **GeoJSON**    | Geographic JSON                                        | Open standard JSON format (`FeatureCollection`, `LineString`, `Point`) for encoding geographic vector features.               | `los.toGeoJson()` exports LOS segments and impact points.                     |
+| **MSL**        | Mean Sea Level                                         | Vertical elevation measured relative to the global geoid / reference sea level.                                               | Elevation profiles compare ray height (m) vs terrain height (m).              |
+| **PMTiles**    | Protomaps Tiles                                        | Single-file cloud-native archive format for vector, raster, or terrain/3D tiles served over HTTP `Range` requests.            | Pairs with `cesium-pmtiles` for self-hosted Paris RGE ALTI + 3D Tiles.        |
+| **SVG**        | Scalable Vector Graphics                               | XML-based 2D vector image format rendered natively in browsers.                                                               | `prototype/los.html` draws the ray elevation profile as an `<svg>` polyline.  |
+
+---
+
+## 9. Multi-Target Line-of-Sight & Elevation Profiles (`LineOfSightAnalysis`)
+
+### Why Hybrid Raycasting Exists
+
+While `OpenViewshed` paints a continuous 2D/3D visibility overlay across every pixel on screen, engineering and RF planning workflows often need exact **vectorial** answers between one observer and specific targets (or a sector probe grid): _where_ is the exact impact point (`obstructionPoint`), _how many meters_ of vertical clearance (`clearanceM`) remain above terrain, and _what_ does the terrain profile look like?
+
+`LineOfSightAnalysis` (`src/queries/LineOfSightAnalysis.js`) combines two complementary raycasting paths and takes the closest intersection `min(t)`:
+
+- **Scene ray picking (`pickSceneRay` in `src/cesiumAdapter.js`)**: Uses `scene.pickFromRayMostDetailed` (with fallback to `scene.pickFromRay`) to test live CesiumJS `quantized-mesh` terrain, 3D Tiles, and entities in the browser.
+- **Analytic GPGPU-oracle path (`LbvhBuilder.js` + `TerrainGpuField.js`)**: Tests the WGS84 ellipsoid, `OccluderRegistry` LBVH primitives, and `TerrainGpuField` Hi-Z terrain deterministically—working identically in headless Node.js tests and offline benchmarks.
+
+```mermaid
+flowchart LR
+  Obs["Observer + Targets / Sector Grid"] --> Mode{"LOS Mode"}
+  Mode -->|"hybrid / scene"| Pick["pickSceneRay (Cesium Scene)"]
+  Mode -->|"hybrid / analytic"| Ana["WGS84 + LBVH + TerrainGpuField"]
+  Pick --> MinT["min(t) Intersection + Clearance"]
+  Ana --> MinT
+  MinT --> Render["Bicolour Polylines (Green / Red) + Impact Marker"]
+  MinT --> Export["Elevation Profile + JSON / GeoJSON"]
+```

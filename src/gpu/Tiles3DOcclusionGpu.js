@@ -16,6 +16,7 @@
  */
 
 import { getCesium } from "../cesium.js";
+import { fetchBinaryResource } from "../cesiumAdapter.js";
 import { transformTrianglesToWorld } from "../core/GltfTriangles.js";
 import { OCCLUDED_KIND } from "./AtlasEncoding.js";
 import {
@@ -60,11 +61,7 @@ export class Tiles3DOcclusionGpu {
     }
     const { Event } = getCesium();
     this._registry = options.registry;
-    this._fetcher =
-      options.fetcher ||
-      (typeof globalThis.fetch === "function"
-        ? (url) => globalThis.fetch(url)
-        : null);
+    this._fetcher = options.fetcher || fetchBinaryResource;
     this._fallbackToObb = options.fallbackToObb !== false;
     this._maxTrianglesPerTile = options.maxTrianglesPerTile || 250000;
 

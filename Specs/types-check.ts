@@ -10,6 +10,8 @@ import {
   DetailedSensorVisualizer,
   GPU_BACKEND_LEVEL,
   GpuDeviceManager,
+  LOS_MODE,
+  LineOfSightAnalysis,
   OCCLUDED_KIND,
   OccluderRegistry,
   OpenViewshed,
@@ -185,6 +187,19 @@ async function verifyPublicApiTypes(): Promise<{
   viewshed.update({ azimuth: 90, pcfEnabled: false });
   viewshed.setEnabled(false);
   viewshed.destroy();
+
+  const los = new LineOfSightAnalysis({
+    origin: { x: 4500000, y: 500000, z: 4480000 },
+    sector: { azimuth: 45, fovHorizontal: 60, maxRange: 2000 },
+    mode: LOS_MODE.ANALYTIC,
+    includeProfile: true,
+  });
+  const losResult = await los.analyze();
+  void losResult.summary.visible;
+  void los.exportJson();
+  void los.toGeoJson();
+  los.setEnabled(false);
+  los.destroy();
 
   return { batch, hit, shadow };
 }
