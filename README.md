@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/cesiumjs-open-sensor.svg)](https://www.npmjs.com/package/cesiumjs-open-sensor)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE.md)
-[![CesiumJS](https://img.shields.io/badge/CesiumJS-1.147.0-brightgreen.svg)](package.json)
+[![CesiumJS](https://img.shields.io/badge/CesiumJS-%3E%3D1.120.0%20%3C2.0.0-brightgreen.svg)](package.json)
 
 **GPGPU-First 3D Sensor Volumes, RF Antenna Patterns, Exact Terrain/3D-Tiles Occlusion, Viewshed/Heatmap Rendering & Shadow-Zone Analysis for Open-Source CesiumJS** _(zero Cesium ion SDK required)_.
 
@@ -50,7 +50,8 @@ Reproducible via `npm run benchmark` ([`docs/benchmarks/v1-vs-v2-gpgpu.md`](docs
 - **16 Sensor & RF Antenna Factories (`DetailedSensor`):**
   - Generic & spherical volumes: `conic` (with optional `minimumClockAngle`/`maximumClockAngle` wedge), `rectangular`, `elliptical`, `fanBeam` / `sar`, `torus`, `lidar`, `dome`, `scanningPair` (Field of Regard + animated Field of View), `new DetailedSensor({ pattern, projection })`
   - RF antennas: `antenna` (sectoral panel), `omni` (360° octahedral), `beamforming` (5G sweeping envelope), `parabolic` (point-to-point / satellite), `bidirectional` (back-to-back / tunnel), `yagi`, `cardioid` (`> 180°` with rear null), and `fromRadiationPattern` (manufacturer H + V tables, MSI/NSMA style).
-- **Anti-overdraw deferred ground rendering:** Clustered 16×16 `PostProcessStage` over `depthTexture` + `globeDepthTexture` supporting **footprint**, **exact contour**, **$N$-coverage heatmap**, and **viewshed**.
+- **Anti-overdraw deferred ground rendering:** Clustered 16×16 `PostProcessStage` over `depthTexture` + `globeDepthTexture` supporting **footprint**, **exact contour**, **$N$-coverage heatmap**, and **3D viewshed** (`OpenViewshed` with configurable `visibleColor`/`occludedColor`/`outOfRangeColor` and optional **3×3 PCF edge smoothing**).
+- **Multi-version CesiumJS adapter (`src/cesiumAdapter.js`):** Isolates private CesiumJS internals behind a versioned adapter (`>=1.120.0 <2.0.0`) verified in CI across multiple CesiumJS releases.
 - **Instanced volumetric envelopes:** `InstancedSensorVolume` rendered in **1 `DrawCommand`**, physical `r²` attenuation, and native `scene.pick()` support.
 - **GPGPU Spatial & Volumetric Analysis:**
   - `await manager.queryVisibilityBatch(targets)` (up to 50,000+ async pairs)

@@ -224,3 +224,59 @@ const mgrStats = await manager.computeSensorVolume(sensor, {
 //   occludedTexelCount,  // Occluded in-pattern texels
 // }
 ```
+
+---
+
+## 7. Real-Time 3D Viewshed (`OpenViewshed`), PCF Filtering & CesiumJS Version Adapter
+
+### `OpenViewshed`
+
+High-level controller wrapping `DetailedSensor.rectangular`, `SensorManager`, and `SensorDeferredStage` (`RENDER_MODE.VIEWSHED`) with optional 3×3 Percentage-Closer Filtering (`pcfEnabled`):
+
+```js
+import * as Cesium from "cesium";
+import { configureCesium, OpenViewshed } from "cesiumjs-open-sensor";
+
+configureCesium(Cesium);
+
+const viewshed = new OpenViewshed({
+  scene: viewer.scene,
+  origin: Cesium.Cartesian3.fromDegrees(6.03, 45.05, 1200),
+  azimuth: 45, // degrees clockwise from North
+  elevation: -8, // degrees above horizon
+  roll: 0, // degrees around boresight
+  fovHorizontal: 90, // degrees in (0, 180)
+  fovVertical: 60, // degrees in (0, 180)
+  minRange: 10, // meters (>= 0)
+  maxRange: 3000, // meters (> minRange)
+  visibleColor: Cesium.Color.LIME,
+  occludedColor: Cesium.Color.RED,
+  outOfRangeColor: Cesium.Color.GRAY.withAlpha(0.15),
+  opacity: 0.45,
+  pcfEnabled: true, // 3x3 PCF anti-aliased edges (false = 1-tap hard edge)
+  pcfRadius: 1.25, // atlas texels (>= 0.5)
+});
+
+// Update pose in place (zero sensor recreation) or geometry when FOV/range changes:
+viewshed.update({ azimuth: 90, pcfEnabled: false });
+viewshed.setEnabled(false);
+viewshed.destroy();
+```
+
+### `SensorManager` Viewshed & PCF Controls
+
+- `manager.pcfEnabled = true | false`
+- `manager.pcfRadius = 1.25`
+- `manager.setViewshedColors({ visibleColor, occludedColor, outOfRangeColor })`
+
+### CesiumJS Version Adapter Diagnostics
+
+```js
+import {
+  getCesiumAdapterInfo,
+  SUPPORTED_CESIUM_RANGE,
+} from "cesiumjs-open-sensor";
+
+const info = getCesiumAdapterInfo();
+// { version: { major: 1, minor: 147, patch: 0, raw: "1.147.0" }, supported: true, range: { min: "1.120.0", maxExclusive: "2.0.0" } }
+```

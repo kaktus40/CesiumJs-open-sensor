@@ -15,6 +15,7 @@
  */
 
 import { getCesium } from "../cesium.js";
+import { getNativeTextureHandle, getWebGl2Context } from "../cesiumAdapter.js";
 
 export const ATLAS_TIER_SIZES = Object.freeze({
   0: 256,
@@ -339,8 +340,8 @@ export class SensorVisibilityAtlas {
     }
 
     if (this._texture && !this._texture.isDestroyed?.()) {
-      const gl = this._context?._gl;
-      const glTexture = this._texture._texture;
+      const gl = getWebGl2Context(this._context);
+      const glTexture = getNativeTextureHandle(this._texture);
       if (gl && glTexture) {
         gl.bindTexture(gl.TEXTURE_2D, glTexture);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
@@ -397,8 +398,8 @@ export class SensorVisibilityAtlas {
     }
 
     if (this._texture && !this._texture.isDestroyed?.()) {
-      const gl = this._context?._gl;
-      const glTexture = this._texture._texture;
+      const gl = getWebGl2Context(this._context);
+      const glTexture = getNativeTextureHandle(this._texture);
       if (gl && glTexture) {
         gl.bindTexture(gl.TEXTURE_2D, glTexture);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);

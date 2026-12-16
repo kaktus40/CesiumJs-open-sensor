@@ -96,6 +96,7 @@ globalThis.afterEach = (fn) => {};
 
 // Import specs (registration only), then run each suite sequentially.
 await import("./Specs/CesiumInjectionSpec.js");
+await import("./Specs/CesiumAdapterSpec.js");
 await import("./Specs/GpuDeviceManagerSpec.js");
 await import("./Specs/PrecisionRtcDf64Spec.js");
 await import("./Specs/AtlasEncodingSpec.js");
@@ -110,6 +111,7 @@ await import("./Specs/LbvhOcclusionOracleSpec.js");
 await import("./Specs/TerrainGpuFieldSpec.js");
 await import("./Specs/Tiles3DOcclusionSpec.js");
 await import("./Specs/RenderPipelineSpec.js");
+await import("./Specs/OpenViewshedSpec.js");
 await import("./Specs/VisibilityQuerySpec.js");
 await import("./Specs/ShadowZoneAnalyzerSpec.js");
 await import("./Specs/CzmlModelSpec.js");

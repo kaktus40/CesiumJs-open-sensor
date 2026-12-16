@@ -11,6 +11,7 @@
  * @module queries/GpuVisibilityQuery
  */
 
+import { getNativeTextureHandle, getWebGl2Context } from "../cesiumAdapter.js";
 import { ATLAS_PROJECTION } from "../core/DetailedSensor.js";
 import { AsyncReadbackQueue } from "../gpu/AsyncReadback.js";
 import { OCCLUDED_KIND, decodeAtlasTexel } from "../gpu/AtlasEncoding.js";
@@ -357,7 +358,7 @@ export class GpuVisibilityQuery {
       return this._externalGl;
     }
     return (
-      this._atlas._context?._gl ||
+      getWebGl2Context(this._atlas._context) ||
       this._gpuManager?.getWebGl2Context?.() ||
       null
     );
@@ -470,8 +471,8 @@ export class GpuVisibilityQuery {
       this._gpuManager?.getLevel?.() ||
       (this._resolveGl() ? GPU_BACKEND_LEVEL.WEBGL2 : GPU_BACKEND_LEVEL.CPU);
 
-    const atlasGlTex = this._atlas.getCesiumTexture()?._texture;
-    const metaGlTex = this._metadata.getCesiumTexture()?._texture;
+    const atlasGlTex = getNativeTextureHandle(this._atlas.getCesiumTexture());
+    const metaGlTex = getNativeTextureHandle(this._metadata.getCesiumTexture());
     const gl = this._resolveGl();
 
     if (

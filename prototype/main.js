@@ -71,6 +71,7 @@ if (!Cesium) {
   const reliefBtn = document.getElementById("btn-relief");
   const tiles3dBtn = document.getElementById("btn-tiles3d");
   const renderModeSelect = document.getElementById("render-mode");
+  const pcfToggle = document.getElementById("pcf-toggle");
   const backendSelect = document.getElementById("backend-select");
   const pylonInput = document.getElementById("pylon-count");
   const regenerateBtn = document.getElementById("btn-regenerate");
@@ -645,8 +646,19 @@ if (!Cesium) {
   }
   renderModeSelect.addEventListener("change", () => {
     manager.renderMode = renderModeSelect.value;
-    statusEl.textContent = `${manager.count} senseurs · backend ${manager.getBackend().toUpperCase()} · mode ${manager.renderMode}`;
+    if (pcfToggle) {
+      manager.pcfEnabled = pcfToggle.checked;
+    }
+    statusEl.textContent = `${manager.count} senseurs · backend ${manager.getBackend().toUpperCase()} · mode ${manager.renderMode} · PCF ${manager.pcfEnabled ? "ON" : "OFF"}`;
   });
+  if (pcfToggle) {
+    manager.pcfEnabled = pcfToggle.checked;
+    pcfToggle.addEventListener("change", () => {
+      manager.pcfEnabled = pcfToggle.checked;
+      statusEl.textContent = `${manager.count} senseurs · backend ${manager.getBackend().toUpperCase()} · mode ${manager.renderMode} · PCF ${manager.pcfEnabled ? "ON" : "OFF"}`;
+      viewer.scene.requestRender();
+    });
+  }
   if (backendSelect) {
     backendSelect.addEventListener("change", async () => {
       const next = await manager.setBackend(backendSelect.value);

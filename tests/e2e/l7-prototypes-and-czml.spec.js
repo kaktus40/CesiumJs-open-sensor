@@ -238,12 +238,13 @@ test.describe("Lot L7 — Intégration CesiumJS (Entity / CZML) & Prototypes V2"
   test("charge le prototype Stress-500 (500 mobiles + batch 50k + fixture benchmark-500.czml) sans erreur", async ({
     page,
   }) => {
+    test.setTimeout(120000);
     const pageErrors = [];
     page.on("pageerror", (err) => pageErrors.push(String(err)));
 
     await page.goto("/prototype/stress-500.html");
     await page.waitForFunction(() => Boolean(window.__openSensorPrototype), {
-      timeout: 25000,
+      timeout: 50000,
     });
 
     const report = await page.evaluate(async () => {

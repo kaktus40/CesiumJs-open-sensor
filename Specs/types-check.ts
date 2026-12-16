@@ -12,6 +12,7 @@ import {
   GpuDeviceManager,
   OCCLUDED_KIND,
   OccluderRegistry,
+  OpenViewshed,
   RENDER_MODE,
   SENSOR_TYPE,
   SHADOW_HEIGHT_REFERENCE,
@@ -23,6 +24,7 @@ import {
   configureCesium,
   createSensorPattern,
   getCesium,
+  getCesiumAdapterInfo,
   initialize,
   processDetailedSensor,
   processSensorManager,
@@ -166,6 +168,23 @@ async function verifyPublicApiTypes(): Promise<{
   resetCzml();
   void OCCLUDED_KIND.TERRAIN;
   void SHADOW_REASON.OCCLUDED;
+  void getCesiumAdapterInfo();
+
+  const viewshed = new OpenViewshed({
+    origin: { x: 4500000, y: 500000, z: 4480000 },
+    azimuth: 45,
+    elevation: -5,
+    roll: 0,
+    fovHorizontal: 90,
+    fovVertical: 60,
+    minRange: 10,
+    maxRange: 2000,
+    pcfEnabled: true,
+    opacity: 0.5,
+  });
+  viewshed.update({ azimuth: 90, pcfEnabled: false });
+  viewshed.setEnabled(false);
+  viewshed.destroy();
 
   return { batch, hit, shadow };
 }

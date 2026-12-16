@@ -12,6 +12,7 @@
  */
 
 import { getCesium } from "../cesium.js";
+import { getNativeTextureHandle, getWebGl2Context } from "../cesiumAdapter.js";
 import { AsyncReadbackQueue } from "../gpu/AsyncReadback.js";
 import { EntityOcclusionRunner } from "../gpu/EntityOcclusionRunner.js";
 import {
@@ -67,7 +68,7 @@ export class SensorManager {
   constructor(scene = null, options = {}) {
     this._scene = scene || null;
     this._context = scene?.context || null;
-    this._gl = this._context?._gl || null;
+    this._gl = getWebGl2Context(scene);
     this._requestedBackend = options.backend || options.forceBackend || "auto";
 
     this._gpuManager =
@@ -171,6 +172,11 @@ export class SensorManager {
         renderMode: options.renderMode || RENDER_MODE.FOOTPRINT,
         heatmapMax: options.heatmapMax || 5,
         enabled: this._show && this._showFootprints,
+        pcfEnabled: options.pcfEnabled,
+        pcfRadius: options.pcfRadius,
+        viewshedVisibleColor: options.viewshedVisibleColor,
+        viewshedOccludedColor: options.viewshedOccludedColor,
+        viewshedOutOfRangeColor: options.viewshedOutOfRangeColor,
       });
       this._instancedVolume = new InstancedSensorVolume({
         atlas: this._atlas,
@@ -188,6 +194,41 @@ export class SensorManager {
 
   get scene() {
     return this._scene;
+  }
+
+  get pcfEnabled() {
+    return this._deferredStage ? this._deferredStage.pcfEnabled : false;
+  }
+
+  set pcfEnabled(val) {
+    if (this._deferredStage) {
+      this._deferredStage.pcfEnabled = val;
+    }
+  }
+
+  get pcfRadius() {
+    return this._deferredStage ? this._deferredStage.pcfRadius : 1.25;
+  }
+
+  set pcfRadius(val) {
+    if (this._deferredStage) {
+      this._deferredStage.pcfRadius = val;
+    }
+  }
+
+  setViewshedColors({ visibleColor, occludedColor, outOfRangeColor } = {}) {
+    if (!this._deferredStage) {
+      return;
+    }
+    if (visibleColor !== undefined) {
+      this._deferredStage.viewshedVisibleColor = visibleColor;
+    }
+    if (occludedColor !== undefined) {
+      this._deferredStage.viewshedOccludedColor = occludedColor;
+    }
+    if (outOfRangeColor !== undefined) {
+      this._deferredStage.viewshedOutOfRangeColor = outOfRangeColor;
+    }
   }
 
   get atlas() {
@@ -883,9 +924,9 @@ export class SensorManager {
     const pageSize = page.width;
     let rgbaBytes = page.cpuMirror || null;
     if (!rgbaBytes) {
-      const gl = this._scene?.context?._gl;
+      const gl = getWebGl2Context(this._scene);
       const tex = this._atlas.getCesiumTexture();
-      const glTex = tex?._texture;
+      const glTex = getNativeTextureHandle(tex);
       if (gl && glTex) {
         const fbo = gl.createFramebuffer();
         const prevReadFbo = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);

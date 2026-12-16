@@ -6,6 +6,7 @@
  * @module gpu/EntityOcclusionRunner
  */
 
+import { getNativeTextureHandle, getWebGl2Context } from "../cesiumAdapter.js";
 import { ATLAS_PROJECTION } from "../core/DetailedSensor.js";
 import { encodeAtlasTexel } from "./AtlasEncoding.js";
 import { GPU_BACKEND_LEVEL } from "./GpuDeviceManager.js";
@@ -202,7 +203,7 @@ export class EntityOcclusionRunner {
     if (this._externalGl) {
       return this._externalGl;
     }
-    const cesiumGl = this._atlas._context?._gl;
+    const cesiumGl = getWebGl2Context(this._atlas._context);
     if (cesiumGl) {
       return cesiumGl;
     }
@@ -420,10 +421,10 @@ export class EntityOcclusionRunner {
       m[10],
     ]);
 
-    const atlasGlTex = this._atlas.getCesiumTexture()?._texture;
+    const atlasGlTex = getNativeTextureHandle(this._atlas.getCesiumTexture());
     const directIntoAtlas =
       Boolean(atlasGlTex) &&
-      this._atlas._context?._gl === gl &&
+      getWebGl2Context(this._atlas._context) === gl &&
       !page.cpuMirror;
 
     const prevFbo = gl.getParameter(gl.FRAMEBUFFER_BINDING);

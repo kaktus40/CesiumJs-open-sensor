@@ -13,6 +13,10 @@
  */
 
 import { getCesium } from "../cesium.js";
+import {
+  getGlobeDepthTexture,
+  getViewportDimensions,
+} from "../cesiumAdapter.js";
 import { ATLAS_ENCODING_GLSL } from "../gpu/AtlasEncoding.js";
 import { OCTAHEDRAL_GLSL } from "../gpu/OctahedralMapping.js";
 import { splitVec3 } from "../gpu/PrecisionRtcDf64.js";
@@ -53,6 +57,11 @@ uniform int u_indexTexWidth;
 uniform int u_renderMode;
 uniform float u_heatmapMax;
 uniform float u_atlasTexelSize;
+uniform int u_pcfEnabled;
+uniform float u_pcfRadius;
+uniform vec4 u_viewshedVisibleColor;
+uniform vec4 u_viewshedOccludedColor;
+uniform vec4 u_viewshedOutOfRangeColor;
 
 in vec2 v_textureCoordinates;
 
@@ -83,6 +92,25 @@ int fetchClusterSensorIndex(int slot) {
   vec4 packed = texelFetch(u_tileIndicesTex, ivec2(tx, ty), 0);
   float val = chan == 0 ? packed.x : (chan == 1 ? packed.y : (chan == 2 ? packed.z : packed.w));
   return int(val + 0.5);
+}
+
+float samplePcfTap(
+  vec2 centerUv,
+  vec2 offsetUv,
+  vec2 pageMin,
+  vec2 pageMax,
+  float maxDist,
+  float dist,
+  float bias,
+  inout float weightSum
+) {
+  vec2 uv = clamp(centerUv + offsetUv, pageMin, pageMax);
+  AtlasTexel t = decode_atlas_rgba8(texture(u_atlasTex, uv), maxDist);
+  if (t.valid && t.inPattern) {
+    weightSum += 1.0;
+    return (dist <= t.distance + bias) ? 1.0 : 0.0;
+  }
+  return 0.0;
 }
 
 vec3 heatmapRamp(float t) {
@@ -142,6 +170,8 @@ void main() {
   int coverageCount = 0;
   bool anyVisible = false;
   bool anyOccluded = false;
+  bool anyOutOfRange = false;
+  float bestViewshedVis = -1.0;
 
   for (int k = 0; k < 64; k++) {
     if (k >= sensorCount) {
@@ -179,6 +209,9 @@ void main() {
     float dist = length(localP);
     float maxDist = t0.w;
     if (dist < 1e-3 || dist > maxDist) {
+      if (dist > maxDist) {
+        anyOutOfRange = true;
+      }
       continue;
     }
 
@@ -186,6 +219,7 @@ void main() {
     float zMax = t4.w;
     if (!isOctahedral) {
       if (localP.z < zMin || localP.z > zMax) {
+        anyOutOfRange = true;
         continue;
       }
     }
@@ -234,6 +268,21 @@ void main() {
       anyOccluded = true;
     }
 
+    if (u_renderMode == 2) {
+      float visFactor = visible ? 1.0 : 0.0;
+      if (u_pcfEnabled == 1) {
+        float visSum = visFactor;
+        float weightSum = 1.0;
+        vec2 pcfStep = vec2(u_atlasTexelSize * max(0.5, u_pcfRadius));
+        visSum += samplePcfTap(atlasUv, vec2(-pcfStep.x, -pcfStep.y), pageMin, pageMax, maxDist, dist, bias, weightSum);
+        visSum += samplePcfTap(atlasUv, vec2(pcfStep.x, -pcfStep.y), pageMin, pageMax, maxDist, dist, bias, weightSum);
+        visSum += samplePcfTap(atlasUv, vec2(-pcfStep.x, pcfStep.y), pageMin, pageMax, maxDist, dist, bias, weightSum);
+        visSum += samplePcfTap(atlasUv, vec2(pcfStep.x, pcfStep.y), pageMin, pageMax, maxDist, dist, bias, weightSum);
+        visFactor = visSum / weightSum;
+      }
+      bestViewshedVis = max(bestViewshedVis, visFactor);
+    }
+
     if (u_renderMode == 0 && visible) {
       float attenR = t5.w;
       float atten = attenR > 0.0 ? 1.0 / (1.0 + pow(dist / attenR, 2.0)) : 1.0;
@@ -276,10 +325,19 @@ void main() {
     vec3 heat = heatmapRamp(norm);
     accumRgb = mix(baseColor.rgb, heat, 0.65);
   } else if (u_renderMode == 2) {
-    if (anyVisible) {
-      accumRgb = mix(baseColor.rgb, vec3(0.15, 0.85, 0.35), 0.45);
-    } else if (anyOccluded) {
-      accumRgb = mix(baseColor.rgb, vec3(0.90, 0.18, 0.18), 0.45);
+    if (bestViewshedVis >= 0.0) {
+      vec4 vsColor = mix(
+        u_viewshedOccludedColor,
+        u_viewshedVisibleColor,
+        clamp(bestViewshedVis, 0.0, 1.0)
+      );
+      accumRgb = mix(baseColor.rgb, vsColor.rgb, clamp(vsColor.a, 0.0, 1.0));
+    } else if (anyOutOfRange && u_viewshedOutOfRangeColor.a > 0.0) {
+      accumRgb = mix(
+        baseColor.rgb,
+        u_viewshedOutOfRangeColor.rgb,
+        clamp(u_viewshedOutOfRangeColor.a, 0.0, 1.0)
+      );
     }
   }
 
@@ -312,6 +370,7 @@ export class SensorDeferredStage {
     const {
       Cartesian2,
       Cartesian3,
+      Cartesian4,
       PixelDatatype,
       PixelFormat,
       PostProcessStage,
@@ -332,6 +391,30 @@ export class SensorDeferredStage {
     this._renderMode = options.renderMode || RENDER_MODE.FOOTPRINT;
     this._heatmapMax = Math.max(1, options.heatmapMax || 5);
     this._enabled = options.enabled !== false;
+    this._pcfEnabled = Boolean(options.pcfEnabled);
+    this._pcfRadius = Number.isFinite(options.pcfRadius)
+      ? Math.max(0.5, Number(options.pcfRadius))
+      : 1.25;
+    this._Vec4Ctor =
+      Cartesian4 ||
+      function Vec4(x, y, z, w) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        this.w = w;
+      };
+    this._viewshedVisibleColor = this._toVec4(
+      options.viewshedVisibleColor,
+      [0.15, 0.85, 0.35, 0.45],
+    );
+    this._viewshedOccludedColor = this._toVec4(
+      options.viewshedOccludedColor,
+      [0.9, 0.18, 0.18, 0.45],
+    );
+    this._viewshedOutOfRangeColor = this._toVec4(
+      options.viewshedOutOfRangeColor,
+      [0.55, 0.55, 0.6, 0.0],
+    );
 
     this._clusterer = new ScreenTileClusterer({ tileSize: options.tileSize });
     this._cameraHi = new Cartesian3();
@@ -417,10 +500,7 @@ export class SensorDeferredStage {
         },
         u_globeDepthTex: () => {
           ensureDummies();
-          return (
-            this._scene?.context?.uniformState?.globeDepthTexture ||
-            this._dummyRgba8
-          );
+          return getGlobeDepthTexture(this._scene) || this._dummyRgba8;
         },
         u_cameraHi: () => this._cameraHi,
         u_cameraLo: () => this._cameraLo,
@@ -431,6 +511,11 @@ export class SensorDeferredStage {
         u_renderMode: () => renderModeToInt(this._renderMode),
         u_heatmapMax: () => this._heatmapMax,
         u_atlasTexelSize: () => 1.0 / Math.max(1, this._atlas.size),
+        u_pcfEnabled: () => (this._pcfEnabled ? 1 : 0),
+        u_pcfRadius: () => this._pcfRadius,
+        u_viewshedVisibleColor: () => this._viewshedVisibleColor,
+        u_viewshedOccludedColor: () => this._viewshedOccludedColor,
+        u_viewshedOutOfRangeColor: () => this._viewshedOutOfRangeColor,
       },
     });
     this._stage.enabled = false;
@@ -479,6 +564,106 @@ export class SensorDeferredStage {
     this._scene?.requestRender?.();
   }
 
+  get pcfEnabled() {
+    return this._pcfEnabled;
+  }
+
+  set pcfEnabled(val) {
+    this._pcfEnabled = Boolean(val);
+    this._scene?.requestRender?.();
+  }
+
+  get pcfRadius() {
+    return this._pcfRadius;
+  }
+
+  set pcfRadius(val) {
+    if (Number.isFinite(val)) {
+      this._pcfRadius = Math.max(0.5, Number(val));
+      this._scene?.requestRender?.();
+    }
+  }
+
+  get viewshedVisibleColor() {
+    return this._viewshedVisibleColor;
+  }
+
+  set viewshedVisibleColor(color) {
+    this._viewshedVisibleColor = this._toVec4(
+      color,
+      [0.15, 0.85, 0.35, 0.45],
+      this._viewshedVisibleColor,
+    );
+    this._scene?.requestRender?.();
+  }
+
+  get viewshedOccludedColor() {
+    return this._viewshedOccludedColor;
+  }
+
+  set viewshedOccludedColor(color) {
+    this._viewshedOccludedColor = this._toVec4(
+      color,
+      [0.9, 0.18, 0.18, 0.45],
+      this._viewshedOccludedColor,
+    );
+    this._scene?.requestRender?.();
+  }
+
+  get viewshedOutOfRangeColor() {
+    return this._viewshedOutOfRangeColor;
+  }
+
+  set viewshedOutOfRangeColor(color) {
+    this._viewshedOutOfRangeColor = this._toVec4(
+      color,
+      [0.55, 0.55, 0.6, 0.0],
+      this._viewshedOutOfRangeColor,
+    );
+    this._scene?.requestRender?.();
+  }
+
+  _toVec4(color, fallback, target = null) {
+    const out =
+      target ||
+      new this._Vec4Ctor(fallback[0], fallback[1], fallback[2], fallback[3]);
+    if (!color) {
+      out.x = fallback[0];
+      out.y = fallback[1];
+      out.z = fallback[2];
+      out.w = fallback[3];
+      return out;
+    }
+    if (Array.isArray(color)) {
+      out.x = Number.isFinite(color[0]) ? color[0] : fallback[0];
+      out.y = Number.isFinite(color[1]) ? color[1] : fallback[1];
+      out.z = Number.isFinite(color[2]) ? color[2] : fallback[2];
+      out.w = Number.isFinite(color[3]) ? color[3] : fallback[3];
+      return out;
+    }
+    out.x = Number.isFinite(color.red)
+      ? color.red
+      : Number.isFinite(color.x)
+        ? color.x
+        : fallback[0];
+    out.y = Number.isFinite(color.green)
+      ? color.green
+      : Number.isFinite(color.y)
+        ? color.y
+        : fallback[1];
+    out.z = Number.isFinite(color.blue)
+      ? color.blue
+      : Number.isFinite(color.z)
+        ? color.z
+        : fallback[2];
+    out.w = Number.isFinite(color.alpha)
+      ? color.alpha
+      : Number.isFinite(color.w)
+        ? color.w
+        : fallback[3];
+    return out;
+  }
+
   isDestroyed() {
     return this._destroyed;
   }
@@ -501,8 +686,7 @@ export class SensorDeferredStage {
     }
 
     const ctx = scene.context;
-    const vw = ctx?.drawingBufferWidth || scene.canvas?.width || 1;
-    const vh = ctx?.drawingBufferHeight || scene.canvas?.height || 1;
+    const { width: vw, height: vh } = getViewportDimensions(scene);
     const cam = scene.camera;
 
     this._metadata.syncToCesiumContext(ctx);

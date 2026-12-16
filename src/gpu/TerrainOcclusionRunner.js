@@ -12,6 +12,7 @@
  * @module gpu/TerrainOcclusionRunner
  */
 
+import { getNativeTextureHandle, getWebGl2Context } from "../cesiumAdapter.js";
 import { ATLAS_PROJECTION } from "../core/DetailedSensor.js";
 import {
   OCCLUDED_KIND,
@@ -125,7 +126,7 @@ export class TerrainOcclusionRunner {
     if (this._externalGl) {
       return this._externalGl;
     }
-    const cesiumGl = this._atlas._context?._gl;
+    const cesiumGl = getWebGl2Context(this._atlas._context);
     if (cesiumGl) {
       return cesiumGl;
     }
@@ -301,9 +302,9 @@ export class TerrainOcclusionRunner {
       m[10],
     ]);
 
-    const atlasGlTex = this._atlas.getCesiumTexture()?._texture;
+    const atlasGlTex = getNativeTextureHandle(this._atlas.getCesiumTexture());
     const canSampleAtlas =
-      Boolean(atlasGlTex) && this._atlas._context?._gl === gl;
+      Boolean(atlasGlTex) && getWebGl2Context(this._atlas._context) === gl;
     // En mode fusion, on rend dans le scratch FBO (pour éviter toute boucle
     // lecture/écriture sur la même texture) puis on copie en VRAM via
     // `copyTexSubImage2D` sans aucun readback CPU !

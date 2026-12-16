@@ -80,3 +80,67 @@ Because **rendering**, **point visibility (`viewOf`)**, **shadow-zone analysis**
 5. **Write tests**:
    - Unit test in `Specs/SensorTypesSpec.js`.
    - Run `npm run format && npm run lint && npm run typecheck && npm test && npm run build && npm run docs`.
+
+---
+
+## 7. Real-Time 3D Viewshed (`OpenViewshed`), PCF Filtering & CesiumJS Version Adapter
+
+### Why `OpenViewshed` Exists
+
+While `SensorManager` and `DetailedSensor` expose the full multi-sensor GPGPU pipeline, many applications only need a single directional visibility overlay (green = visible, red = occluded, optional tint = out of range) positioned by `(origin, azimuth, elevation, roll)` and `(fovHorizontal, fovVertical, minRange, maxRange)`. `OpenViewshed` (`src/render/OpenViewshed.js`) wraps `DetailedSensor.rectangular`, `SensorManager`, and `SensorDeferredStage` behind a zero-boilerplate facade with `update(params)`, `setEnabled(bool)`, and `destroy()`.
+
+### What Percentage-Closer Filtering (PCF) Solves
+
+In `SensorDeferredStage` (`src/render/SensorDeferredStage.js`), each pixel reconstructs its 3D world position from Cesium's `depthTexture` and compares its distance against the single nearest texel in the 2D visibility atlas. On building edges or mountain ridges, a single texel lookup produces **staircase aliasing** (hard jagged transitions between green and red).
+
+When `pcfEnabled: true` is active, the fragment shader performs a **3×3 (9-tap) Percentage-Closer Filtering (PCF)** neighborhood lookup around the projected atlas coordinate (spaced by `u_atlasTexelSize * u_pcfRadius`) and averages the binary visibility tests into a smooth factor in `[0.0, 1.0]`:
+
+- **PCF OFF (`pcfEnabled: false`)**: 1 texture lookup per pixel — lowest GPU cost, crisp/hard pixel boundaries.
+- **PCF ON (`pcfEnabled: true`)**: 9 texture lookups per pixel inside the viewshed frustum — smooth anti-aliased shadow borders on 3D Tiles facades and terrain crests.
+
+### Why `src/cesiumAdapter.js` Exists (Multi-Version CesiumJS Stability)
+
+CesiumJS does not expose public getters for certain low-level WebGL2 handles needed by GPGPU pipelines (such as the raw `WebGL2RenderingContext` on `scene.context`, the native `WebGLTexture` handle on `Cesium.Texture`, or `uniformState.globeDepthTexture`). Instead of scattering `context._gl` or `tex._texture` across 8+ modules, `src/cesiumAdapter.js` isolates all internal CesiumJS accesses behind documented helpers (`getWebGl2Context`, `getNativeTextureHandle`, `getGlobeDepthTexture`, `getViewportDimensions`, `getCesiumAdapterInfo`) and checks `Cesium.VERSION` against `SUPPORTED_CESIUM_RANGE` (`>=1.120.0 <2.0.0`).
+
+```mermaid
+flowchart LR
+  App["OpenViewshed / SensorManager"] --> Adapter["src/cesiumAdapter.js (Cesium.VERSION + internal handles)"]
+  App --> Atlas["SensorVisibilityAtlas (2D RGBA8 Mega-Atlas)"]
+  Atlas --> Stage["SensorDeferredStage (PostProcessStage + depthTexture)"]
+  Stage -->|"pcfEnabled = false"| Tap1["1-tap hard visibility"]
+  Stage -->|"pcfEnabled = true"| Tap9["3x3 PCF smooth edge blend"]
+```
+
+---
+
+## 8. Acronyms & Abbreviations Glossary (Zero-Prerequisite Reference)
+
+Every acronym used in this repository and its documentation is expanded, explained in plain language, and illustrated below:
+
+| Acronym        | Full Expansion                                         | Plain-Language Meaning                                                                                                        | Concrete Example / Illustration                                               |
+| -------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| **AABB**       | Axis-Aligned Bounding Box                              | A rectangular box whose faces are parallel to the X, Y, Z axes, used for fast overlap checks.                                 | `min=(-10,-10,0), max=(10,10,50)` enclosing a building before triangle tests. |
+| **b3dm**       | Batched 3D Model                                       | Legacy OGC 3D Tiles binary container wrapping a `glTF`/`glb` mesh plus a batch table and `RTC_CENTER`.                        | `terrain/3dtiles/buildings.b3dm` parsed by `Tiles3DOcclusionGpu.js`.          |
+| **BDV**        | Bounding Volume (_Volume Englobant_)                   | A conservative outer shape (cylinder/sphere) guaranteed to contain a sensor's full reach.                                     | `ScreenTileClusterer` projects each sensor's BDV to 16×16 screen tiles.       |
+| **BVH**        | Bounding Volume Hierarchy                              | A tree of nested bounding boxes so raycasts skip empty space in `O(log N)` instead of testing every triangle.                 | Used by `LbvhBuilder.js` for glTF arches and 3D Tiles buildings.              |
+| **CI**         | Continuous Integration                                 | Automated server checks (lint, typecheck, unit tests, build) run on every commit/PR.                                          | `.github/workflows/ci.yml` with Node 24 + CesiumJS version matrix.            |
+| **CZML**       | Cesium Language                                        | JSON schema for describing time-dynamic 3D scenes, entities, and sensors in CesiumJS.                                         | `Specs/fixtures/benchmark-500.czml` loaded via `processSensorManager`.        |
+| **DF64**       | Double-Float 64 (emulated `float64`)                   | Splitting one 64-bit coordinate into two `float32` values `(hi, lo)` so WebGL2/WGSL keeps sub-millimeter precision.           | `6378137.123456 m` → `hi=6378137.0` + `lo=0.123456` in `PrecisionRtcDf64.js`. |
+| **E2E**        | End-to-End                                             | Automated browser tests running the real CesiumJS WebGL2/WebGPU viewer via Playwright.                                        | `tests/e2e/l5-rendering-and-occlusion.spec.js`.                               |
+| **ECEF**       | Earth-Centered, Earth-Fixed                            | Global 3D Cartesian coordinate system `(X, Y, Z)` in meters with `(0,0,0)` at Earth's center of mass.                         | Paris is around `(4200000, 170000, 4780000)` m in ECEF.                       |
+| **ENU**        | East-North-Up                                          | Local tangent-plane frame at a point on Earth: `+X` East, `+Y` North, `+Z` Up.                                                | `OpenViewshed` converts `(azimuth, elevation, roll)` from ENU to ECEF.        |
+| **FBO**        | Framebuffer Object                                     | An off-screen GPU render target in WebGL2 used to write compute/occlusion outputs into a texture.                             | `EntityOcclusionRunner` renders into an FBO or directly into the atlas.       |
+| **FOV**        | Field of View                                          | Angular opening of a sensor or camera, horizontally and vertically.                                                           | `fovHorizontal: 90°`, `fovVertical: 60°` on `OpenViewshed`.                   |
+| **glTF / glb** | GL Transmission Format (`.gltf` JSON / `.glb` binary)  | Standard 3D mesh format for models and 3D Tiles payloads.                                                                     | Parsed by `src/core/GltfTriangles.js` for concave mesh occlusion.             |
+| **GLSL**       | OpenGL Shading Language                                | C-like shader language executed on the GPU by WebGL2.                                                                         | `src/gpu/shaders/occlusionEntities.glsl.js`.                                  |
+| **GPGPU**      | General-Purpose computing on Graphics Processing Units | Using GPU shaders/compute pipelines for math/raycasting instead of CPU loops.                                                 | Computing 500 sensor occlusion pages in parallel on the GPU.                  |
+| **Hi-Z**       | Hierarchical-Z                                         | A mipmap-like pyramid storing the **maximum** terrain height per cell at coarser levels to skip empty air during raymarching. | `TerrainGpuField.js` Max-Pyramid for Alpine terrain ridges.                   |
+| **LBVH**       | Linear Bounding Volume Hierarchy                       | A GPU-friendly BVH built by sorting primitives along Morton (Z-order) codes so it packs into flat GPU textures/buffers.       | `src/gpu/LbvhBuilder.js` packs nodes/triangles into `RGBA32F` textures.       |
+| **LOD**        | Level of Detail                                        | Adjusting resolution/detail based on distance or importance to save VRAM and frame time.                                      | Atlas tiers: `0` (`256×256`), `1` (`128×128`), `2` (`64×64`).                 |
+| **LOS**        | Line-of-Sight                                          | Straight-line visibility check between an observer point and one or more target points.                                       | `sensor.viewOf(target)` and `manager.queryVisibilityBatch(targets)`.          |
+| **OBB**        | Oriented Bounding Box                                  | A rotated 3D box aligned to an entity's orientation (tighter than an AABB).                                                   | Fallback occluder representation when a model has no triangle mesh yet.       |
+| **PCF**        | Percentage-Closer Filtering                            | Sampling a small neighborhood of depth/distance texels and averaging the pass/fail results to soften shadow/viewshed edges.   | 3×3 kernel in `SensorDeferredStage.js` toggled by `pcfEnabled`.               |
+| **RTC**        | Relative-To-Center                                     | Subtracting a local origin `(hi, lo)` before converting to `float32` so nearby distances stay accurate to `< 1 mm`.           | `camMinusOrigin + offsetWC` in `SensorDeferredStage.js`.                      |
+| **VRAM**       | Video Random Access Memory                             | Dedicated GPU memory holding textures, atlas pages, and LBVH buffers.                                                         | `2048×2048` `RGBA8` Mega-Atlas uses a fixed `16.0 MiB` of VRAM.               |
+| **VTF**        | Vertex Texture Fetch                                   | Reading GPU textures (`SensorMetadataTexture`) inside a vertex shader to position/shape instanced geometry.                   | `InstancedSensorVolume.js` reads per-sensor pose & bounds via VTF.            |
+| **WGSL**       | WebGPU Shading Language                                | Modern shader language used by WebGPU compute shaders.                                                                        | `src/gpu/shaders/occlusionEntities.wgsl.js`.                                  |

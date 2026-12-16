@@ -822,6 +822,13 @@ export declare class SensorManager {
     },
   ): Promise<SensorVolumeResult | null>;
   setRenderMode(mode: RenderMode): void;
+  pcfEnabled: boolean;
+  pcfRadius: number;
+  setViewshedColors(options?: {
+    visibleColor?: ViewshedColorInput;
+    occludedColor?: ViewshedColorInput;
+    outOfRangeColor?: ViewshedColorInput;
+  }): void;
   updateDynamicLod(options?: {
     highResDistance?: number;
     midResDistance?: number;
@@ -870,3 +877,85 @@ export declare function processSensorManager(
 ): void;
 
 export declare function resetCzml(): void;
+
+export interface ParsedCesiumVersion {
+  major: number;
+  minor: number;
+  patch: number;
+  raw: string;
+}
+
+export interface CesiumAdapterInfo {
+  version: ParsedCesiumVersion | null;
+  supported: boolean;
+  range: {
+    min: string;
+    maxExclusive: string;
+  };
+}
+
+export declare const SUPPORTED_CESIUM_RANGE: {
+  readonly min: string;
+  readonly maxExclusive: string;
+};
+
+export declare function parseCesiumVersion(
+  versionStr?: string | null,
+): ParsedCesiumVersion | null;
+
+export declare function getCesiumVersion(
+  cesium?: unknown,
+): ParsedCesiumVersion | null;
+
+export declare function isSupportedCesiumVersion(
+  version: string | ParsedCesiumVersion | null,
+): boolean;
+
+export declare function getCesiumAdapterInfo(
+  cesium?: unknown,
+): CesiumAdapterInfo;
+
+export type ViewshedColorInput =
+  | { red?: number; green?: number; blue?: number; alpha?: number }
+  | [number, number, number, number?];
+
+export interface OpenViewshedOptions {
+  scene?: unknown;
+  manager?: SensorManager;
+  origin: Cartesian3Like;
+  azimuth?: number;
+  elevation?: number;
+  roll?: number;
+  fovHorizontal?: number;
+  fovVertical?: number;
+  minRange?: number;
+  maxRange?: number;
+  visibleColor?: ViewshedColorInput;
+  occludedColor?: ViewshedColorInput;
+  outOfRangeColor?: ViewshedColorInput;
+  opacity?: number;
+  pcfEnabled?: boolean;
+  pcfRadius?: number;
+  enabled?: boolean;
+  lod?: 0 | 1 | 2;
+  backend?: GpuBackendRequest;
+}
+
+export declare function buildViewshedModelMatrix(
+  origin: Cartesian3Like,
+  azimuthDeg?: number,
+  elevationDeg?: number,
+  rollDeg?: number,
+  result?: unknown,
+): unknown;
+
+export declare class OpenViewshed {
+  constructor(options: OpenViewshedOptions);
+  isEnabled(): boolean;
+  isDestroyed(): boolean;
+  getSensor(): DetailedSensor | null;
+  getManager(): SensorManager | null;
+  setEnabled(enabled: boolean): void;
+  update(params?: Partial<OpenViewshedOptions>): void;
+  destroy(): void;
+}

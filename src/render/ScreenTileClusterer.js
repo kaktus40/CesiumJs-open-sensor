@@ -11,6 +11,7 @@
  */
 
 import { getCesium } from "../cesium.js";
+import { getNativeTextureHandle, getWebGl2Context } from "../cesiumAdapter.js";
 
 export const DEFAULT_TILE_SIZE = 16;
 export const DEFAULT_MAX_SENSORS_PER_TILE = 64;
@@ -416,7 +417,8 @@ export class ScreenTileClusterer {
       magnificationFilter: TextureMagnificationFilter.NEAREST,
     });
 
-    const gl = context._gl;
+    const gl = getWebGl2Context(context);
+    const metaGlTex = getNativeTextureHandle(this._metaTex);
 
     if (!this._metaTex || this._metaTex.isDestroyed?.()) {
       this._metaTex = new Texture({
@@ -433,8 +435,8 @@ export class ScreenTileClusterer {
           arrayBufferView: this._tileMetaData,
         },
       });
-    } else if (gl && this._metaTex._texture) {
-      gl.bindTexture(gl.TEXTURE_2D, this._metaTex._texture);
+    } else if (gl && metaGlTex) {
+      gl.bindTexture(gl.TEXTURE_2D, metaGlTex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
       gl.texSubImage2D(
         gl.TEXTURE_2D,
@@ -450,6 +452,7 @@ export class ScreenTileClusterer {
       gl.bindTexture(gl.TEXTURE_2D, null);
     }
 
+    const indicesGlTex = getNativeTextureHandle(this._indicesTex);
     if (!this._indicesTex || this._indicesTex.isDestroyed?.()) {
       this._indicesTex = new Texture({
         context,
@@ -465,12 +468,12 @@ export class ScreenTileClusterer {
           arrayBufferView: this._tileIndicesData,
         },
       });
-    } else if (gl && this._indicesTex._texture) {
+    } else if (gl && indicesGlTex) {
       const usedRows = Math.min(
         this._indexTexHeight,
         Math.max(1, Math.ceil(this.totalEntries / (INDEX_TEX_WIDTH * 4))),
       );
-      gl.bindTexture(gl.TEXTURE_2D, this._indicesTex._texture);
+      gl.bindTexture(gl.TEXTURE_2D, indicesGlTex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
       gl.texSubImage2D(
         gl.TEXTURE_2D,

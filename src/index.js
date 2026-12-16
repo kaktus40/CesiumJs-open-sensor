@@ -6,6 +6,13 @@
 
 export { configureCesium, getCesium, resetCesium } from "./cesium.js";
 export {
+  SUPPORTED_CESIUM_RANGE,
+  getCesiumAdapterInfo,
+  getCesiumVersion,
+  isSupportedCesiumVersion,
+  parseCesiumVersion,
+} from "./cesiumAdapter.js";
+export {
   ATLAS_PROJECTION,
   DetailedSensor,
   SENSOR_TYPE,
@@ -39,4 +46,8 @@ export {
   SHADOW_HEIGHT_REFERENCE,
   SHADOW_REASON,
 } from "./queries/ShadowZoneAnalyzer.js";
+export {
+  OpenViewshed,
+  buildViewshedModelMatrix,
+} from "./render/OpenViewshed.js";
 export { RENDER_MODE } from "./render/SensorDeferredStage.js";

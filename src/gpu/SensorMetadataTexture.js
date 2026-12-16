@@ -25,6 +25,7 @@
  */
 
 import { getCesium } from "../cesium.js";
+import { getNativeTextureHandle, getWebGl2Context } from "../cesiumAdapter.js";
 import { ATLAS_PROJECTION } from "../core/DetailedSensor.js";
 import { splitVec3 } from "./PrecisionRtcDf64.js";
 
@@ -255,8 +256,8 @@ export class SensorMetadataTexture {
     }
 
     if (this._dirty) {
-      const gl = context._gl;
-      const glTex = this._texture._texture;
+      const gl = getWebGl2Context(context);
+      const glTex = getNativeTextureHandle(this._texture);
       if (gl && glTex) {
         gl.bindTexture(gl.TEXTURE_2D, glTex);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
