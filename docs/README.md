@@ -1,6 +1,6 @@
-# Documentation `cesiumjs-open-sensor` v2.0.0 (`CesiumJs-open-sensor`)
+# Documentation `cesiumjs-open-sensor` v2.5.0 (`CesiumJs-open-sensor`)
 
-Ce dépôt implémente **`cesiumjs-open-sensor` v2.0.0** en architecture
+Ce dépôt implémente **`cesiumjs-open-sensor` v2.5.0** en architecture
 **GPGPU-First**, compatible avec **CesiumJS `1.147.0`** (WebGL2) en scène 3D
 uniquement.
 
@@ -16,7 +16,7 @@ L'historique initial `cesium-sensors` est conservé sous le tag git **`legacy`**
 - [Plan des lots et stratégie de tests (`L0` à `L8`)](plan-lots-et-tests.md) · [PDF](plan-lots-et-tests.pdf)
 - [Suivi des lots (`TODO`)](TODO.md) · [PDF](TODO.pdf)
 
-## Qualification v2.0.0
+## Qualification v2.x
 
 - **Tests unitaires Node (`npm test`)** : **55 / 55** verts + contrôle
   d'injection Cesium (`injected` & `fallback`).

@@ -1,4 +1,4 @@
-# Référence API publique — `cesiumjs-open-sensor` v2.0.0 (`GPGPU-First`)
+# Référence API publique — `cesiumjs-open-sensor` v2.5.0 (`GPGPU-First`)
 
 Installation :
 
