@@ -52,6 +52,7 @@ Every new feature, API, option, or integration mode must update the relevant doc
   - Typical prerequisites to keep accurate: Node.js version (`engines.node`), npm, supported `cesium` peerDependency range, browser capabilities (WebGL2 / WebGPU, `depthTexture`), and Playwright/SwiftShader requirements for E2E tests.
 - Update **`prototype/`** and **`snippets.html`** when integration behavior or public APIs change.
 - Before any npm release, review and update `package.json` metadata and published content (`name`, `version`, `description`, `license`, `repository`, `homepage`, `bugs`, `exports`, `types`, `files`, `keywords`, `engines`, `peerDependencies`).
+- **Keep version numbers synchronized everywhere**: whenever `package.json` `version` is updated, also update all version references across `package-lock.json`, `CHANGELOG.md`, `README.md`, `index.html`, `docs/README.md`, and `docs/api/open-sensor-api.md` (which serves as the JSDoc homepage configured in `jsdoc.json`), and rebuild JSDoc / GitHub Pages (`npm run docs:pages`) to verify the generated `dist/docs/` output reflects the current version.
 
 ---
 
@@ -74,7 +75,7 @@ Run and verify (0 errors, 0 failing tests) before every commit or release:
 5. `npm run build`
 6. Verify generated build artifacts exist after build-affecting changes: `dist/open-sensor.js`, `dist/open-sensor.js.map`, `dist/open-sensor.d.ts`.
 7. Run affected E2E / prototype checks (`npm run test:e2e`, and/or start `npm run start:prototype` to verify the affected prototype flow works).
-8. Verify prerequisites and documentation in `README.md`, `docs/developer-guide.md`, and `docs/api/` match current runtime/build/hosting requirements.
+8. Verify prerequisites, version numbers (including JSDoc homepage `docs/api/open-sensor-api.md`, `index.html`, `docs/README.md`, `README.md`, and `CHANGELOG.md`), and documentation in `README.md`, `docs/developer-guide.md`, and `docs/api/` match current runtime/build/hosting requirements.
 9. Check `git status -s`: never commit `node_modules/`, `dist/` (unless explicitly requested), local datasets/caches, `roadmaps/`, `.tmp/`, `.venv/`, or any temporary/scratch file.
 10. **Before any npm publication**:
     - Verify `package.json` metadata, `exports`, `types/open-sensor.d.ts`, and the version are intentional.
