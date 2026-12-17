@@ -31,7 +31,8 @@
       <div id="title">OpenViewshed + LineOfSightAnalysis</div>
       <div id="legend">
         Real-time 3D Viewshed (with 4-tap PCF) paired with multi-target
-        Line-of-Sight raycasting, bicolour segments, and elevation profile.
+        Line-of-Sight raycasting on Alpine terrain, IGN/OSM imagery, and 1,251
+        local IGN BD TOPO 3D Tiles buildings.
       </div>
       <div class="button-row">
         <label for="los-imagery">Imagery</label>
@@ -45,6 +46,7 @@
         <label for="los-mode">LOS Mode</label>
         <select id="los-mode">
           <option value="targets" selected>1 Observer -> 6 Targets</option>
+          <option value="buildings">Random Buildings (6)</option>
           <option value="sector">Sector Probe Grid (5x3)</option>
         </select>
       </div>
@@ -54,6 +56,7 @@
       </div>
       <div class="button-row">
         <button id="btn-run-los">Run LOS Analysis</button>
+        <button id="btn-random-buildings">Randomize Buildings</button>
         <button id="btn-export-geojson">Export GeoJSON</button>
       </div>
       <div id="status">Initializing LOS + Viewshed scene...</div>

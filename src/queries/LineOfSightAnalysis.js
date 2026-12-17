@@ -13,7 +13,7 @@
  */
 
 import { getCesium } from "../cesium.js";
-import { pickSceneRay } from "../cesiumAdapter.js";
+import { pickGlobeRay, pickSceneRay } from "../cesiumAdapter.js";
 import { OCCLUDED_KIND } from "../gpu/AtlasEncoding.js";
 import {
   buildLbvh,
@@ -386,7 +386,30 @@ export class LineOfSightAnalysis {
         }
       }
 
-      if (this._terrainField && this._terrainField.sampledCount > 0) {
+      const { Cartesian3, Ray } = getCesium();
+      const hasExactGlobePick =
+        typeof this._scene?.globe?.pick === "function" &&
+        typeof Ray === "function" &&
+        typeof Cartesian3 === "function";
+
+      if (hasExactGlobePick) {
+        const ray = new Ray(
+          new Cartesian3(this._origin.x, this._origin.y, this._origin.z),
+          new Cartesian3(dir.x, dir.y, dir.z),
+        );
+        const globePos = pickGlobeRay(this._scene, ray);
+        if (globePos) {
+          const hitDist = Math.hypot(
+            globePos.x - this._origin.x,
+            globePos.y - this._origin.y,
+            globePos.z - this._origin.z,
+          );
+          if (hitDist < bestT - this._toleranceM) {
+            bestT = hitDist;
+            occludedBy = "terrain";
+          }
+        }
+      } else if (this._terrainField && this._terrainField.sampledCount > 0) {
         const terHit = this._terrainField.raycastCpu(this._origin, dir, bestT);
         if (terHit.hit && terHit.distance < bestT - this._toleranceM) {
           bestT = terHit.distance;

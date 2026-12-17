@@ -2,6 +2,25 @@
 
 All notable changes to **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) are documented here.
 
+## [2.4.0] — 2026-12-17
+
+### Added
+
+- **Phase 1 — `OpenViewshed` & 4-Tap PCF Smoothing (`src/render/OpenViewshed.js`)**:
+  - High-level 3D viewshed API (`azimuth`, `elevation`, `roll`, `fovHorizontal`, `fovVertical`, `minRange`, `maxRange`, `visibleColor`, `occludedColor`, `outOfRangeColor`, `opacity`, `pcfEnabled`, `pcfRadius`) with in-place `update()`, `setEnabled()`, and `destroy()`.
+  - 4-tap PCF edge smoothing in `SensorDeferredStage` and versioned CesiumJS isolation in `src/cesiumAdapter.js` (CI matrix across multiple CesiumJS releases).
+- **Phase 2 — `LineOfSightAnalysis` (`src/queries/LineOfSightAnalysis.js`)**:
+  - 1-observer-to-$N$-targets and angular sector probe grids (`generateSectorTargets`), bicolour 3D polylines (`PolylineCollection`), impact markers (`PointPrimitiveCollection`), elevation profile sampling, JSON/GeoJSON export, and `pickGlobeRay` / `pickSceneRay` adapter isolation.
+- **Full 3D Tiles / glTF 2.0 Variant Support (`src/core/GltfTriangles.js`, `src/gpu/Tiles3dParser.js`)**:
+  - Added `EXT_meshopt_compression` decoding via vendored `src/vendor/meshopt_decoder.mjs` (zero-bundler compatible for Node, `dist/`, and GitHub Pages), `KHR_mesh_quantization` (`BYTE`/`UBYTE`/`SHORT`/`USHORT`/`FLOAT` normalized positions), `TRIANGLE_STRIP` / `TRIANGLE_FAN`, and recursive `cmpt` composite 3D Tile unwrapping.
+- **Alpine 3D LOS + IGN BD TOPO Prototype (`prototype/los.html`)**:
+  - Interactive Alpine terrain + IGN Ortho / OSM imagery + 1,251 static IGN BD TOPO 3D Tiles buildings (`terrain/alps_buildings/`) with dynamic `Random Buildings` targeting.
+
+### Fixed
+
+- **`Tiles3DOcclusionGpu` Subtree Containers**: prevented `tileObbFallback` from creating giant bounding-box occluders on 3D Tiles 1.1 `sub/*.json` subtree and parent container tiles.
+- **`LineOfSightAnalysis` Stability**: hid and excluded prior LOS polylines/markers during consecutive `analyze()` runs to prevent self-picking, and prioritized `pickGlobeRay` (`scene.globe.pick`) over coarse Hi-Z bounds in steep terrain.
+
 ## [2.3.0] — 2026-12-06
 
 ### Added

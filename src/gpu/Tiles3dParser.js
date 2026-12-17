@@ -8,6 +8,7 @@
 import { parseGlbTriangles } from "../core/GltfTriangles.js";
 
 const B3DM_MAGIC = 0x6d643362; // "b3dm"
+const CMPT_MAGIC = 0x74706d63; // "cmpt"
 const GLB_MAGIC = 0x46546c67; // "glTF"
 const LEGACY_HEADER_THRESHOLD = 570425344; // 0x22000000
 
@@ -125,6 +126,67 @@ export function parseB3dmTriangles(data, options = {}) {
   let glbBytes;
   let rtcCenter = null;
   let batchLength = 0;
+
+  if (magic === CMPT_MAGIC) {
+    if (bytes.byteLength < 16) {
+      throw new Error("Invalid cmpt header: too short.");
+    }
+    const tilesLength = view.getUint32(12, true);
+    let cursor = 16;
+    const chunks = [];
+    let totalFloats = 0;
+    let totalTris = 0;
+    let minX = Infinity;
+    let minY = Infinity;
+    let minZ = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let maxZ = -Infinity;
+
+    for (let i = 0; i < tilesLength && cursor + 12 <= bytes.byteLength; i++) {
+      const innerView = new DataView(
+        bytes.buffer,
+        bytes.byteOffset + cursor,
+        bytes.byteLength - cursor,
+      );
+      const innerLen = Math.min(
+        innerView.getUint32(8, true),
+        bytes.byteLength - cursor,
+      );
+      if (innerLen < 12) {
+        break;
+      }
+      const subSlice = bytes.subarray(cursor, cursor + innerLen);
+      const subRes = parseB3dmTriangles(subSlice, options);
+      if (subRes.triangleCount > 0) {
+        chunks.push(subRes.triangles);
+        totalFloats += subRes.triangles.length;
+        totalTris += subRes.triangleCount;
+        minX = Math.min(minX, subRes.minimum[0]);
+        minY = Math.min(minY, subRes.minimum[1]);
+        minZ = Math.min(minZ, subRes.minimum[2]);
+        maxX = Math.max(maxX, subRes.maximum[0]);
+        maxY = Math.max(maxY, subRes.maximum[1]);
+        maxZ = Math.max(maxZ, subRes.maximum[2]);
+      }
+      cursor += innerLen;
+    }
+
+    const merged = new Float64Array(totalFloats);
+    let writeOffset = 0;
+    for (const c of chunks) {
+      merged.set(c, writeOffset);
+      writeOffset += c.length;
+    }
+    return {
+      triangles: merged,
+      triangleCount: totalTris,
+      minimum: totalTris > 0 ? [minX, minY, minZ] : [0, 0, 0],
+      maximum: totalTris > 0 ? [maxX, maxY, maxZ] : [0, 0, 0],
+      rtcCenter: null,
+      batchLength: 0,
+    };
+  }
 
   if (magic === GLB_MAGIC) {
     glbBytes = bytes;

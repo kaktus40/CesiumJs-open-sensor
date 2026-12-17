@@ -48,6 +48,10 @@ function rewritePrototypeAssets(content) {
       '"/terrain/3dtiles/tileset.json"',
       '"../terrain/3dtiles/tileset.json"',
     )
+    .replaceAll(
+      '"/terrain/alps_buildings/tileset.json"',
+      '"../terrain/alps_buildings/tileset.json"',
+    )
     .replaceAll('"/terrain"', '"../terrain"')
     .replaceAll(
       '"/Specs/fixtures/benchmark-500.czml"',
@@ -141,12 +145,13 @@ function buildPagesIndexHtml() {
             <span class="ouvrir">Open Stress-500 →</span>
           </article>
           <article class="carte">
-            <p class="etiquette">Phase 2 · Local Fixture</p>
+            <p class="etiquette">Phase 2 · Alpine Terrain + IGN 3D Tiles</p>
             <h3><a href="./prototype/los.html">LOS + Viewshed (Alpine)</a></h3>
             <p class="description">
-              Offline <code>OpenViewshed</code> +
-              <code>LineOfSightAnalysis</code> (1→N targets, sector probe grid,
-              SVG elevation profile).
+              <code>OpenViewshed</code> (PCF) +
+              <code>LineOfSightAnalysis</code> (bicolour rays, elevation
+              profile, GeoJSON export) on Alpine quantized-mesh terrain and 1,251
+              IGN BD TOPO 3D Tiles buildings.
             </p>
             <span class="ouvrir">Open LOS Demo →</span>
           </article>

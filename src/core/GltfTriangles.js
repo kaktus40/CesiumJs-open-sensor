@@ -14,15 +14,24 @@
  */
 
 import { getCesium } from "../cesium.js";
+import { MeshoptDecoder } from "../vendor/meshopt_decoder.mjs";
+
+void MeshoptDecoder.ready.catch(() => {});
 
 const GLB_MAGIC = 0x46546c67; // "glTF"
 const CHUNK_JSON = 0x4e4f534a; // "JSON"
 const CHUNK_BIN = 0x004e4942; // "BIN\0"
 
-const COMPONENT_FLOAT = 5126;
+const COMPONENT_BYTE = 5120;
 const COMPONENT_UBYTE = 5121;
+const COMPONENT_SHORT = 5122;
 const COMPONENT_USHORT = 5123;
 const COMPONENT_UINT = 5125;
+const COMPONENT_FLOAT = 5126;
+
+const MODE_TRIANGLES = 4;
+const MODE_TRIANGLE_STRIP = 5;
+const MODE_TRIANGLE_FAN = 6;
 
 function mulMat4(a, b, out) {
   for (let col = 0; col < 4; col++) {
@@ -183,64 +192,218 @@ export function extractTrianglesFromMeshData(
   };
 }
 
-function readAccessorPositions(gltf, binView, accessorIndex) {
-  const accessor = gltf.accessors?.[accessorIndex];
-  if (
-    !accessor ||
-    accessor.componentType !== COMPONENT_FLOAT ||
-    accessor.type !== "VEC3"
-  ) {
-    return null;
-  }
-  const bv = gltf.bufferViews?.[accessor.bufferView];
+function resolveBufferViewData(gltf, binView, bufferViewIndex, decodedCache) {
+  const bv = gltf.bufferViews?.[bufferViewIndex];
   if (!bv) {
     return null;
   }
-  const byteOffset = (bv.byteOffset || 0) + (accessor.byteOffset || 0);
-  const stride = bv.byteStride || 12;
+  const meshopt = bv.extensions?.EXT_meshopt_compression;
+  if (meshopt) {
+    let cached = decodedCache.get(bufferViewIndex);
+    if (!cached) {
+      const count = meshopt.count || 0;
+      const stride = meshopt.byteStride || bv.byteStride || 0;
+      const srcOffset = meshopt.byteOffset || 0;
+      const srcLen = meshopt.byteLength || 0;
+      if (
+        !MeshoptDecoder.supported ||
+        count <= 0 ||
+        stride <= 0 ||
+        srcOffset + srcLen > binView.byteLength
+      ) {
+        return null;
+      }
+      const srcBytes = new Uint8Array(
+        binView.buffer,
+        binView.byteOffset + srcOffset,
+        srcLen,
+      );
+      const target = new Uint8Array(count * stride);
+      MeshoptDecoder.decodeGltfBuffer(
+        target,
+        count,
+        stride,
+        srcBytes,
+        meshopt.mode || "ATTRIBUTES",
+        meshopt.filter || "NONE",
+      );
+      cached = {
+        view: new DataView(target.buffer, target.byteOffset, target.byteLength),
+        baseOffset: 0,
+        byteStride: stride,
+      };
+      decodedCache.set(bufferViewIndex, cached);
+    }
+    return cached;
+  }
+  return {
+    view: binView,
+    baseOffset: bv.byteOffset || 0,
+    byteStride: bv.byteStride || 0,
+  };
+}
+
+function readNormalizedComponent(view, offset, componentType, normalized) {
+  if (componentType === COMPONENT_FLOAT) {
+    return view.getFloat32(offset, true);
+  }
+  if (componentType === COMPONENT_SHORT) {
+    const v = view.getInt16(offset, true);
+    return normalized ? Math.max(v / 32767.0, -1.0) : v;
+  }
+  if (componentType === COMPONENT_USHORT) {
+    const v = view.getUint16(offset, true);
+    return normalized ? v / 65535.0 : v;
+  }
+  if (componentType === COMPONENT_BYTE) {
+    const v = view.getInt8(offset);
+    return normalized ? Math.max(v / 127.0, -1.0) : v;
+  }
+  if (componentType === COMPONENT_UBYTE) {
+    const v = view.getUint8(offset);
+    return normalized ? v / 255.0 : v;
+  }
+  return NaN;
+}
+
+function componentByteSize(componentType) {
+  if (componentType === COMPONENT_FLOAT || componentType === COMPONENT_UINT) {
+    return 4;
+  }
+  if (componentType === COMPONENT_SHORT || componentType === COMPONENT_USHORT) {
+    return 2;
+  }
+  if (componentType === COMPONENT_BYTE || componentType === COMPONENT_UBYTE) {
+    return 1;
+  }
+  return 0;
+}
+
+function readAccessorPositions(gltf, binView, accessorIndex, decodedCache) {
+  const accessor = gltf.accessors?.[accessorIndex];
+  if (!accessor || accessor.type !== "VEC3") {
+    return null;
+  }
+  const compSize = componentByteSize(accessor.componentType);
+  if (compSize === 0) {
+    return null;
+  }
+  const resolved = resolveBufferViewData(
+    gltf,
+    binView,
+    accessor.bufferView,
+    decodedCache,
+  );
+  if (!resolved) {
+    return null;
+  }
+  const byteOffset = resolved.baseOffset + (accessor.byteOffset || 0);
+  const stride = resolved.byteStride || compSize * 3;
   const count = accessor.count || 0;
+  const normalized = Boolean(accessor.normalized);
+  const ct = accessor.componentType;
   const out = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
     const off = byteOffset + i * stride;
-    out[i * 3] = binView.getFloat32(off, true);
-    out[i * 3 + 1] = binView.getFloat32(off + 4, true);
-    out[i * 3 + 2] = binView.getFloat32(off + 8, true);
+    out[i * 3] = readNormalizedComponent(resolved.view, off, ct, normalized);
+    out[i * 3 + 1] = readNormalizedComponent(
+      resolved.view,
+      off + compSize,
+      ct,
+      normalized,
+    );
+    out[i * 3 + 2] = readNormalizedComponent(
+      resolved.view,
+      off + compSize * 2,
+      ct,
+      normalized,
+    );
   }
   return out;
 }
 
-function readAccessorIndices(gltf, binView, accessorIndex) {
+function readAccessorIndices(gltf, binView, accessorIndex, decodedCache) {
   const accessor = gltf.accessors?.[accessorIndex];
   if (!accessor) {
     return null;
   }
-  const bv = gltf.bufferViews?.[accessor.bufferView];
-  if (!bv) {
+  const resolved = resolveBufferViewData(
+    gltf,
+    binView,
+    accessor.bufferView,
+    decodedCache,
+  );
+  if (!resolved) {
     return null;
   }
-  const byteOffset = (bv.byteOffset || 0) + (accessor.byteOffset || 0);
+  const byteOffset = resolved.baseOffset + (accessor.byteOffset || 0);
   const count = accessor.count || 0;
   const out = new Uint32Array(count);
   const ct = accessor.componentType;
   if (ct === COMPONENT_UBYTE) {
-    const stride = bv.byteStride || 1;
+    const stride = resolved.byteStride || 1;
     for (let i = 0; i < count; i++) {
-      out[i] = binView.getUint8(byteOffset + i * stride);
+      out[i] = resolved.view.getUint8(byteOffset + i * stride);
     }
   } else if (ct === COMPONENT_USHORT) {
-    const stride = bv.byteStride || 2;
+    const stride = resolved.byteStride || 2;
     for (let i = 0; i < count; i++) {
-      out[i] = binView.getUint16(byteOffset + i * stride, true);
+      out[i] = resolved.view.getUint16(byteOffset + i * stride, true);
     }
   } else if (ct === COMPONENT_UINT) {
-    const stride = bv.byteStride || 4;
+    const stride = resolved.byteStride || 4;
     for (let i = 0; i < count; i++) {
-      out[i] = binView.getUint32(byteOffset + i * stride, true);
+      out[i] = resolved.view.getUint32(byteOffset + i * stride, true);
     }
   } else {
     return null;
   }
   return out;
+}
+
+function expandTriangleIndices(indices, vertexCount, mode) {
+  const count = indices ? indices.length : vertexCount;
+  if (mode === MODE_TRIANGLES) {
+    return indices;
+  }
+  if (mode === MODE_TRIANGLE_STRIP) {
+    if (count < 3) {
+      return new Uint32Array(0);
+    }
+    const out = new Uint32Array((count - 2) * 3);
+    for (let i = 0; i < count - 2; i++) {
+      const a = indices ? indices[i] : i;
+      const b = indices ? indices[i + 1] : i + 1;
+      const c = indices ? indices[i + 2] : i + 2;
+      if ((i & 1) === 0) {
+        out[i * 3] = a;
+        out[i * 3 + 1] = b;
+        out[i * 3 + 2] = c;
+      } else {
+        out[i * 3] = b;
+        out[i * 3 + 1] = a;
+        out[i * 3 + 2] = c;
+      }
+    }
+    return out;
+  }
+  if (mode === MODE_TRIANGLE_FAN) {
+    if (count < 3) {
+      return new Uint32Array(0);
+    }
+    const out = new Uint32Array((count - 2) * 3);
+    const root = indices ? indices[0] : 0;
+    for (let i = 1; i < count - 1; i++) {
+      const b = indices ? indices[i] : i;
+      const c = indices ? indices[i + 1] : i + 1;
+      const dst = (i - 1) * 3;
+      out[dst] = root;
+      out[dst + 1] = b;
+      out[dst + 2] = c;
+    }
+    return out;
+  }
+  return null;
 }
 
 /**
@@ -288,6 +451,7 @@ export function parseGlbTriangles(glbData, worldMatrix = null) {
   }
 
   const rootMat = worldMatrix ? Float64Array.from(worldMatrix) : identityMat4();
+  const decodedCache = new Map();
   const collected = [];
   let totalFloats = 0;
 
@@ -298,21 +462,36 @@ export function parseGlbTriangles(glbData, worldMatrix = null) {
     }
     for (let p = 0; p < mesh.primitives.length; p++) {
       const prim = mesh.primitives[p];
-      if (prim.mode !== undefined && prim.mode !== 4) {
-        continue; // TRIANGLES uniquement
+      const primMode = prim.mode ?? MODE_TRIANGLES;
+      if (
+        primMode !== MODE_TRIANGLES &&
+        primMode !== MODE_TRIANGLE_STRIP &&
+        primMode !== MODE_TRIANGLE_FAN
+      ) {
+        continue;
       }
       const posIdx = prim.attributes?.POSITION;
       if (posIdx === undefined) {
         continue;
       }
-      const positions = readAccessorPositions(gltf, binView, posIdx);
+      const positions = readAccessorPositions(
+        gltf,
+        binView,
+        posIdx,
+        decodedCache,
+      );
       if (!positions) {
         continue;
       }
-      const indices =
+      const rawIndices =
         prim.indices !== undefined
-          ? readAccessorIndices(gltf, binView, prim.indices)
+          ? readAccessorIndices(gltf, binView, prim.indices, decodedCache)
           : null;
+      const indices = expandTriangleIndices(
+        rawIndices,
+        Math.floor(positions.length / 3),
+        primMode,
+      );
       const extracted = extractTrianglesFromMeshData(
         positions,
         indices,

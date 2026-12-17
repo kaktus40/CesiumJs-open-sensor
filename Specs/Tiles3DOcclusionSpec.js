@@ -371,4 +371,47 @@ describe("Tiles3DOcclusionGpu (b3dm / glb → LBVH)", () => {
 
     manager.destroy();
   });
+
+  it("skips tileObbFallback for 3D Tiles 1.1 subtree JSON and container tiles", async () => {
+    const { Event, Matrix4 } = getCesium();
+    const registry = new OccluderRegistry();
+    const bridge = new Tiles3DOcclusionGpu({ registry, fallbackToObb: true });
+    const mockTileset = {
+      id: "alps-subtrees",
+      show: true,
+      tileLoad: new Event(),
+      tileUnload: new Event(),
+      tileVisible: new Event(),
+    };
+    bridge.attachTileset(mockTileset);
+
+    // Subtree JSON tile should NOT produce an OBB fallback occluder
+    mockTileset.tileLoad.raiseEvent({
+      content: { url: "http://local.test/sub/13_8466_6146.json", ready: true },
+      boundingVolume: {
+        boundingVolume: {
+          center: { x: 4489000, y: 474000, z: 4492000 },
+          halfAxes: [500, 0, 0, 0, 500, 0, 0, 0, 200],
+        },
+      },
+      computedTransform: Matrix4.IDENTITY,
+    });
+
+    // Parent container tile with children and no mesh URL should also be skipped
+    mockTileset.tileLoad.raiseEvent({
+      children: [{}],
+      boundingVolume: {
+        boundingVolume: {
+          center: { x: 4489000, y: 474000, z: 4492000 },
+          halfAxes: [500, 0, 0, 0, 500, 0, 0, 0, 200],
+        },
+      },
+      computedTransform: Matrix4.IDENTITY,
+    });
+
+    await bridge.whenReady();
+    assert.equal(registry.count, 0);
+    bridge.destroy();
+    registry.destroy();
+  });
 });

@@ -13,6 +13,7 @@ const modeSelect = document.getElementById("los-mode");
 const imagerySelect = document.getElementById("los-imagery");
 const pcfCheckbox = document.getElementById("los-pcf");
 const runBtn = document.getElementById("btn-run-los");
+const randomBuildingsBtn = document.getElementById("btn-random-buildings");
 const geoBtn = document.getElementById("btn-export-geojson");
 
 if (!Cesium) {
@@ -23,6 +24,7 @@ if (!Cesium) {
 
   const {
     Cartesian3,
+    Cesium3DTileset,
     CesiumTerrainProvider,
     Color,
     HeadingPitchRange,
@@ -86,7 +88,16 @@ if (!Cesium) {
     setBaseImagery(imagerySelect.value);
   });
 
+  viewer.scene.globe.tileLoadProgressEvent.addEventListener(() => {
+    viewer.scene.requestRender();
+  });
+
   viewer.scene.globe.baseColor = Color.fromCssColorString("#16232e");
+  const buildingsTileset = await Cesium3DTileset.fromUrl(
+    "/terrain/alps_buildings/tileset.json",
+  );
+  viewer.scene.primitives.add(buildingsTileset);
+
   const origin = Cartesian3.fromDegrees(6.0303, 45.0553, 1450);
 
   const targets = [
@@ -98,13 +109,13 @@ if (!Cesium) {
     Cartesian3.fromDegrees(6.041, 45.082, 1200),
   ];
 
-  // Add an occluder wall entity between observer and target #1.
-  const wallPos = Cartesian3.fromDegrees(6.046, 45.0553, 1100);
+  // Add a compact occluder wall entity in the valley between observer and buildings.
+  const wallPos = Cartesian3.fromDegrees(6.04, 45.0553, 845);
   const wallEntity = viewer.entities.add({
     id: "los-demo-wall",
     position: wallPos,
     box: {
-      dimensions: new Cartesian3(60, 1200, 900),
+      dimensions: new Cartesian3(40, 360, 260),
       material: Color.fromCssColorString("#f59e0b").withAlpha(0.75),
     },
   });
@@ -123,13 +134,14 @@ if (!Cesium) {
   });
   const manager = viewshed.getManager();
   manager.addOccluder(wallEntity);
+  manager.attachTileset(buildingsTileset, { id: "alps-ign-buildings" });
 
   const los = new LineOfSightAnalysis({
     scene: viewer.scene,
     manager,
     origin,
     targets,
-    mode: LOS_MODE.HYBRID,
+    mode: LOS_MODE.ANALYTIC,
     includeProfile: true,
     profileSamples: 24,
   });
@@ -175,6 +187,73 @@ if (!Cesium) {
       `<polyline fill="none" stroke="#22c55e" stroke-width="2" points="${rayPts}" />`;
   }
 
+  function pickRandomBuildingTargets(count = 6) {
+    const leafTargets = [];
+    const stack = buildingsTileset?.root ? [buildingsTileset.root] : [];
+    while (stack.length > 0) {
+      const tile = stack.pop();
+      if (!tile) {
+        continue;
+      }
+      if (!tile.children || tile.children.length === 0) {
+        const bv = tile.boundingVolume;
+        if (bv?.rectangle && Number.isFinite(bv.minimumHeight)) {
+          const rect = bv.rectangle;
+          const lon = (rect.west + rect.east) * 0.5;
+          const lat = (rect.south + rect.north) * 0.5;
+          // Aim slightly beyond the building at street level so the ray hits
+          // the building facade/roof and shows the red occluded segment behind it.
+          const originLon = CesiumMath.toRadians(6.0303);
+          const originLat = CesiumMath.toRadians(45.0553);
+          const dLon = lon - originLon;
+          const dLat = lat - originLat;
+          const norm = Math.hypot(dLon, dLat) || 1;
+          const overshootRad = 35 / 6378137;
+          leafTargets.push(
+            Cartesian3.fromRadians(
+              lon + (dLon / norm) * overshootRad,
+              lat + (dLat / norm) * overshootRad,
+              bv.minimumHeight + 2.0,
+            ),
+          );
+        } else if (tile.boundingSphere?.center) {
+          const c = tile.boundingSphere.center;
+          const dir = Cartesian3.subtract(c, origin, new Cartesian3());
+          Cartesian3.normalize(dir, dir);
+          leafTargets.push(
+            Cartesian3.add(
+              c,
+              Cartesian3.multiplyByScalar(dir, 35, new Cartesian3()),
+              new Cartesian3(),
+            ),
+          );
+        }
+      } else {
+        for (const child of tile.children) {
+          stack.push(child);
+        }
+      }
+    }
+    const picked = [];
+    if (leafTargets.length >= count) {
+      const pool = [...leafTargets];
+      for (let i = 0; i < count; i++) {
+        const idx = Math.floor(Math.random() * pool.length);
+        picked.push(pool.splice(idx, 1)[0]);
+      }
+      return picked;
+    }
+    for (let i = 0; i < count; i++) {
+      const lon = 6.025 + Math.random() * 0.017;
+      const lat = 45.051 + Math.random() * 0.01;
+      const h = 735 + Math.random() * 10;
+      picked.push(Cartesian3.fromDegrees(lon, lat, h));
+    }
+    return picked;
+  }
+
+  let buildingTargets = pickRandomBuildingTargets(6);
+
   async function runAnalysis() {
     await manager.updateDirtyPages({ budget: 1 });
     const mode = modeSelect?.value || "targets";
@@ -191,6 +270,8 @@ if (!Cesium) {
           rangeSteps: 3,
         },
       });
+    } else if (mode === "buildings") {
+      los.update({ sector: null, targets: buildingTargets });
     } else {
       los.update({ sector: null, targets });
     }
@@ -216,8 +297,20 @@ if (!Cesium) {
     viewshed.update({ pcfEnabled: pcfCheckbox.checked });
     viewer.scene.requestRender();
   });
-  modeSelect?.addEventListener("change", runAnalysis);
+  modeSelect?.addEventListener("change", () => {
+    if (modeSelect.value === "buildings") {
+      buildingTargets = pickRandomBuildingTargets(6);
+    }
+    runAnalysis();
+  });
   runBtn?.addEventListener("click", runAnalysis);
+  randomBuildingsBtn?.addEventListener("click", () => {
+    if (modeSelect) {
+      modeSelect.value = "buildings";
+    }
+    buildingTargets = pickRandomBuildingTargets(6);
+    runAnalysis();
+  });
   geoBtn?.addEventListener("click", () => {
     const geo = los.toGeoJson();
     resultsEl.textContent = `GeoJSON: ${geo.features.length} features`;
@@ -253,8 +346,17 @@ if (!Cesium) {
   await waitForInitialTerrain(viewer.scene.globe);
   await runAnalysis();
 
+  let reanalyzeTimer = null;
+  buildingsTileset.tileLoad.addEventListener(() => {
+    clearTimeout(reanalyzeTimer);
+    reanalyzeTimer = setTimeout(() => {
+      runAnalysis();
+    }, 350);
+  });
+
   window.__openSensorPrototype = {
     viewer,
+    buildingsTileset,
     viewshed,
     los,
     runAnalysis,

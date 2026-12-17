@@ -1,3 +1,5 @@
+src/vendor/
+
 # Produits de build et sorties de tests : personne ne doit les éditer à la main.
 dist/
 node_modules/
@@ -13,6 +15,7 @@ test-results/
 terrain/layer.json
 terrain/3dtiles/manifest.json
 terrain/3dtiles/tileset.json
+terrain/alps_buildings/
 
 # Texte légal verbatim : conserver la mise en page canonique d'Apache 2.0.
 LICENSE.md

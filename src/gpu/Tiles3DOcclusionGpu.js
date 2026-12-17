@@ -540,8 +540,9 @@ export class Tiles3DOcclusionGpu {
       }
     }
 
-    // 2. Extraction asynchrone depuis les URLs b3dm/glb (cache HTTP navigateur)
-    const urls = collectTileContentUrls(tile).filter(isMeshPayloadUrl);
+    // 2. Extraction asynchrone depuis les URLs b3dm/glb/cmpt (cache HTTP navigateur)
+    const rawUrls = collectTileContentUrls(tile);
+    const urls = rawUrls.filter(isMeshPayloadUrl);
     if (urls.length > 0 && typeof this._fetcher === "function") {
       const gen = rec.generation;
       const promise = this._loadTileUrls(entry, tile, rec, urls, upAxis, gen);
@@ -549,6 +550,16 @@ export class Tiles3DOcclusionGpu {
       promise.finally(() => {
         entry.pending.delete(promise);
       });
+      return;
+    }
+
+    // Do not fall back to OBB for external tileset/subtree JSON or parent container tiles.
+    const isSubtreeOrContainer =
+      rawUrls.some((u) =>
+        u.split("?")[0].split("#")[0].toLowerCase().endsWith(".json"),
+      ) ||
+      (Array.isArray(tile.children) && tile.children.length > 0);
+    if (isSubtreeOrContainer) {
       return;
     }
 

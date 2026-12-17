@@ -176,6 +176,26 @@ export async function pickSceneRay(scene, ray, objectsToExclude = undefined) {
 }
 
 /**
+ * Picks the exact terrain surface intersection along a world-space `Cesium.Ray`
+ * using `scene.globe.pick(ray, scene)` (pure CPU ray vs loaded quantized-mesh
+ * terrain tiles, avoiding both WebGL offscreen picking and coarse Hi-Z bounds).
+ *
+ * @param {object|null|undefined} scene `Cesium.Scene` instance.
+ * @param {object} ray `Cesium.Ray` (`{ origin, direction }`).
+ * @returns {object|null} Hit ECEF `Cartesian3` position or `null`.
+ */
+export function pickGlobeRay(scene, ray) {
+  if (!scene?.globe || !ray || typeof scene.globe.pick !== "function") {
+    return null;
+  }
+  try {
+    return scene.globe.pick(ray, scene) || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Fetches binary content (`Response` or `ArrayBuffer`) using `Cesium.Resource`
  * when available (so custom Cesium resource hooks such as `pmtiles://` work
  * transparently), falling back to `globalThis.fetch`.

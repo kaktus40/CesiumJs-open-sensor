@@ -54,7 +54,7 @@ Reproducible via `npm run benchmark` ([`docs/benchmarks/v1-vs-v2-gpgpu.md`](docs
 - **Multi-version CesiumJS adapter (`src/cesiumAdapter.js`):** Isolates private CesiumJS internals behind a versioned adapter (`>=1.120.0 <2.0.0`) verified in CI across multiple CesiumJS releases.
 - **Instanced volumetric envelopes:** `InstancedSensorVolume` rendered in **1 `DrawCommand`**, physical `r²` attenuation, and native `scene.pick()` support.
 - **GPGPU Spatial & Volumetric Analysis:**
-  - `LineOfSightAnalysis` (1-observer-to-$N$-targets & sector probe grid, hybrid `pickFromRayMostDetailed` + LBVH/Hi-Z raycasting, bicolour 3D segments, elevation profile, JSON & GeoJSON export — see `prototype/los.html`)
+  - `LineOfSightAnalysis` (1-observer-to-$N$-targets & sector probe grid, hybrid `pickFromRayMostDetailed` + LBVH/Hi-Z raycasting, bicolour 3D segments, elevation profile, JSON & GeoJSON export — see `prototype/los.html` with Alpine terrain + IGN BD TOPO 3D Tiles)
   - `await manager.queryVisibilityBatch(targets)` (up to 50,000+ async pairs)
   - `await sensor.viewOf(target)` (direct VRAM Mega-Atlas lookup, no CPU mirror required)
   - `await sensor.computeVolume()` / `await manager.computeSensorVolume(sensor)` (theoretical, visible, and occluded volume in $\text{m}^3$ from the VRAM Mega-Atlas)
