@@ -140,6 +140,58 @@ export function bakeTerrainFromGlobe(globe, rectangle, options = {}) {
 }
 
 /**
+ * Computes a tight geographic bounding rectangle (in radians) centered on an
+ * ECEF `originWorld` with radius `maxRangeM`, suitable for a high-resolution
+ * local Hi-Z terrain clipmap.
+ *
+ * @param {{ x: number, y: number, z: number }} originWorld Observer ECEF position (meters).
+ * @param {number} maxRangeM Maximum sensor range in meters.
+ * @returns {{ west: number, south: number, east: number, north: number }}
+ */
+export function computeLocalClipmapRectangle(originWorld, maxRangeM) {
+  const range = Math.max(50, Number(maxRangeM) || 1000);
+  const lon = Math.atan2(originWorld.y, originWorld.x);
+  const pxy = Math.hypot(originWorld.x, originWorld.y);
+  const lat = Math.atan2(originWorld.z, pxy);
+  const earthR = 6371000.0;
+  const dLat = Math.min(Math.PI * 0.45, range / earthR);
+  const cosLat = Math.max(0.15, Math.cos(lat));
+  const dLon = Math.min(Math.PI * 0.9, range / (earthR * cosLat));
+  const halfPi = Math.PI * 0.5 - 1e-4;
+  return {
+    west: Math.max(-Math.PI, lon - dLon),
+    south: Math.max(-halfPi, lat - dLat),
+    east: Math.min(Math.PI, lon + dLon),
+    north: Math.min(halfPi, lat + dLat),
+  };
+}
+
+/**
+ * Bakes a sensor-centered local Hi-Z terrain clipmap from a Cesium `Globe`,
+ * yielding fine cell resolution around the sensor's range instead of coarse
+ * whole-viewport cells.
+ *
+ * @param {object} globe `viewer.scene.globe` CesiumJS instance.
+ * @param {{ x: number, y: number, z: number }} originWorld Observer ECEF position (meters).
+ * @param {number} maxRangeM Maximum sensor range in meters.
+ * @param {object} [options] Forwarded to `bakeTerrainFromGlobe` (defaults to `256x256`).
+ * @returns {TerrainGpuField}
+ */
+export function bakeLocalClipmapFromGlobe(
+  globe,
+  originWorld,
+  maxRangeM,
+  options = {},
+) {
+  const rect = computeLocalClipmapRectangle(originWorld, maxRangeM);
+  return bakeTerrainFromGlobe(globe, rect, {
+    width: options.width || 256,
+    height: options.height || 256,
+    ...options,
+  });
+}
+
+/**
  * Champ de hauteurs terrain + Max-Pyramid Hi-Z synchronisable sur WebGL2 et
  * WebGPU.
  */

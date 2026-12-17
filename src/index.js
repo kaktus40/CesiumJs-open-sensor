@@ -17,6 +17,14 @@ export {
   DetailedSensor,
   SENSOR_TYPE,
 } from "./core/DetailedSensor.js";
+export {
+  ensureDracoModule,
+  registerDracoDecoder,
+} from "./core/GltfDracoDecoder.js";
+export {
+  parseGlbTriangles,
+  parseGlbTrianglesAsync,
+} from "./core/GltfTriangles.js";
 export { OccluderRegistry } from "./core/OccluderRegistry.js";
 export { SensorManager } from "./core/SensorManager.js";
 export { createSensorPattern } from "./core/SensorPattern.js";
@@ -33,8 +41,12 @@ export { OCCLUDED_KIND } from "./gpu/AtlasEncoding.js";
 export { GPU_BACKEND_LEVEL, GpuDeviceManager } from "./gpu/GpuDeviceManager.js";
 export {
   TerrainGpuField,
+  bakeLocalClipmapFromGlobe,
   bakeTerrainFromGlobe,
+  computeLocalClipmapRectangle,
 } from "./gpu/TerrainGpuField.js";
+export { parseB3dmTrianglesAsync } from "./gpu/Tiles3dParser.js";
+export { Tiles3dWorkerPool } from "./gpu/Tiles3dWorkerPool.js";
 export {
   Tiles3DOcclusionGpu,
   isTileset,
@@ -52,7 +64,12 @@ export {
   SHADOW_REASON,
 } from "./queries/ShadowZoneAnalyzer.js";
 export {
+  TrajectoryLosAnalysis,
+  sampleTrajectory,
+} from "./queries/TrajectoryLosAnalysis.js";
+export {
   OpenViewshed,
   buildViewshedModelMatrix,
 } from "./render/OpenViewshed.js";
+export { OpenViewshedNetwork } from "./render/OpenViewshedNetwork.js";
 export { RENDER_MODE } from "./render/SensorDeferredStage.js";

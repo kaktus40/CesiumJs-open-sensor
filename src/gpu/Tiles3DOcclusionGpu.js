@@ -30,8 +30,10 @@ import {
   isTileset,
   matricesEqual,
   parseB3dmTriangles,
+  parseB3dmTrianglesAsync,
   resolveTilesetUpAxis,
 } from "./Tiles3dParser.js";
+import { Tiles3dWorkerPool } from "./Tiles3dWorkerPool.js";
 
 export {
   buildMinimalB3dm,
@@ -69,6 +71,12 @@ export class Tiles3DOcclusionGpu {
     this._idToTileset = new Map(); // id -> tileset
     this._collections = new Map(); // PrimitiveCollection -> { removers: Function[] }
     this._urlMeshCache = new Map(); // url -> { localMesh, upAxis }
+    this._workerPool = options.useWorkers
+      ? new Tiles3dWorkerPool({
+          maxWorkers: options.maxWorkers || 2,
+          enabled: options.useWorkers !== false,
+        })
+      : null;
     this._nextTilesetId = 1;
     this._invalidated = new Event();
     this._destroyed = false;
@@ -600,7 +608,9 @@ export class Tiles3DOcclusionGpu {
           } else {
             continue;
           }
-          mesh = parseB3dmTriangles(buf, { upAxis });
+          mesh = this._workerPool
+            ? await this._workerPool.decode(buf, { upAxis })
+            : await parseB3dmTrianglesAsync(buf, { upAxis });
           if (mesh.triangleCount <= this._maxTrianglesPerTile) {
             this._urlMeshCache.set(cacheKey, mesh);
           }
@@ -680,6 +690,8 @@ export class Tiles3DOcclusionGpu {
     if (this._destroyed) {
       return;
     }
+    this._workerPool?.destroy();
+    this._workerPool = null;
     this._destroyed = true;
     const collections = Array.from(this._collections.keys());
     for (let i = 0; i < collections.length; i++) {

@@ -15,6 +15,7 @@ import {
   OCCLUDED_KIND,
   OccluderRegistry,
   OpenViewshed,
+  OpenViewshedNetwork,
   RENDER_MODE,
   SENSOR_TYPE,
   SHADOW_HEIGHT_REFERENCE,
@@ -22,12 +23,18 @@ import {
   SensorManager,
   TerrainGpuField,
   Tiles3DOcclusionGpu,
+  Tiles3dWorkerPool,
+  TrajectoryLosAnalysis,
   bakeTerrainFromGlobe,
+  computeLocalClipmapRectangle,
   configureCesium,
   createSensorPattern,
   getCesium,
   getCesiumAdapterInfo,
   initialize,
+  parseGlbTrianglesAsync,
+  registerDracoDecoder,
+  sampleTrajectory,
   processDetailedSensor,
   processSensorManager,
   resetCesium,
@@ -200,6 +207,54 @@ async function verifyPublicApiTypes(): Promise<{
   void los.toGeoJson();
   los.setEnabled(false);
   los.destroy();
+
+  void parseGlbTrianglesAsync;
+  void registerDracoDecoder;
+  const clipRect = computeLocalClipmapRectangle(
+    { x: 4500000, y: 500000, z: 4480000 },
+    2000,
+  );
+  void clipRect.west;
+
+  const pool = new Tiles3dWorkerPool({ enabled: false });
+  void pool.getStats().jobsCompleted;
+  pool.destroy();
+
+  const sampled = sampleTrajectory({
+    waypoints: [
+      { x: 4500100, y: 500000, z: 4480000 },
+      { x: 4500400, y: 500000, z: 4480000 },
+    ],
+    samples: 5,
+  });
+  void sampled.length;
+
+  const traj = new TrajectoryLosAnalysis({
+    origin: { x: 4500000, y: 500000, z: 4480000 },
+    waypoints: [
+      { x: 4500100, y: 500000, z: 4480000 },
+      { x: 4500400, y: 500000, z: 4480000 },
+    ],
+    samples: 4,
+  });
+  const trajRes = await traj.analyze();
+  void trajRes.coveragePercent;
+  void traj.exportCsv();
+  void traj.toGeoJson();
+  traj.destroy();
+
+  const net = new OpenViewshedNetwork({ redundancyTarget: 2 });
+  net.addViewshed({
+    id: "v1",
+    origin: { x: 4500000, y: 500000, z: 4480000 },
+    azimuth: 45,
+    maxRange: 1000,
+  });
+  const red = await net.analyzeRedundancy([
+    { x: 4500200, y: 500200, z: 4480000 },
+  ]);
+  void red.redundantPercent;
+  net.destroy();
 
   return { batch, hit, shadow };
 }

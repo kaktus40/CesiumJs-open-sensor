@@ -184,6 +184,7 @@ export class LineOfSightAnalysis {
     this._registry = options.registry || this._manager?.occluders || null;
     this._ellipsoidOcclusion = options.ellipsoidOcclusion !== false;
     this._mode = options.mode || LOS_MODE.HYBRID;
+    this._useGpuBatch = Boolean(options.useGpuBatch);
     this._includeProfile = Boolean(options.includeProfile);
     this._profileSamples = Math.max(
       2,
@@ -276,6 +277,36 @@ export class LineOfSightAnalysis {
     return null;
   }
 
+  _sampleBuildingHeightAtEcef(p, rayHeightM, terrainHeightM) {
+    const lbvh = this._ensureLbvh();
+    if (!lbvh) {
+      return null;
+    }
+    const len = Math.hypot(p.x, p.y, p.z) || 1;
+    // Vertical downward unit normal toward Earth center
+    const down = { x: -p.x / len, y: -p.y / len, z: -p.z / len };
+    const probeOffset = 800.0;
+    const probeOrigin = {
+      x: p.x - down.x * probeOffset,
+      y: p.y - down.y * probeOffset,
+      z: p.z - down.z * probeOffset,
+    };
+    const maxProbeDist =
+      probeOffset +
+      Math.max(100, rayHeightM - (terrainHeightM ?? rayHeightM - 500));
+    const hit = raycastLbvhCpu(lbvh, probeOrigin, down, maxProbeDist);
+    if (!hit.hit) {
+      return null;
+    }
+    const hitPt = {
+      x: probeOrigin.x + down.x * hit.distance,
+      y: probeOrigin.y + down.y * hit.distance,
+      z: probeOrigin.z + down.z * hit.distance,
+    };
+    const h = ecefToLonLatHeight(hitPt).height;
+    return Number.isFinite(h) ? h : null;
+  }
+
   _buildProfile(origin, dir, targetDist) {
     const samples = [];
     let minClearance = Infinity;
@@ -289,14 +320,25 @@ export class LineOfSightAnalysis {
       };
       const rayHeightM = ecefToLonLatHeight(pt).height;
       const terrainHeightM = this._sampleTerrainHeightAtEcef(pt);
+      const buildingHeightM = this._sampleBuildingHeightAtEcef(
+        pt,
+        rayHeightM,
+        terrainHeightM,
+      );
+      const surfaceHeightM =
+        terrainHeightM !== null || buildingHeightM !== null
+          ? Math.max(terrainHeightM ?? -Infinity, buildingHeightM ?? -Infinity)
+          : null;
       const clearanceM =
-        terrainHeightM !== null ? rayHeightM - terrainHeightM : null;
+        surfaceHeightM !== null ? rayHeightM - surfaceHeightM : null;
       if (clearanceM !== null && clearanceM < minClearance) {
         minClearance = clearanceM;
       }
       samples.push({
         distanceM: d,
         terrainHeightM,
+        buildingHeightM,
+        surfaceHeightM,
         rayHeightM,
         clearanceM,
       });
@@ -513,6 +555,63 @@ export class LineOfSightAnalysis {
     this._scene?.requestRender?.();
   }
 
+  async _analyzeWithGpuBatch() {
+    const batch = await this._manager.queryVisibilityBatch(this._targets);
+    const results = [];
+    const n = this._targets.length;
+    for (let i = 0; i < n; i++) {
+      const target = this._targets[i];
+      const dx = target.x - this._origin.x;
+      const dy = target.y - this._origin.y;
+      const dz = target.z - this._origin.z;
+      const targetDist = Math.hypot(dx, dy, dz);
+      const dir =
+        targetDist > 1e-6
+          ? { x: dx / targetDist, y: dy / targetDist, z: dz / targetDist }
+          : { x: 1, y: 0, z: 0 };
+      const isOccluded = Boolean(batch.occluded?.[i]);
+      const hitDist =
+        isOccluded && Number.isFinite(batch.hitDistance?.[i])
+          ? Math.min(targetDist, Math.max(0, batch.hitDistance[i]))
+          : targetDist;
+      const visible = !isOccluded;
+      const occludedBy = visible
+        ? "none"
+        : kindToLabel(batch.occludedKind?.[i] ?? 0);
+      const obstructionPoint = visible
+        ? null
+        : {
+            x: this._origin.x + dir.x * hitDist,
+            y: this._origin.y + dir.y * hitDist,
+            z: this._origin.z + dir.z * hitDist,
+          };
+      const profileData = this._includeProfile
+        ? this._buildProfile(this._origin, dir, targetDist)
+        : null;
+      const clearanceM = visible
+        ? profileData?.minClearanceM !== null &&
+          profileData?.minClearanceM !== undefined
+          ? profileData.minClearanceM
+          : 0
+        : -(targetDist - hitDist);
+      const r = {
+        index: i,
+        target: toPlainVec3(target),
+        visible,
+        obstructionPoint,
+        distanceM: visible ? targetDist : hitDist,
+        targetDistanceM: targetDist,
+        clearanceM,
+        occludedBy,
+      };
+      if (profileData) {
+        r.profile = profileData.samples;
+      }
+      results.push(r);
+    }
+    return results;
+  }
+
   /**
    * Executes the Line-of-Sight analysis across all configured targets and
    * updates the 3D bicolour segments and impact markers.
@@ -542,9 +641,20 @@ export class LineOfSightAnalysis {
     }
 
     const t0 = performance.now();
-    const results = [];
-    for (let i = 0; i < this._targets.length; i++) {
-      results.push(await this._raycastTarget(i, this._targets[i]));
+    let results;
+    if (
+      this._useGpuBatch &&
+      this._manager &&
+      this._manager.count > 0 &&
+      this._mode === LOS_MODE.ANALYTIC &&
+      this._targets.length > 0
+    ) {
+      results = await this._analyzeWithGpuBatch();
+    } else {
+      results = [];
+      for (let i = 0; i < this._targets.length; i++) {
+        results.push(await this._raycastTarget(i, this._targets[i]));
+      }
     }
     const elapsedMs = performance.now() - t0;
 
@@ -603,6 +713,9 @@ export class LineOfSightAnalysis {
     }
     if (params.mode !== undefined) {
       this._mode = params.mode;
+    }
+    if (params.useGpuBatch !== undefined) {
+      this._useGpuBatch = Boolean(params.useGpuBatch);
     }
     if (params.includeProfile !== undefined) {
       this._includeProfile = Boolean(params.includeProfile);

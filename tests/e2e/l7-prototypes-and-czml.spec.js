@@ -281,20 +281,36 @@ test.describe("Lot L7 — Intégration CesiumJS (Entity / CZML) & Prototypes V2"
     page.on("pageerror", (err) => pageErrors.push(String(err)));
 
     await page.goto("/prototype/los.html");
-    await page.waitForFunction(() => Boolean(window.__openSensorPrototype), {
-      timeout: 25000,
-    });
+    await page.waitForFunction(
+      () => {
+        const p = window.__openSensorPrototype;
+        if (!p?.viewer?.scene?.globe) return false;
+        const h = p.viewer.scene.globe.getHeight({
+          longitude: (6.055 * Math.PI) / 180,
+          latitude: (45.068 * Math.PI) / 180,
+          height: 0,
+        });
+        return typeof h === "number" && Number.isFinite(h);
+      },
+      {
+        timeout: 25000,
+      },
+    );
 
     const report = await page.evaluate(async () => {
       const p = window.__openSensorPrototype;
       const targetsOut = await p.runAnalysis();
       document.getElementById("los-mode").value = "sector";
       const sectorOut = await p.runAnalysis();
+      document.getElementById("los-mode").value = "trajectory";
+      const trajOut = await p.runAnalysis();
+      document.getElementById("los-network-toggle").click();
       const geo = p.los.toGeoJson();
       return {
         targetsTotal: targetsOut.summary.total,
         targetsOccluded: targetsOut.summary.occluded,
         sectorTotal: sectorOut.summary.total,
+        trajTotal: trajOut.totalSamples,
         geoCount: geo.features.length,
         svgChildren: document.getElementById("los-profile-svg").children.length,
         glError: p.viewer.scene.context._gl.getError(),
@@ -306,6 +322,7 @@ test.describe("Lot L7 — Intégration CesiumJS (Entity / CZML) & Prototypes V2"
     expect(report.targetsTotal).toBe(6);
     expect(report.targetsOccluded).toBeGreaterThan(0);
     expect(report.sectorTotal).toBe(15);
+    expect(report.trajTotal).toBe(24);
     expect(report.geoCount).toBeGreaterThan(15);
     expect(report.svgChildren).toBeGreaterThan(0);
   });

@@ -117,6 +117,7 @@ await import("./Specs/LineOfSightAnalysisSpec.js");
 await import("./Specs/ShadowZoneAnalyzerSpec.js");
 await import("./Specs/CzmlModelSpec.js");
 await import("./Specs/DetailedSensorVisualizerSpec.js");
+await import("./Specs/V25FeaturesSpec.js");
 
 for (const suite of suites) {
   currentTests = [];

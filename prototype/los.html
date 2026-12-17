@@ -48,15 +48,21 @@
           <option value="targets" selected>1 Observer -> 6 Targets</option>
           <option value="buildings">Random Buildings (6)</option>
           <option value="sector">Sector Probe Grid (5x3)</option>
+          <option value="trajectory">Random Drone Trajectory (24 pts)</option>
         </select>
       </div>
       <div class="button-row">
         <label for="los-pcf">Viewshed PCF</label>
         <input id="los-pcf" type="checkbox" checked />
+        <label for="los-network-toggle">2-Sensor Redundancy</label>
+        <input id="los-network-toggle" type="checkbox" />
       </div>
       <div class="button-row">
-        <button id="btn-run-los">Run LOS Analysis</button>
-        <button id="btn-random-buildings">Randomize Buildings</button>
+        <label for="los-pick-observer">Click Globe = Move Observer</label>
+        <input id="los-pick-observer" type="checkbox" />
+      </div>
+      <div class="button-row">
+        <button id="btn-run-los">Run / Re-roll</button>
         <button id="btn-export-geojson">Export GeoJSON</button>
       </div>
       <div id="status">Initializing LOS + Viewshed scene...</div>

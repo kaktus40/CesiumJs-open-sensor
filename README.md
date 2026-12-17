@@ -1,4 +1,4 @@
-# CesiumJs-open-sensor (`cesiumjs-open-sensor` v2.3.0)
+# CesiumJs-open-sensor (`cesiumjs-open-sensor` v2.5.0)
 
 [![npm version](https://img.shields.io/npm/v/cesiumjs-open-sensor.svg)](https://www.npmjs.com/package/cesiumjs-open-sensor)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE.md)
@@ -42,6 +42,14 @@ Reproducible via `npm run benchmark` ([`docs/benchmarks/v1-vs-v2-gpgpu.md`](docs
 | **VRAM Mega-Atlas budget (`2048²`)**       | ~40 MiB JS heap         | **16.0 MiB fixed**              | **16.0 MiB fixed**                  | Bounded regardless of sensor count               |
 | **100 create/render/destroy cycles**       | —                       | **100 / 100**, `+0.00 MiB` leak | **100 / 100**, `0` WebGL errors     | Clean `2D` / `COLUMBUS_VIEW` short-circuit       |
 
+### v2.5 Optimization Benchmarks (With vs Without — `node scripts/benchmark-v25.mjs`)
+
+| Optimization / Mode                                    | Without (Baseline)                           | With Optimization                              | Measured Gain / Parity                                       |
+| ------------------------------------------------------ | -------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------ |
+| **Terrain Hi-Z Clipmap** (`256×256` @ 4 km range)      | Global grid (`~156,543.0 m/texel`)           | `attachLocalTerrainClipmap` (`~31.18 m/texel`) | **`5,021×` finer** cell resolution in identical VRAM         |
+| **Multi-target LOS** (`200` targets vs LBVH buildings) | Sequential (`useGpuBatch: false`: `3.54 ms`) | Batch (`useGpuBatch: true`: `1.40 ms`)         | **`2.5×` faster**, exact parity (`visible=173, occluded=27`) |
+| **3D Tiles Parsing** (`20` `b3dm`/`glb` payloads)      | Sync `parseB3dmTriangles` (`1.48 ms`)        | `Tiles3dWorkerPool.decode()` (`0.99 ms`)       | **`20` async jobs**, non-blocking off-thread decoding        |
+
 ---
 
 ## Key Features
@@ -54,7 +62,11 @@ Reproducible via `npm run benchmark` ([`docs/benchmarks/v1-vs-v2-gpgpu.md`](docs
 - **Multi-version CesiumJS adapter (`src/cesiumAdapter.js`):** Isolates private CesiumJS internals behind a versioned adapter (`>=1.120.0 <2.0.0`) verified in CI across multiple CesiumJS releases.
 - **Instanced volumetric envelopes:** `InstancedSensorVolume` rendered in **1 `DrawCommand`**, physical `r²` attenuation, and native `scene.pick()` support.
 - **GPGPU Spatial & Volumetric Analysis:**
-  - `LineOfSightAnalysis` (1-observer-to-$N$-targets & sector probe grid, hybrid `pickFromRayMostDetailed` + LBVH/Hi-Z raycasting, bicolour 3D segments, elevation profile, JSON & GeoJSON export — see `prototype/los.html` with Alpine terrain + IGN BD TOPO 3D Tiles)
+  - `LineOfSightAnalysis` (1-observer-to-$N$-targets & sector probe grid, hybrid `pickFromRayMostDetailed` + LBVH/Hi-Z raycasting, `useGpuBatch` LBVH batch acceleration, bicolour 3D segments, terrain + building silhouette elevation profile, JSON & GeoJSON export — see `prototype/los.html` with Alpine terrain + IGN BD TOPO 3D Tiles and interactive click-to-move observer)
+  - `TrajectoryLosAnalysis` & `sampleTrajectory` (continuous 3D polyline or CZML `SampledPositionProperty` trajectory coverage %, radio/optical outage segments, GeoJSON & CSV export)
+  - `OpenViewshedNetwork` (multi-sensor redundancy viewshed network: `0` dead zone / `1` single coverage / `>= 2` redundant overlap, with heatmap & redundancy statistics)
+  - `attachLocalTerrainClipmap` / `bakeLocalClipmapFromGlobe` (sensor-centered local Hi-Z terrain clipmap, ~5,000× finer than global coarse grids at identical 256×256 VRAM)
+  - Full glTF 2.0 / 3D Tiles mesh decoding: `EXT_meshopt_compression`, `KHR_draco_mesh_compression` (`registerDracoDecoder` + `draco3d` WASM), `KHR_mesh_quantization`, `cmpt` containers, and `Tiles3dWorkerPool` off-thread Web Worker decoding.
   - `await manager.queryVisibilityBatch(targets)` (up to 50,000+ async pairs)
   - `await sensor.viewOf(target)` (direct VRAM Mega-Atlas lookup, no CPU mirror required)
   - `await sensor.computeVolume()` / `await manager.computeSensorVolume(sensor)` (theoretical, visible, and occluded volume in $\text{m}^3$ from the VRAM Mega-Atlas)

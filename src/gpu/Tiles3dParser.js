@@ -5,7 +5,10 @@
  * @module gpu/Tiles3dParser
  */
 
-import { parseGlbTriangles } from "../core/GltfTriangles.js";
+import {
+  parseGlbTriangles,
+  parseGlbTrianglesAsync,
+} from "../core/GltfTriangles.js";
 
 const B3DM_MAGIC = 0x6d643362; // "b3dm"
 const CMPT_MAGIC = 0x74706d63; // "cmpt"
@@ -255,6 +258,154 @@ export function parseB3dmTriangles(data, options = {}) {
     : localMat;
 
   const parsed = parseGlbTriangles(glbBytes, finalMat);
+  return {
+    triangles: parsed.triangles,
+    triangleCount: parsed.triangleCount,
+    minimum: parsed.minimum,
+    maximum: parsed.maximum,
+    rtcCenter,
+    batchLength,
+  };
+}
+
+/**
+ * Asynchronous counterpart of `parseB3dmTriangles()` supporting Draco-compressed
+ * `KHR_draco_mesh_compression` payloads inside `b3dm`, `glb`, and `cmpt` tiles.
+ *
+ * @param {ArrayBuffer|Uint8Array} data Binary 3D Tile payload.
+ * @param {object} [options] Forwarded to `parseB3dmTriangles`.
+ * @returns {Promise<object>}
+ */
+export async function parseB3dmTrianglesAsync(data, options = {}) {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  if (bytes.byteLength < 12) {
+    throw new Error("Invalid 3D Tile buffer: too short.");
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const magic = view.getUint32(0, true);
+
+  if (magic === CMPT_MAGIC) {
+    if (bytes.byteLength < 16) {
+      throw new Error("Invalid cmpt header: too short.");
+    }
+    const tilesLength = view.getUint32(12, true);
+    let cursor = 16;
+    const chunks = [];
+    let totalFloats = 0;
+    let totalTris = 0;
+    let minX = Infinity;
+    let minY = Infinity;
+    let minZ = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let maxZ = -Infinity;
+
+    for (let i = 0; i < tilesLength && cursor + 12 <= bytes.byteLength; i++) {
+      const innerView = new DataView(
+        bytes.buffer,
+        bytes.byteOffset + cursor,
+        bytes.byteLength - cursor,
+      );
+      const innerLen = Math.min(
+        innerView.getUint32(8, true),
+        bytes.byteLength - cursor,
+      );
+      if (innerLen < 12) {
+        break;
+      }
+      const subRes = await parseB3dmTrianglesAsync(
+        bytes.subarray(cursor, cursor + innerLen),
+        options,
+      );
+      if (subRes.triangleCount > 0) {
+        chunks.push(subRes.triangles);
+        totalFloats += subRes.triangles.length;
+        totalTris += subRes.triangleCount;
+        minX = Math.min(minX, subRes.minimum[0]);
+        minY = Math.min(minY, subRes.minimum[1]);
+        minZ = Math.min(minZ, subRes.minimum[2]);
+        maxX = Math.max(maxX, subRes.maximum[0]);
+        maxY = Math.max(maxY, subRes.maximum[1]);
+        maxZ = Math.max(maxZ, subRes.maximum[2]);
+      }
+      cursor += innerLen;
+    }
+
+    const merged = new Float64Array(totalFloats);
+    let writeOffset = 0;
+    for (const c of chunks) {
+      merged.set(c, writeOffset);
+      writeOffset += c.length;
+    }
+    return {
+      triangles: merged,
+      triangleCount: totalTris,
+      minimum: totalTris > 0 ? [minX, minY, minZ] : [0, 0, 0],
+      maximum: totalTris > 0 ? [maxX, maxY, maxZ] : [0, 0, 0],
+      rtcCenter: null,
+      batchLength: 0,
+    };
+  }
+
+  let glbBytes;
+  let rtcCenter = null;
+  let batchLength = 0;
+
+  if (magic === GLB_MAGIC) {
+    glbBytes = bytes;
+  } else if (magic === B3DM_MAGIC) {
+    if (bytes.byteLength < 28) {
+      throw new Error("Invalid b3dm header: too short.");
+    }
+    const byteLength = Math.min(view.getUint32(8, true), bytes.byteLength);
+    let ftJsonLen = view.getUint32(12, true);
+    let ftBinLen = view.getUint32(16, true);
+    let btJsonLen = view.getUint32(20, true);
+    let btBinLen = view.getUint32(24, true);
+    let offset = 28;
+    if (btJsonLen >= LEGACY_HEADER_THRESHOLD) {
+      offset = 20;
+      batchLength = ftJsonLen;
+      btJsonLen = ftBinLen;
+      btBinLen = 0;
+      ftJsonLen = 0;
+      ftBinLen = 0;
+    } else if (btBinLen >= LEGACY_HEADER_THRESHOLD) {
+      offset = 24;
+      batchLength = btJsonLen;
+      btJsonLen = ftJsonLen;
+      btBinLen = ftBinLen;
+      ftJsonLen = 0;
+      ftBinLen = 0;
+    }
+    let featureTableJson = { BATCH_LENGTH: batchLength };
+    if (ftJsonLen > 0) {
+      featureTableJson = decodeJson(bytes.subarray(offset, offset + ftJsonLen));
+      offset += ftJsonLen;
+    }
+    const featureTableBinary = bytes.subarray(offset, offset + ftBinLen);
+    offset += ftBinLen + btJsonLen + btBinLen;
+    if (typeof featureTableJson.BATCH_LENGTH === "number") {
+      batchLength = featureTableJson.BATCH_LENGTH;
+    }
+    rtcCenter = readRtcCenter(featureTableJson, featureTableBinary);
+    const slice = bytes.subarray(offset, byteLength);
+    glbBytes = (slice.byteOffset & 3) === 0 ? slice : new Uint8Array(slice);
+  } else {
+    throw new Error(
+      `Unsupported 3D Tile payload magic: 0x${magic.toString(16)}.`,
+    );
+  }
+
+  let localMat = upAxisMatrix(options.upAxis);
+  if (rtcCenter) {
+    localMat = mulMat4(translationMatrix(rtcCenter), localMat);
+  }
+  const finalMat = options.tileTransform
+    ? mulMat4(Float64Array.from(options.tileTransform), localMat)
+    : localMat;
+
+  const parsed = await parseGlbTrianglesAsync(glbBytes, finalMat);
   return {
     triangles: parsed.triangles,
     triangleCount: parsed.triangleCount,

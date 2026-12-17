@@ -785,6 +785,12 @@ export declare class SensorManager {
   ): boolean;
   removeOccluderCollection(collection: unknown): boolean;
   setTerrainField(terrainField: TerrainGpuField | null): void;
+  attachLocalTerrainClipmap(
+    globe: unknown,
+    originWorld: Cartesian3Like,
+    maxRangeM: number,
+    options?: BakeTerrainOptions,
+  ): () => void;
   attachGlobe(
     globe: unknown,
     rectangle: RectangleLike,
@@ -981,6 +987,8 @@ export interface LosSectorOptions {
 export interface LosProfileSample {
   distanceM: number;
   terrainHeightM: number | null;
+  buildingHeightM: number | null;
+  surfaceHeightM: number | null;
   rayHeightM: number;
   clearanceM: number | null;
 }
@@ -1019,6 +1027,7 @@ export interface LineOfSightAnalysisOptions {
   registry?: OccluderRegistry | null;
   ellipsoidOcclusion?: boolean;
   mode?: LosMode;
+  useGpuBatch?: boolean;
   includeProfile?: boolean;
   profileSamples?: number;
   toleranceM?: number;
@@ -1047,5 +1056,173 @@ export declare class LineOfSightAnalysis {
   isDestroyed(): boolean;
   exportJson(): LosAnalysisResult | null;
   toGeoJson(): { type: "FeatureCollection"; features: unknown[] };
+  destroy(): void;
+}
+
+export interface ParsedGlbResult {
+  triangles: Float64Array;
+  triangleCount: number;
+  minimum: number[];
+  maximum: number[];
+}
+
+export declare function parseGlbTriangles(
+  glbData: ArrayBuffer | Uint8Array,
+  worldMatrix?: ArrayLike<number> | null,
+): ParsedGlbResult;
+
+export declare function parseGlbTrianglesAsync(
+  glbData: ArrayBuffer | Uint8Array,
+  worldMatrix?: ArrayLike<number> | null,
+): Promise<ParsedGlbResult>;
+
+export declare function parseB3dmTrianglesAsync(
+  data: ArrayBuffer | Uint8Array,
+  options?: {
+    upAxis?: "X" | "Y" | "Z" | number;
+    tileTransform?: ArrayLike<number> | null;
+  },
+): Promise<
+  ParsedGlbResult & { rtcCenter: number[] | null; batchLength: number }
+>;
+
+export declare function registerDracoDecoder(
+  decoderFn:
+    ((bytes: Uint8Array, dracoExt: unknown, prim: unknown) => unknown) | null,
+): void;
+
+export declare function ensureDracoModule(): Promise<unknown>;
+
+export declare class Tiles3dWorkerPool {
+  constructor(options?: { maxWorkers?: number; enabled?: boolean });
+  decode(
+    data: ArrayBuffer | Uint8Array,
+    options?: {
+      upAxis?: "X" | "Y" | "Z" | number;
+      tileTransform?: ArrayLike<number> | null;
+    },
+  ): Promise<ParsedGlbResult>;
+  getStats(): {
+    workerCount: number;
+    jobsCompleted: number;
+    pendingJobs: number;
+    workerFallbacks: number;
+    usingWorkers: boolean;
+  };
+  destroy(): void;
+}
+
+export declare function computeLocalClipmapRectangle(
+  originWorld: Cartesian3Like,
+  maxRangeM: number,
+): RectangleLike;
+
+export declare function bakeLocalClipmapFromGlobe(
+  globe: unknown,
+  originWorld: Cartesian3Like,
+  maxRangeM: number,
+  options?: BakeTerrainOptions,
+): TerrainGpuField;
+
+export interface TrajectoryWaypointInput {
+  position?: Cartesian3Like;
+  time?: string;
+  x?: number;
+  y?: number;
+  z?: number;
+}
+
+export interface TrajectorySampleResult {
+  index: number;
+  time: string | null;
+  position: Cartesian3Like;
+  visible: boolean;
+  distanceM: number;
+  targetDistanceM: number;
+  clearanceM: number;
+  occludedBy: string;
+  obstructionPoint: Cartesian3Like | null;
+}
+
+export interface TrajectoryOutageSegment {
+  startIndex: number;
+  endIndex: number;
+  startTime: string | null;
+  endTime: string | null;
+  lengthM: number;
+  dominantOccluder: string;
+}
+
+export interface TrajectoryLosResult {
+  totalSamples: number;
+  visibleSamples: number;
+  occludedSamples: number;
+  coverageRatio: number;
+  coveragePercent: number;
+  outageSegments: TrajectoryOutageSegment[];
+  samples: TrajectorySampleResult[];
+  elapsedMs: number;
+}
+
+export interface TrajectoryLosAnalysisOptions {
+  origin: Cartesian3Like;
+  scene?: unknown;
+  manager?: SensorManager | null;
+  terrainField?: TerrainGpuField | null;
+  registry?: OccluderRegistry | null;
+  waypoints?: TrajectoryWaypointInput[];
+  positionProperty?: unknown;
+  startTime?: unknown;
+  stopTime?: unknown;
+  samples?: number;
+  mode?: LosMode;
+  useGpuBatch?: boolean;
+  renderPath?: boolean;
+  ellipsoidOcclusion?: boolean;
+}
+
+export declare function sampleTrajectory(
+  options?: Partial<TrajectoryLosAnalysisOptions>,
+): Array<{ position: Cartesian3Like; time: string | null }>;
+
+export declare class TrajectoryLosAnalysis {
+  constructor(options: TrajectoryLosAnalysisOptions);
+  analyze(): Promise<TrajectoryLosResult>;
+  exportCsv(): string;
+  toGeoJson(): { type: "FeatureCollection"; features: unknown[] };
+  destroy(): void;
+}
+
+export interface OpenViewshedNetworkOptions {
+  scene?: unknown;
+  manager?: SensorManager | null;
+  redundancyTarget?: number;
+  renderMode?: RenderMode;
+  pcfEnabled?: boolean;
+  backend?: GpuBackendRequest;
+  ellipsoidOcclusion?: boolean;
+}
+
+export interface NetworkRedundancyResult {
+  totalSamples: number;
+  deadSamples: number;
+  singleCoverageSamples: number;
+  redundantSamples: number;
+  deadPercent: number;
+  singlePercent: number;
+  redundantPercent: number;
+  maxCoverage: number;
+}
+
+export declare class OpenViewshedNetwork {
+  constructor(options?: OpenViewshedNetworkOptions);
+  readonly count: number;
+  getManager(): SensorManager;
+  addViewshed(params: OpenViewshedOptions & { id?: string }): OpenViewshed;
+  removeViewshed(id: string): boolean;
+  setRenderMode(mode: "heatmap" | "viewshed"): void;
+  analyzeRedundancy(
+    samplePoints: Cartesian3Like[],
+  ): Promise<NetworkRedundancyResult>;
   destroy(): void;
 }

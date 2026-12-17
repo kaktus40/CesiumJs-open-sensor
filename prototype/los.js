@@ -2,6 +2,8 @@ import {
   LOS_MODE,
   LineOfSightAnalysis,
   OpenViewshed,
+  RENDER_MODE,
+  TrajectoryLosAnalysis,
   configureCesium,
 } from "../src/index.js";
 
@@ -12,8 +14,9 @@ const profileSvg = document.getElementById("los-profile-svg");
 const modeSelect = document.getElementById("los-mode");
 const imagerySelect = document.getElementById("los-imagery");
 const pcfCheckbox = document.getElementById("los-pcf");
+const networkCheckbox = document.getElementById("los-network-toggle");
+const pickObserverCheckbox = document.getElementById("los-pick-observer");
 const runBtn = document.getElementById("btn-run-los");
-const randomBuildingsBtn = document.getElementById("btn-random-buildings");
 const geoBtn = document.getElementById("btn-export-geojson");
 
 if (!Cesium) {
@@ -98,7 +101,7 @@ if (!Cesium) {
   );
   viewer.scene.primitives.add(buildingsTileset);
 
-  const origin = Cartesian3.fromDegrees(6.0303, 45.0553, 1450);
+  let origin = Cartesian3.fromDegrees(6.0303, 45.0553, 1450);
 
   const targets = [
     Cartesian3.fromDegrees(6.055, 45.068, 900),
@@ -135,6 +138,37 @@ if (!Cesium) {
   const manager = viewshed.getManager();
   manager.addOccluder(wallEntity);
   manager.attachTileset(buildingsTileset, { id: "alps-ign-buildings" });
+  manager.attachLocalTerrainClipmap(viewer.scene.globe, origin, 6500, {
+    width: 128,
+    height: 128,
+  });
+
+  let relayViewshed = null;
+  let trajectoryAnalysis = null;
+
+  function generateRandomDroneWaypoints(waypointCount = 4) {
+    const startLon = 6.02 + Math.random() * 0.015;
+    const startLat = 45.046 + Math.random() * 0.014;
+    const headingRad = (Math.random() * 140 - 20) * (Math.PI / 180);
+    const stepLon = Math.cos(headingRad) * 0.011;
+    const stepLat = Math.sin(headingRad) * 0.007;
+    const waypoints = [];
+    for (let i = 0; i < waypointCount; i++) {
+      const lonDeg = startLon + i * stepLon + (Math.random() - 0.5) * 0.004;
+      const latDeg = startLat + i * stepLat + (Math.random() - 0.5) * 0.003;
+      const groundH = viewer.scene.globe?.getHeight?.(
+        Cesium.Cartographic.fromDegrees(lonDeg, latDeg),
+      );
+      const aglM = 80 + Math.random() * 220;
+      const altM = Number.isFinite(groundH)
+        ? groundH + aglM
+        : 780 + Math.random() * 340;
+      waypoints.push(Cartesian3.fromDegrees(lonDeg, latDeg, altM));
+    }
+    return waypoints;
+  }
+
+  let droneWaypoints = generateRandomDroneWaypoints(4);
 
   const los = new LineOfSightAnalysis({
     scene: viewer.scene,
@@ -157,8 +191,18 @@ if (!Cesium) {
     let minH = Infinity;
     let maxH = -Infinity;
     for (const s of profile) {
-      minH = Math.min(minH, s.rayHeightM, s.terrainHeightM ?? s.rayHeightM);
-      maxH = Math.max(maxH, s.rayHeightM, s.terrainHeightM ?? s.rayHeightM);
+      minH = Math.min(
+        minH,
+        s.rayHeightM,
+        s.terrainHeightM ?? s.rayHeightM,
+        s.surfaceHeightM ?? s.rayHeightM,
+      );
+      maxH = Math.max(
+        maxH,
+        s.rayHeightM,
+        s.terrainHeightM ?? s.rayHeightM,
+        s.surfaceHeightM ?? s.rayHeightM,
+      );
     }
     if (!Number.isFinite(minH) || maxH <= minH) {
       minH = 0;
@@ -179,10 +223,20 @@ if (!Cesium) {
           `${toX(s.distanceM).toFixed(1)},${toY(s.terrainHeightM).toFixed(1)}`,
       )
       .join(" ");
+    const surfPts = profile
+      .filter((s) => s.surfaceHeightM !== null)
+      .map(
+        (s) =>
+          `${toX(s.distanceM).toFixed(1)},${toY(s.surfaceHeightM).toFixed(1)}`,
+      )
+      .join(" ");
 
     profileSvg.innerHTML =
       (terPts
         ? `<polyline fill="none" stroke="#94a3b8" stroke-width="1.5" points="${terPts}" />`
+        : "") +
+      (surfPts
+        ? `<polyline fill="none" stroke="#f59e0b" stroke-width="1.5" points="${surfPts}" />`
         : "") +
       `<polyline fill="none" stroke="#22c55e" stroke-width="2" points="${rayPts}" />`;
   }
@@ -257,9 +311,35 @@ if (!Cesium) {
   async function runAnalysis() {
     await manager.updateDirtyPages({ budget: 1 });
     const mode = modeSelect?.value || "targets";
+    if (trajectoryAnalysis) {
+      trajectoryAnalysis.destroy();
+      trajectoryAnalysis = null;
+    }
+    if (mode === "trajectory") {
+      los.setEnabled(false);
+      trajectoryAnalysis = new TrajectoryLosAnalysis({
+        scene: viewer.scene,
+        manager,
+        origin,
+        waypoints: droneWaypoints,
+        samples: 24,
+        mode: LOS_MODE.ANALYTIC,
+      });
+      const out = await trajectoryAnalysis.analyze();
+      statusEl.textContent = `Trajectory LOS: ${out.coveragePercent.toFixed(1)}% visible · ${out.outageSegments.length} outage(s) · ${out.elapsedMs.toFixed(1)} ms`;
+      resultsEl.textContent = JSON.stringify({
+        coveragePercent: Number(out.coveragePercent.toFixed(1)),
+        outages: out.outageSegments.length,
+      });
+      viewer.scene.requestRender();
+      return out;
+    }
+    los.setEnabled(true);
     if (mode === "sector") {
       los.update({
+        origin,
         targets: undefined,
+        includeProfile: false,
         sector: {
           azimuth: 75,
           elevation: -4,
@@ -271,9 +351,14 @@ if (!Cesium) {
         },
       });
     } else if (mode === "buildings") {
-      los.update({ sector: null, targets: buildingTargets });
+      los.update({
+        origin,
+        sector: null,
+        includeProfile: true,
+        targets: buildingTargets,
+      });
     } else {
-      los.update({ sector: null, targets });
+      los.update({ origin, sector: null, includeProfile: true, targets });
     }
     const out = await los.analyze();
     renderProfileSvg(out.results[0]?.profile);
@@ -297,23 +382,93 @@ if (!Cesium) {
     viewshed.update({ pcfEnabled: pcfCheckbox.checked });
     viewer.scene.requestRender();
   });
-  modeSelect?.addEventListener("change", () => {
-    if (modeSelect.value === "buildings") {
-      buildingTargets = pickRandomBuildingTargets(6);
+  networkCheckbox?.addEventListener("change", () => {
+    if (networkCheckbox.checked) {
+      if (!relayViewshed) {
+        relayViewshed = new OpenViewshed({
+          scene: viewer.scene,
+          manager,
+          origin: Cartesian3.fromDegrees(6.055, 45.068, 1280),
+          azimuth: 235,
+          elevation: -12,
+          fovHorizontal: 100,
+          fovVertical: 60,
+          minRange: 50,
+          maxRange: 6500,
+        });
+      }
+      manager.heatmapMax = 2;
+      manager.setRenderMode(RENDER_MODE.HEATMAP);
+    } else {
+      if (relayViewshed) {
+        relayViewshed.destroy();
+        relayViewshed = null;
+      }
+      manager.setRenderMode(RENDER_MODE.VIEWSHED);
     }
+    viewer.scene.requestRender();
+  });
+
+  const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+  handler.setInputAction((movement) => {
+    if (!pickObserverCheckbox?.checked) {
+      return;
+    }
+    let picked = viewer.scene.pickPosition(movement.position);
+    if (!picked) {
+      const ray = viewer.camera.getPickRay(movement.position);
+      picked = ray ? viewer.scene.globe.pick(ray, viewer.scene) : null;
+    }
+    if (!picked) {
+      return;
+    }
+    const up = Cesium.Ellipsoid.WGS84.geodeticSurfaceNormal(picked);
+    origin = Cartesian3.add(
+      picked,
+      Cartesian3.multiplyByScalar(up, 25, new Cartesian3()),
+      new Cartesian3(),
+    );
+    viewshed.update({ origin });
+    manager.attachLocalTerrainClipmap(viewer.scene.globe, origin, 6500, {
+      width: 128,
+      height: 128,
+    });
+    runAnalysis();
+  }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+  function refreshRandomInputsForMode() {
+    if (modeSelect?.value === "buildings") {
+      buildingTargets = pickRandomBuildingTargets(6);
+    } else if (modeSelect?.value === "trajectory") {
+      droneWaypoints = generateRandomDroneWaypoints(4);
+    }
+  }
+
+  modeSelect?.addEventListener("change", () => {
+    refreshRandomInputsForMode();
     runAnalysis();
   });
-  runBtn?.addEventListener("click", runAnalysis);
-  randomBuildingsBtn?.addEventListener("click", () => {
-    if (modeSelect) {
-      modeSelect.value = "buildings";
-    }
-    buildingTargets = pickRandomBuildingTargets(6);
+  runBtn?.addEventListener("click", () => {
+    refreshRandomInputsForMode();
     runAnalysis();
   });
   geoBtn?.addEventListener("click", () => {
-    const geo = los.toGeoJson();
-    resultsEl.textContent = `GeoJSON: ${geo.features.length} features`;
+    const isTraj = Boolean(trajectoryAnalysis);
+    const geo = isTraj ? trajectoryAnalysis.toGeoJson() : los.toGeoJson();
+    const filename = isTraj
+      ? "open-sensor-trajectory.geojson"
+      : "open-sensor-los.geojson";
+    const blob = new Blob([JSON.stringify(geo, null, 2)], {
+      type: "application/geo+json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    resultsEl.textContent = `Downloaded ${filename} (${geo.features.length} features)`;
   });
 
   function waitForInitialTerrain(globe, timeoutMs = 3000) {
@@ -347,11 +502,19 @@ if (!Cesium) {
   await runAnalysis();
 
   let reanalyzeTimer = null;
+  let initialBuildingsSettled = false;
   buildingsTileset.tileLoad.addEventListener(() => {
+    if (initialBuildingsSettled) {
+      return;
+    }
     clearTimeout(reanalyzeTimer);
     reanalyzeTimer = setTimeout(() => {
+      initialBuildingsSettled = true;
+      if (modeSelect?.value === "buildings") {
+        buildingTargets = pickRandomBuildingTargets(6);
+      }
       runAnalysis();
-    }, 350);
+    }, 650);
   });
 
   window.__openSensorPrototype = {

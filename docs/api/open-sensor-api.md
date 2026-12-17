@@ -325,3 +325,68 @@ los.destroy();
 1. Load your self-hosted terrain, imagery, and 3D Tiles via `cesium-pmtiles`.
 2. Attach `OpenViewshed` (with `manager.attachTileset(...)`) and `LineOfSightAnalysis` to `viewer.scene`.
 3. Export `los.toGeoJson()` or `los.exportJson()` directly into downstream analytics pipelines such as `cesium-open-analytics`.
+
+---
+
+## 9. Trajectory LOS, Multi-Sensor Redundancy, Clipmap & Draco/Worker Decoding (v2.5)
+
+### `TrajectoryLosAnalysis` & `sampleTrajectory`
+
+Evaluates continuous Line-of-Sight coverage along a 3D polyline or a CesiumJS `SampledPositionProperty`, reporting visible percentage, outage segments, and GeoJSON/CSV exports:
+
+```js
+import { TrajectoryLosAnalysis } from "cesiumjs-open-sensor";
+
+const traj = new TrajectoryLosAnalysis({
+  scene: viewer.scene,
+  origin: observerEcef,
+  waypoints: [wp1, wp2, wp3],
+  samples: 24,
+});
+const report = await traj.analyze();
+// report -> { totalSamples, visibleSamples, coveragePercent, outageSegments, samples }
+const csv = traj.exportCsv();
+const geojson = traj.toGeoJson();
+traj.destroy();
+```
+
+### `OpenViewshedNetwork`
+
+Coordinates multiple `OpenViewshed` nodes on a shared `SensorManager` for cumulative redundancy (`0` = dead zone, `1` = single coverage, `>= 2` = redundant overlap):
+
+```js
+import { OpenViewshedNetwork } from "cesiumjs-open-sensor";
+
+const network = new OpenViewshedNetwork({
+  scene: viewer.scene,
+  redundancyTarget: 2,
+});
+network.addViewshed({
+  id: "relay-a",
+  origin: posA,
+  azimuth: 90,
+  maxRange: 3000,
+});
+network.addViewshed({
+  id: "relay-b",
+  origin: posB,
+  azimuth: 270,
+  maxRange: 3000,
+});
+const stats = await network.analyzeRedundancy(samplePoints);
+network.destroy();
+```
+
+### Local Hi-Z Terrain Clipmap, `useGpuBatch`, Draco & Web Workers
+
+- `manager.attachLocalTerrainClipmap(origin, maxRangeM, { width: 256, height: 256 })` (and standalone `computeLocalClipmapRectangle` / `bakeLocalClipmapFromGlobe`): focuses a 256×256 Hi-Z Max-Pyramid around the observer (`~31.18 m/texel` at 4 km range vs `~156,543.0 m/texel` global).
+- `new LineOfSightAnalysis({ ..., useGpuBatch: true })`: packs entity LBVH intersections across all targets in a single batch (`1.40 ms` vs `3.54 ms` sequential on 200 targets). Profile samples also include `buildingHeightM` and `surfaceHeightM`.
+- `registerDracoDecoder(fn)` / `ensureDracoModule()` & `Tiles3dWorkerPool`: adds `KHR_draco_mesh_compression` support and off-thread `b3dm`/`glb`/`cmpt` decoding (`useWorkers: true` by default in `Tiles3DOcclusionGpu`).
+
+#### Side-by-Side Comparison (`node scripts/benchmark-v25.mjs`)
+
+| Feature / Mode                             | Baseline (Without)               | Optimized (With)                               | Observed Output                              |
+| ------------------------------------------ | -------------------------------- | ---------------------------------------------- | -------------------------------------------- |
+| **Terrain Hi-Z Clipmap** (`256×256`, 4 km) | `~156,543.0 m/texel` (global)    | `~31.18 m/texel` (`attachLocalTerrainClipmap`) | `5,021×` finer resolution                    |
+| **LOS Batch** (`200` targets)              | `3.54 ms` (`useGpuBatch: false`) | `1.40 ms` (`useGpuBatch: true`)                | Exact parity (`173` visible / `27` occluded) |
+| **3D Tiles Decoding** (`20` tiles)         | `1.48 ms` (sync)                 | `0.99 ms` (`Tiles3dWorkerPool`)                | `40` triangles, `20` async jobs              |

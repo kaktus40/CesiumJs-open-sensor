@@ -22,7 +22,10 @@ import {
 import { buildLbvh } from "../gpu/LbvhBuilder.js";
 import { SensorMetadataTexture } from "../gpu/SensorMetadataTexture.js";
 import { SensorVisibilityAtlas } from "../gpu/SensorVisibilityAtlas.js";
-import { bakeTerrainFromGlobe } from "../gpu/TerrainGpuField.js";
+import {
+  bakeTerrainFromGlobe,
+  computeLocalClipmapRectangle,
+} from "../gpu/TerrainGpuField.js";
 import { TerrainOcclusionRunner } from "../gpu/TerrainOcclusionRunner.js";
 import {
   Tiles3DOcclusionGpu,
@@ -526,6 +529,29 @@ export class SensorManager {
   }
 
   /**
+   * Attaches a sensor-centered local Hi-Z terrain clipmap around `originWorld`
+   * and `maxRangeM`, giving fine terrain resolution in steep valleys.
+   *
+   * @param {object} globe `viewer.scene.globe` instance.
+   * @param {{ x: number, y: number, z: number }} originWorld Observer ECEF position (meters).
+   * @param {number} maxRangeM Clipmap half-extent in meters.
+   * @param {object} [options] Forwarded to `attachGlobe` (defaults to `width: 256, height: 256`).
+   * @returns {Function} Detach callback.
+   */
+  attachLocalTerrainClipmap(globe, originWorld, maxRangeM, options = {}) {
+    if (!globe || !originWorld) {
+      return () => {};
+    }
+    const rect = computeLocalClipmapRectangle(originWorld, maxRangeM);
+    return this.attachGlobe(globe, rect, {
+      width: options.width || 128,
+      height: options.height || 128,
+      rebakeDebounceMs: options.rebakeDebounceMs ?? 350,
+      ...options,
+    });
+  }
+
+  /**
    * Lie le gestionnaire à un `Globe` CesiumJS sur un rectangle géographique :
    * rebake automatiquement le champ Hi-Z à chaque fin de chargement de tuiles.
    */
@@ -549,21 +575,52 @@ export class SensorManager {
         next.destroy();
         return;
       }
-      if (this._terrainField && this._terrainField !== next) {
-        this._terrainField.destroy();
+      const prev = this._terrainField;
+      const unchanged =
+        prev &&
+        prev !== next &&
+        prev.sampledCount === next.sampledCount &&
+        prev.minHeight === next.minHeight &&
+        prev.maxHeight === next.maxHeight;
+      if (prev && prev !== next) {
+        prev.destroy();
       }
       this._terrainField = next;
       this._terrainRunner.setTerrainField(next);
-      this.invalidateAll();
+      if (!unchanged) {
+        this.invalidateAll();
+      }
     };
     rebake(true);
 
     const removers = [];
+    let rebakeTimer = null;
+    const debounceMs = Number.isFinite(options.rebakeDebounceMs)
+      ? Math.max(0, Number(options.rebakeDebounceMs))
+      : 0;
+    const scheduleRebake = (allowEmpty = false) => {
+      if (this._destroyed) {
+        return;
+      }
+      if (debounceMs === 0) {
+        rebake(allowEmpty);
+        return;
+      }
+      if (rebakeTimer !== null) {
+        globalThis.clearTimeout?.(rebakeTimer);
+      }
+      rebakeTimer = globalThis.setTimeout?.(() => {
+        rebakeTimer = null;
+        if (!this._destroyed) {
+          rebake(allowEmpty);
+        }
+      }, debounceMs);
+    };
     if (globe.tileLoadProgressEvent?.addEventListener) {
       removers.push(
         globe.tileLoadProgressEvent.addEventListener((remaining) => {
           if (remaining === 0 && !this._destroyed) {
-            rebake(false);
+            scheduleRebake(false);
           }
         }),
       );
@@ -572,12 +629,16 @@ export class SensorManager {
       removers.push(
         globe.terrainProviderChanged.addEventListener(() => {
           if (!this._destroyed) {
-            rebake(true);
+            scheduleRebake(true);
           }
         }),
       );
     }
     this._globeRemover = () => {
+      if (rebakeTimer !== null) {
+        globalThis.clearTimeout?.(rebakeTimer);
+        rebakeTimer = null;
+      }
       for (let i = 0; i < removers.length; i++) {
         removers[i]?.();
       }

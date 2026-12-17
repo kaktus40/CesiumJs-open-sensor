@@ -41,13 +41,16 @@
           </li>
           <li>
             <a href="/prototype/los.html"
-              >LOS + Viewshed (Alpine Terrain + IGN 3D Tiles)</a
+              >LOS, Trajectory &amp; Redundancy Network (Alpine Terrain + IGN 3D
+              Tiles)</a
             >
             <span>
-              <code>OpenViewshed</code> + <code>LineOfSightAnalysis</code> (1→N
-              targets &amp; sector probe grid) on local Alpine quantized-mesh
-              terrain, IGN/OSM imagery, and 1,251 IGN BD TOPO 3D Tiles
-              buildings.
+              <code>OpenViewshed</code>,
+              <code>OpenViewshedNetwork</code> (2-sensor redundancy),
+              <code>LineOfSightAnalysis</code> (1→N, sector grid, 2D terrain +
+              building silhouette), <code>TrajectoryLosAnalysis</code> (Drone 24
+              pts), local Hi-Z clipmap, and interactive click-to-move observer
+              on local Alpine terrain + 1,251 IGN BD TOPO 3D Tiles buildings.
             </span>
           </li>
           <li>

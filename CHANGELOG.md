@@ -2,6 +2,25 @@
 
 All notable changes to **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) are documented here.
 
+## [2.5.0] — 2026-12-17
+
+### Added
+
+- **`KHR_draco_mesh_compression` Support (`src/core/GltfDracoDecoder.js`)**:
+  - Added `registerDracoDecoder`, `ensureDracoModule`, `decodeDracoPrimitiveSync`, and `decodeDracoPrimitiveAsync` wired into `GltfTriangles` (`parseGlbTrianglesAsync`) and `Tiles3dParser` (`parseB3dmTrianglesAsync`), supporting custom decoders, `globalThis.DracoDecoderModule`, and `draco3d` WASM in Node.js.
+- **Web Worker Pool for 3D Tiles (`src/gpu/Tiles3dWorkerPool.js`, `src/gpu/Tiles3dParserWorker.js`)**:
+  - Off-thread `b3dm`/`glb`/`cmpt` triangle parsing in `Tiles3DOcclusionGpu` (`useWorkers`, `maxWorkers`) with automatic main-thread fallback in Node.js or Worker-less hosts.
+- **Sensor-Centered Local Hi-Z Terrain Clipmap (`src/gpu/TerrainGpuField.js`, `src/core/SensorManager.js`)**:
+  - Added `computeLocalClipmapRectangle`, `bakeLocalClipmapFromGlobe`, and `SensorManager.attachLocalTerrainClipmap(origin, maxRangeM)` (~5,021× finer cell resolution than global 256×256 grids at 4 km range).
+- **LBVH Batch LOS Acceleration & 2D Building Silhouette Profile (`src/queries/LineOfSightAnalysis.js`)**:
+  - Added `useGpuBatch` option (2.5× speedup on 200-target analytic batches with exact parity) and `buildingHeightM` / `surfaceHeightM` in `profile` samples, rendered as an amber building silhouette in `prototype/los.html`.
+- **Continuous Trajectory LOS Coverage (`src/queries/TrajectoryLosAnalysis.js`)**:
+  - Added `sampleTrajectory` and `TrajectoryLosAnalysis` supporting polyline waypoints and CZML `SampledPositionProperty`, outage segment extraction, 3D path polylines, CSV export (`exportCsv()`), and GeoJSON export (`toGeoJson()`).
+- **Multi-Sensor Redundancy Viewshed Network (`src/render/OpenViewshedNetwork.js`)**:
+  - Added `OpenViewshedNetwork` coordinating multiple `OpenViewshed` nodes on a shared `SensorManager` with `analyzeRedundancy()` (`0` dead / `1` single / `>=2` redundant coverage) and interactive click-to-move observer support in `prototype/los.html`.
+- **Comparison Benchmark (`scripts/benchmark-v25.mjs`)**:
+  - Side-by-side benchmark comparing Global vs Local Hi-Z Clipmap resolution, Sequential vs `useGpuBatch` LOS on 200 targets, and Sync vs `Tiles3dWorkerPool` tile decoding.
+
 ## [2.4.0] — 2026-12-17
 
 ### Added

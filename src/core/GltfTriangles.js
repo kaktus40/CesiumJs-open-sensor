@@ -14,6 +14,10 @@
  */
 
 import { getCesium } from "../cesium.js";
+import {
+  decodeDracoPrimitiveAsync,
+  decodeDracoPrimitiveSync,
+} from "./GltfDracoDecoder.js";
 import { MeshoptDecoder } from "../vendor/meshopt_decoder.mjs";
 
 void MeshoptDecoder.ready.catch(() => {});
@@ -470,23 +474,29 @@ export function parseGlbTriangles(glbData, worldMatrix = null) {
       ) {
         continue;
       }
-      const posIdx = prim.attributes?.POSITION;
-      if (posIdx === undefined) {
-        continue;
+      let positions = null;
+      let rawIndices = null;
+      if (prim.extensions?.KHR_draco_mesh_compression) {
+        const dracoRes = decodeDracoPrimitiveSync(gltf, binView, prim);
+        if (!dracoRes) {
+          continue;
+        }
+        positions = dracoRes.positions;
+        rawIndices = dracoRes.indices;
+      } else {
+        const posIdx = prim.attributes?.POSITION;
+        if (posIdx === undefined) {
+          continue;
+        }
+        positions = readAccessorPositions(gltf, binView, posIdx, decodedCache);
+        if (!positions) {
+          continue;
+        }
+        rawIndices =
+          prim.indices !== undefined
+            ? readAccessorIndices(gltf, binView, prim.indices, decodedCache)
+            : null;
       }
-      const positions = readAccessorPositions(
-        gltf,
-        binView,
-        posIdx,
-        decodedCache,
-      );
-      if (!positions) {
-        continue;
-      }
-      const rawIndices =
-        prim.indices !== undefined
-          ? readAccessorIndices(gltf, binView, prim.indices, decodedCache)
-          : null;
       const indices = expandTriangleIndices(
         rawIndices,
         Math.floor(positions.length / 3),
@@ -546,6 +556,156 @@ export function parseGlbTriangles(glbData, worldMatrix = null) {
       ? computeTriangleBounds(merged)
       : { minimum: [0, 0, 0], maximum: [0, 0, 0] };
 
+  return {
+    triangles: merged,
+    triangleCount: triCount,
+    minimum: bounds.minimum,
+    maximum: bounds.maximum,
+  };
+}
+
+/**
+ * Asynchronous counterpart of `parseGlbTriangles()` supporting
+ * `KHR_draco_mesh_compression` WASM decoding in addition to standard,
+ * quantized, and `EXT_meshopt_compression` GLB payloads.
+ *
+ * @param {ArrayBuffer|Uint8Array} glbData Binary GLB buffer.
+ * @param {ArrayLike<number>|null} [worldMatrix=null] Optional 4x4 column-major matrix.
+ * @returns {Promise<{triangles: Float64Array, triangleCount: number, minimum: number[], maximum: number[]}>}
+ */
+export async function parseGlbTrianglesAsync(glbData, worldMatrix = null) {
+  const bytes =
+    glbData instanceof Uint8Array ? glbData : new Uint8Array(glbData);
+  if (bytes.byteLength < 20) {
+    throw new Error("Invalid GLB buffer: too short.");
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(0, true) !== GLB_MAGIC) {
+    throw new Error("Invalid GLB header magic.");
+  }
+
+  let offset = 12;
+  let gltf = null;
+  let binView = null;
+  while (offset + 8 <= bytes.byteLength) {
+    const chunkLen = view.getUint32(offset, true);
+    const chunkType = view.getUint32(offset + 4, true);
+    offset += 8;
+    if (offset + chunkLen > bytes.byteLength) {
+      break;
+    }
+    if (chunkType === CHUNK_JSON) {
+      const slice = bytes.subarray(offset, offset + chunkLen);
+      gltf = JSON.parse(new globalThis.TextDecoder("utf-8").decode(slice));
+    } else if (chunkType === CHUNK_BIN) {
+      binView = new DataView(bytes.buffer, bytes.byteOffset + offset, chunkLen);
+    }
+    offset += chunkLen;
+  }
+  if (!gltf || !binView) {
+    throw new Error("GLB is missing JSON or BIN chunk.");
+  }
+
+  const rootMat = worldMatrix ? Float64Array.from(worldMatrix) : identityMat4();
+  const decodedCache = new Map();
+  const collected = [];
+  let totalFloats = 0;
+
+  async function visitMeshAsync(meshIndex, transform) {
+    const mesh = gltf.meshes?.[meshIndex];
+    if (!mesh || !Array.isArray(mesh.primitives)) {
+      return;
+    }
+    for (let p = 0; p < mesh.primitives.length; p++) {
+      const prim = mesh.primitives[p];
+      const primMode = prim.mode ?? MODE_TRIANGLES;
+      if (
+        primMode !== MODE_TRIANGLES &&
+        primMode !== MODE_TRIANGLE_STRIP &&
+        primMode !== MODE_TRIANGLE_FAN
+      ) {
+        continue;
+      }
+      let positions = null;
+      let rawIndices = null;
+      if (prim.extensions?.KHR_draco_mesh_compression) {
+        const dracoRes = await decodeDracoPrimitiveAsync(gltf, binView, prim);
+        if (!dracoRes) {
+          continue;
+        }
+        positions = dracoRes.positions;
+        rawIndices = dracoRes.indices;
+      } else {
+        const posIdx = prim.attributes?.POSITION;
+        if (posIdx === undefined) {
+          continue;
+        }
+        positions = readAccessorPositions(gltf, binView, posIdx, decodedCache);
+        if (!positions) {
+          continue;
+        }
+        rawIndices =
+          prim.indices !== undefined
+            ? readAccessorIndices(gltf, binView, prim.indices, decodedCache)
+            : null;
+      }
+      const indices = expandTriangleIndices(
+        rawIndices,
+        Math.floor(positions.length / 3),
+        primMode,
+      );
+      const extracted = extractTrianglesFromMeshData(
+        positions,
+        indices,
+        transform,
+      );
+      if (extracted.triangleCount > 0) {
+        collected.push(extracted.triangles);
+        totalFloats += extracted.triangles.length;
+      }
+    }
+  }
+
+  async function visitNodeAsync(nodeIndex, parentMat) {
+    const node = gltf.nodes?.[nodeIndex];
+    if (!node) {
+      return;
+    }
+    const local = nodeLocalMatrix(node);
+    const combined = mulMat4(parentMat, local, new Float64Array(16));
+    if (node.mesh !== undefined) {
+      await visitMeshAsync(node.mesh, combined);
+    }
+    if (Array.isArray(node.children)) {
+      for (let i = 0; i < node.children.length; i++) {
+        await visitNodeAsync(node.children[i], combined);
+      }
+    }
+  }
+
+  const sceneIdx = gltf.scene ?? 0;
+  const scene = gltf.scenes?.[sceneIdx];
+  if (scene && Array.isArray(scene.nodes)) {
+    for (let i = 0; i < scene.nodes.length; i++) {
+      await visitNodeAsync(scene.nodes[i], rootMat);
+    }
+  } else if (Array.isArray(gltf.nodes)) {
+    for (let i = 0; i < gltf.nodes.length; i++) {
+      await visitNodeAsync(i, rootMat);
+    }
+  }
+
+  const merged = new Float64Array(totalFloats);
+  let cursor = 0;
+  for (let i = 0; i < collected.length; i++) {
+    merged.set(collected[i], cursor);
+    cursor += collected[i].length;
+  }
+  const triCount = merged.length / 9;
+  const bounds =
+    triCount > 0
+      ? computeTriangleBounds(merged)
+      : { minimum: [0, 0, 0], maximum: [0, 0, 0] };
   return {
     triangles: merged,
     triangleCount: triCount,
