@@ -1,4 +1,4 @@
-# Référence API publique — `cesiumjs-open-sensor` v2.5.0 (`GPGPU-First`)
+# Référence API publique — `cesiumjs-open-sensor` v2.6.0 (`GPGPU-First`)
 
 Installation :
 
@@ -347,6 +347,8 @@ const report = await traj.analyze();
 // report -> { totalSamples, visibleSamples, coveragePercent, outageSegments, samples }
 const csv = traj.exportCsv();
 const geojson = traj.toGeoJson();
+const liveSample = await traj.evaluateAtTime(0.5); // or Cesium.JulianDate
+traj.attachClock(viewer.clock, (sample) => console.log(sample.visible));
 traj.destroy();
 ```
 
@@ -377,9 +379,15 @@ const stats = await network.analyzeRedundancy(samplePoints);
 network.destroy();
 ```
 
-### Local Hi-Z Terrain Clipmap, `useGpuBatch`, Draco & Web Workers
+### Local Hi-Z Terrain Clipmap, `useGpuBatch`, RF Fresnel, Draco & Web Workers
 
-- `manager.attachLocalTerrainClipmap(origin, maxRangeM, { width: 256, height: 256 })` (and standalone `computeLocalClipmapRectangle` / `bakeLocalClipmapFromGlobe`): focuses a 256×256 Hi-Z Max-Pyramid around the observer (`~31.18 m/texel` at 4 km range vs `~156,543.0 m/texel` global).
+- `new LineOfSightAnalysis({ ..., frequencyGhz: 2.4, kFactor: 4 / 3, fresnelClearanceRatio: 0.6 })`: computes 1st Fresnel zone radius ($r_1$), 60% clearance (`fresnelClear`, `minFresnelClearanceM`), and $k$-factor atmospheric refraction (`refractedRayHeightM`).
+- `sensor.sampleElevationProfile({ azimuthDeg, ... })` & `viewshed.sampleElevationProfile({ azimuthDeg, ... })`: samples terrain, building, and RF Fresnel clearance along any local azimuth (`0–359°`), demonstrated live in `prototype/los.html`.
+- `new ViewshedGizmo({ scene, viewshed, onChange })`: attaches draggable 3D globe handles (`origin`, `azimuth`, `elevation`, `fovHorizontal`, `maxRange`) synchronized with `OpenViewshed`.
+- `manager.attachHeightGrid(grid)` (and `bakeTerrainFromHeightGrid(grid)`): ingests a pre-sampled row-major north-to-south `{ heights, width, height, west, south, east, north }` grid directly (such as `sampleElevationGrid()` or `sampleSensorClipmapGrid()` with `geoidOffsetMeters` from `cesium-pmtiles@0.6.3`) with zero WebGL globe readback. Use `manager.attachClipmapFromSampler(...)` for one-call integration.
+- `manager.preload3dTilesInBounds({ source, originWorld, rangeMeters, query3dTilesInBounds, createTiles3dByteResolver })`: queries and decodes 360° off-frustum 3D Tiles behind the camera directly from `ShardedPMTilesSource` / OPFS without XHR.
+- `attachTileset(tileset, { resolveTileBytes, excludeFeatureIds, featureFilter })` and `Tiles3dWorkerPool.decodeFromUris(uris, { resolveTileBytes })`: avoids duplicate `fetch()` calls on `pmtiles://` / OPFS caches, filters 3D Tiles by `_FEATURE_ID_0` / `EXT_structural_metadata`, and gracefully skips `POINTS` and `KHR_gaussian_splatting` primitives.
+- `manager.attachLocalTerrainClipmap(globe, origin, maxRangeM, { width: 128, height: 128 })` and frustum-independent `await manager.attachLocalTerrainProviderClipmap(terrainProvider, origin, maxRangeM)` (plus `bakeLocalClipmapFromTerrainProvider` with `64×64` default grid, LRU region cache, and `> 25%` move threshold via `updateTerrainProviderClipmapOrigin()`).
 - `new LineOfSightAnalysis({ ..., useGpuBatch: true })`: packs entity LBVH intersections across all targets in a single batch (`1.40 ms` vs `3.54 ms` sequential on 200 targets). Profile samples also include `buildingHeightM` and `surfaceHeightM`.
 - `registerDracoDecoder(fn)` / `ensureDracoModule()` & `Tiles3dWorkerPool`: adds `KHR_draco_mesh_compression` support and off-thread `b3dm`/`glb`/`cmpt` decoding (`useWorkers: true` by default in `Tiles3DOcclusionGpu`).
 

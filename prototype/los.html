@@ -52,14 +52,77 @@
         </select>
       </div>
       <div class="button-row">
+        <label for="los-rf-freq">RF Fresnel</label>
+        <select id="los-rf-freq">
+          <option value="0">Optical (Off)</option>
+          <option value="0.15">0.15 GHz (VHF 60%)</option>
+          <option value="0.433">0.433 GHz (UHF 60%)</option>
+          <option value="2.4" selected>2.4 GHz (60%)</option>
+          <option value="5.8">5.8 GHz (60%)</option>
+          <option value="24">24 GHz (60%)</option>
+        </select>
+        <label for="los-k-factor">k=4/3</label>
+        <input id="los-k-factor" type="checkbox" checked />
+      </div>
+      <div class="button-row">
         <label for="los-pcf">Viewshed PCF</label>
         <input id="los-pcf" type="checkbox" checked />
         <label for="los-network-toggle">2-Sensor Redundancy</label>
         <input id="los-network-toggle" type="checkbox" />
       </div>
       <div class="button-row">
-        <label for="los-pick-observer">Click Globe = Move Observer</label>
+        <label for="los-gizmo-toggle">3D Gizmo Handles</label>
+        <input id="los-gizmo-toggle" type="checkbox" checked />
+        <label for="los-cone-volume">3D Cone Volume</label>
+        <input id="los-cone-volume" type="checkbox" checked />
+        <label for="los-pick-observer">Click Globe = Move</label>
         <input id="los-pick-observer" type="checkbox" />
+      </div>
+      <div
+        class="button-row"
+        style="font-size: 11px; gap: 6px; flex-wrap: wrap"
+      >
+        <label
+          >Az
+          <input
+            id="gizmo-az"
+            type="range"
+            min="0"
+            max="360"
+            value="75"
+            style="width: 72px"
+        /></label>
+        <label
+          >El
+          <input
+            id="gizmo-el"
+            type="range"
+            min="-45"
+            max="45"
+            value="-6"
+            style="width: 64px"
+        /></label>
+        <label
+          >FOV
+          <input
+            id="gizmo-fov"
+            type="range"
+            min="20"
+            max="160"
+            value="110"
+            style="width: 64px"
+        /></label>
+        <label
+          >Rng
+          <input
+            id="gizmo-range"
+            type="range"
+            min="500"
+            max="8000"
+            step="250"
+            value="6500"
+            style="width: 72px"
+        /></label>
       </div>
       <div class="button-row">
         <button id="btn-run-los">Run / Re-roll</button>
@@ -67,7 +130,36 @@
       </div>
       <div id="status">Initializing LOS + Viewshed scene...</div>
       <div id="los-profile-box">
-        <strong>Elevation Profile (Ray #0)</strong>
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+          "
+        >
+          <strong>Elevation Profile</strong>
+          <select
+            id="los-profile-ray"
+            style="max-width: 170px; font-size: 11px"
+          ></select>
+        </div>
+        <div
+          class="button-row"
+          style="font-size: 11px; margin: 4px 0; justify-content: space-between"
+        >
+          <label for="los-profile-az"
+            >Plane Az <strong id="los-profile-az-val">75°</strong></label
+          >
+          <input
+            id="los-profile-az"
+            type="range"
+            min="0"
+            max="359"
+            value="75"
+            style="width: 155px"
+          />
+        </div>
         <svg
           id="los-profile-svg"
           width="280"
@@ -80,6 +172,12 @@
             border-radius: 4px;
           "
         ></svg>
+        <div style="font-size: 10px; opacity: 0.85; margin-top: 4px">
+          <span style="color: #22c55e">━ Ray</span> ·
+          <span style="color: #94a3b8">━ Terrain</span> ·
+          <span style="color: #f59e0b">━ Bldgs</span> ·
+          <span style="color: #38bdf8">┄ Fresnel 60%</span>
+        </div>
       </div>
       <div id="query-results"></div>
     </div>

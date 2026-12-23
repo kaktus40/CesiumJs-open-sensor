@@ -64,6 +64,10 @@ export class Tiles3DOcclusionGpu {
     const { Event } = getCesium();
     this._registry = options.registry;
     this._fetcher = options.fetcher || fetchBinaryResource;
+    this._resolveTileBytes =
+      typeof options.resolveTileBytes === "function"
+        ? options.resolveTileBytes
+        : null;
     this._fallbackToObb = options.fallbackToObb !== false;
     this._maxTrianglesPerTile = options.maxTrianglesPerTile || 250000;
 
@@ -185,6 +189,15 @@ export class Tiles3DOcclusionGpu {
         options.enabled !== undefined
           ? Boolean(options.enabled)
           : tileset.show !== false,
+      resolveTileBytes:
+        typeof options.resolveTileBytes === "function"
+          ? options.resolveTileBytes
+          : null,
+      excludeFeatureIds: options.excludeFeatureIds || null,
+      featureFilter:
+        typeof options.featureFilter === "function"
+          ? options.featureFilter
+          : null,
       tiles: new Map(), // tile -> { key, localMesh, worldTriangles, triangleCount, lastTransform, active, generation }
       pending: new Set(),
       removers: [],
@@ -222,6 +235,94 @@ export class Tiles3DOcclusionGpu {
     }
 
     return () => this.detachTileset(tileset);
+  }
+
+  /**
+   * Preloads and decodes an explicit list of off-frustum 3D Tile URIs (e.g.,
+   * returned by `cesium-pmtiles` `query3dTilesInBounds`) into `OccluderRegistry`
+   * for 360-degree LBVH occlusion even when tiles are outside the camera frustum.
+   *
+   * @param {string[]} uris Tile URIs (`.glb`/`.b3dm`/`.cmpt`).
+   * @param {object} [options]
+   * @param {Function} [options.resolveTileBytes] Async `(uri) => ArrayBuffer|Uint8Array|null`.
+   * @param {string|number} [options.id="tiles3d_offfrustum"] Logical occluder alias ID.
+   * @param {"X"|"Y"|"Z"} [options.upAxis="Y"] glTF up-axis.
+   * @param {Set<number>|number[]} [options.excludeFeatureIds]
+   * @param {Function} [options.featureFilter]
+   * @returns {Promise<{ tileCount: number, triangleCount: number, uris: string[] }>}
+   */
+  async preloadBoundsFromUris(uris = [], options = {}) {
+    if (this._destroyed || !Array.isArray(uris) || uris.length === 0) {
+      return { tileCount: 0, triangleCount: 0, uris: [] };
+    }
+    const id = options.id || "tiles3d_offfrustum";
+    const upAxis = options.upAxis || "Y";
+    const tag = this._registry.allocateTag();
+    this._registry.registerExternalAlias(id, tag);
+
+    const resolveFn =
+      typeof options.resolveTileBytes === "function"
+        ? options.resolveTileBytes
+        : this._resolveTileBytes;
+    const decodeOpts = {
+      upAxis,
+      excludeFeatureIds: options.excludeFeatureIds || null,
+      featureFilter:
+        typeof options.featureFilter === "function"
+          ? options.featureFilter
+          : null,
+    };
+
+    const decoded = this._workerPool
+      ? await this._workerPool.decodeFromUris(uris, {
+          ...decodeOpts,
+          resolveTileBytes: resolveFn,
+        })
+      : await Promise.all(
+          uris.map(async (u) => {
+            const bytes = resolveFn
+              ? await resolveFn(u)
+              : await this._fetcher(u);
+            if (!bytes) return null;
+            const buf =
+              bytes instanceof ArrayBuffer || bytes instanceof Uint8Array
+                ? bytes
+                : typeof bytes.arrayBuffer === "function"
+                  ? await bytes.arrayBuffer()
+                  : null;
+            return buf ? parseB3dmTrianglesAsync(buf, decodeOpts) : null;
+          }),
+        );
+
+    let tileCount = 0;
+    let triangleCount = 0;
+    const loadedUris = [];
+    for (let i = 0; i < uris.length; i++) {
+      const mesh = decoded[i];
+      if (!mesh || !(mesh.triangleCount > 0)) {
+        continue;
+      }
+      const key = `${id}::${uris[i]}`;
+      this._registry.setExternalTriangles(
+        key,
+        mesh.triangles,
+        OCCLUDED_KIND.TILES3D,
+        tag,
+      );
+      tileCount++;
+      triangleCount += mesh.triangleCount;
+      loadedUris.push(uris[i]);
+    }
+
+    if (tileCount > 0) {
+      this._invalidated.raiseEvent({
+        tileset: null,
+        tile: null,
+        boundingSphere: null,
+        reason: "offFrustumPreload",
+      });
+    }
+    return { tileCount, triangleCount, uris: loadedUris };
   }
 
   /**
@@ -589,11 +690,22 @@ export class Tiles3DOcclusionGpu {
       if (entry.detached || this._destroyed || rec.generation !== gen) {
         return;
       }
-      const cacheKey = `${upAxis}::${url}`;
+      const exKey = Array.isArray(entry.excludeFeatureIds)
+        ? entry.excludeFeatureIds.join(",")
+        : entry.excludeFeatureIds instanceof Set
+          ? Array.from(entry.excludeFeatureIds).join(",")
+          : "";
+      const filterKey = entry.featureFilter ? "fn" : "";
+      const cacheKey = `${entry.id}::${upAxis}::${exKey}::${filterKey}::${url}`;
       let mesh = this._urlMeshCache.get(cacheKey) || null;
       if (!mesh) {
         try {
-          const resp = await this._fetcher(url);
+          const resolveFn = entry.resolveTileBytes || this._resolveTileBytes;
+          const resolved = resolveFn ? await resolveFn(url) : null;
+          const resp =
+            resolved instanceof ArrayBuffer || resolved instanceof Uint8Array
+              ? resolved
+              : await this._fetcher(url);
           if (entry.detached || this._destroyed || rec.generation !== gen) {
             return;
           }
@@ -608,9 +720,14 @@ export class Tiles3DOcclusionGpu {
           } else {
             continue;
           }
+          const decodeOpts = {
+            upAxis,
+            excludeFeatureIds: entry.excludeFeatureIds,
+            featureFilter: entry.featureFilter,
+          };
           mesh = this._workerPool
-            ? await this._workerPool.decode(buf, { upAxis })
-            : await parseB3dmTrianglesAsync(buf, { upAxis });
+            ? await this._workerPool.decode(buf, decodeOpts)
+            : await parseB3dmTrianglesAsync(buf, decodeOpts);
           if (mesh.triangleCount <= this._maxTrianglesPerTile) {
             this._urlMeshCache.set(cacheKey, mesh);
           }

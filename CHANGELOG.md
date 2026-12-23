@@ -2,6 +2,23 @@
 
 All notable changes to **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) are documented here.
 
+## [2.6.0] — 2026-12-23
+
+### Added
+
+- **`cesium-pmtiles@^0.6.3` Integration (`src/core/SensorManager.js`, `src/gpu/Tiles3DOcclusionGpu.js`, `prototype/pmtiles-los.html`)**:
+  - `SensorManager.attachClipmapFromSampler(options)`: one-call geodetic integration for `sampleSensorClipmapGrid` with `geoidOffsetMeters` (e.g. `+49.5 m` RAF20 Alps) and `attachHeightGrid`.
+  - `Tiles3DOcclusionGpu.preloadBoundsFromUris(uris, options)` & `SensorManager.preload3dTilesInBounds(options)`: 360° off-frustum 3D Tiles preloading via `query3dTilesInBounds` and zero-XHR `createTiles3dByteResolver` (`resolveTileBytes`).
+  - `_FEATURE_ID_0` selective building exclusion (`excludeFeatureIds`) and `viewOf()` vs `LineOfSightAnalysis` parity demo in `prototype/pmtiles-los.html`.
+- **RF Fresnel 60% Clearance, Local Azimuth Profile & Interactive `ViewshedGizmo` (`prototype/los.html`)**:
+  - 60% 1st-Fresnel zone clearance + $k=4/3$ atmospheric refraction, `Plane Az (0–359°)` elevation profile slider, `3D Gizmo Handles` (`ViewshedGizmo`), and `3D Cone Volume` toggle.
+
+### Fixed
+
+- **`Tiles3DOcclusionGpu` Cache Key (`src/gpu/Tiles3DOcclusionGpu.js`)**: included `excludeFeatureIds` and `featureFilter` in `_urlMeshCache` keys so re-attaching a tileset with updated feature filters properly re-decodes filtered triangles.
+- **Geodetic Clipmap Bounds (`src/core/SensorManager.js`)**: used `Cartographic.fromCartesian` instead of geocentric latitude in `attachClipmapFromSampler` and `preload3dTilesInBounds`.
+- **Prototype `los.html` GPU & Terrain Depth (`prototype/los.js`)**: enabled `depthTestAgainstTerrain = true`, `await manager.initializeGpu()`, and `await manager.updateDirtyPages()` on `2-Sensor Redundancy` heatmap toggle.
+
 ## [2.5.0] — 2026-12-17
 
 ### Added

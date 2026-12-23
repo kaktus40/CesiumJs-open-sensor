@@ -302,6 +302,39 @@ export class DetailedSensor {
     return computeSensorVolumeFromAtlas(this, null, options.resolution || 64);
   }
 
+  /**
+   * Samples a vertical elevation + RF Fresnel profile slice from this sensor's
+   * origin along any local ENU azimuth (`0..359` degrees).
+   *
+   * @param {object} [options]
+   * @param {number} [options.azimuthDeg=0] Local ENU azimuth in degrees (`0`=North, `90`=East).
+   * @param {number} [options.elevationDeg=0] Elevation angle in degrees.
+   * @param {number} [options.rangeM] Slice range in meters (defaults to `min(zMax, 50000)`).
+   * @param {number} [options.samples=24] Number of profile samples (`>= 2`).
+   * @param {number|null} [options.frequencyGhz=null] Optional RF frequency in GHz for Fresnel clearance.
+   * @param {number} [options.kFactor=1] Earth-curvature refraction factor (`1` optical, `4/3` RF).
+   * @param {number} [options.fresnelClearanceRatio=0.6] Required Fresnel zone fraction.
+   * @param {object|null} [options.manager] Optional `SensorManager` override.
+   * @returns {Promise<object|null>}
+   */
+  async sampleElevationProfile(options = {}) {
+    if (this._destroyed) {
+      return null;
+    }
+    const m = this.modelMatrix;
+    const origin = { x: m[12], y: m[13], z: m[14] };
+    const defaultRange = Number.isFinite(this.zMax)
+      ? Math.min(this.zMax, 50000)
+      : 5000;
+    const { sampleAzimuthElevationProfile } =
+      await import("../queries/LineOfSightAnalysis.js");
+    return sampleAzimuthElevationProfile(origin, {
+      ...options,
+      rangeM: options.rangeM ?? defaultRange,
+      manager: options.manager || this._manager || null,
+    });
+  }
+
   destroy() {
     if (this._destroyed) {
       return;

@@ -13,6 +13,7 @@ import {
 const B3DM_MAGIC = 0x6d643362; // "b3dm"
 const CMPT_MAGIC = 0x74706d63; // "cmpt"
 const GLB_MAGIC = 0x46546c67; // "glTF"
+const PNTS_MAGIC = 0x73746e70; // "pnts"
 const LEGACY_HEADER_THRESHOLD = 570425344; // 0x22000000
 
 export const MAT_IDENTITY = new Float64Array([
@@ -79,6 +80,196 @@ function decodeJson(bytes) {
   return JSON.parse(text);
 }
 
+function emitBoxTriangles(out, idx, x0, y0, z0, x1, y1, z1, mat) {
+  const tx = (x, y, z) => mat[0] * x + mat[4] * y + mat[8] * z + mat[12];
+  const ty = (x, y, z) => mat[1] * x + mat[5] * y + mat[9] * z + mat[13];
+  const tz = (x, y, z) => mat[2] * x + mat[6] * y + mat[10] * z + mat[14];
+  const corners = [
+    [tx(x0, y0, z0), ty(x0, y0, z0), tz(x0, y0, z0)],
+    [tx(x1, y0, z0), ty(x1, y0, z0), tz(x1, y0, z0)],
+    [tx(x1, y1, z0), ty(x1, y1, z0), tz(x1, y1, z0)],
+    [tx(x0, y1, z0), ty(x0, y1, z0), tz(x0, y1, z0)],
+    [tx(x0, y0, z1), ty(x0, y0, z1), tz(x0, y0, z1)],
+    [tx(x1, y0, z1), ty(x1, y0, z1), tz(x1, y0, z1)],
+    [tx(x1, y1, z1), ty(x1, y1, z1), tz(x1, y1, z1)],
+    [tx(x0, y1, z1), ty(x0, y1, z1), tz(x0, y1, z1)],
+  ];
+  const tris = [
+    [0, 2, 1],
+    [0, 3, 2],
+    [4, 5, 6],
+    [4, 6, 7],
+    [0, 1, 5],
+    [0, 5, 4],
+    [1, 2, 6],
+    [1, 6, 5],
+    [2, 3, 7],
+    [2, 7, 6],
+    [3, 0, 4],
+    [3, 4, 7],
+  ];
+  let p = idx;
+  for (let t = 0; t < 12; t++) {
+    const [a, b, c] = tris[t];
+    out[p++] = corners[a][0];
+    out[p++] = corners[a][1];
+    out[p++] = corners[a][2];
+    out[p++] = corners[b][0];
+    out[p++] = corners[b][1];
+    out[p++] = corners[b][2];
+    out[p++] = corners[c][0];
+    out[p++] = corners[c][1];
+    out[p++] = corners[c][2];
+  }
+  return p;
+}
+
+/**
+ * Parses a 3D Tiles `pnts` (Point Cloud) binary buffer into voxelized LBVH
+ * box triangles (`POSITION` or `POSITION_QUANTIZED` + `RTC_CENTER`).
+ *
+ * @param {Uint8Array} bytes
+ * @param {object} [options]
+ * @param {number} [options.voxelSizeM=1.0] Voxel cell size in meters.
+ * @param {number} [options.maxVoxels=12000] Maximum emitted voxels per tile.
+ * @param {ArrayLike<number>} [options.tileTransform]
+ * @returns {object}
+ */
+export function parsePntsTriangles(bytes, options = {}) {
+  if (bytes.byteLength < 28) {
+    throw new Error("Invalid pnts header: too short.");
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const ftJsonLen = view.getUint32(12, true);
+  const ftBinLen = view.getUint32(16, true);
+  let offset = 28;
+  const ftJson =
+    ftJsonLen > 0 ? decodeJson(bytes.subarray(offset, offset + ftJsonLen)) : {};
+  offset += ftJsonLen;
+  const ftBin = bytes.subarray(offset, offset + ftBinLen);
+  const binView = new DataView(
+    ftBin.buffer,
+    ftBin.byteOffset,
+    ftBin.byteLength,
+  );
+
+  const count = Math.max(0, Math.floor(ftJson.POINTS_LENGTH || 0));
+  const rtcCenter = readRtcCenter(ftJson, ftBin);
+  const voxelSizeM =
+    Number.isFinite(options.voxelSizeM) && Number(options.voxelSizeM) > 0.05
+      ? Number(options.voxelSizeM)
+      : 1.0;
+  const maxVoxels =
+    Number.isFinite(options.maxVoxels) && Number(options.maxVoxels) > 0
+      ? Math.floor(options.maxVoxels)
+      : 12000;
+
+  let localMat = MAT_IDENTITY;
+  if (rtcCenter) {
+    localMat = translationMatrix(rtcCenter);
+  }
+  const finalMat = options.tileTransform
+    ? mulMat4(Float64Array.from(options.tileTransform), localMat)
+    : localMat;
+
+  const voxels = new Map();
+  const invVoxel = 1.0 / voxelSizeM;
+  if (
+    count > 0 &&
+    ftJson.POSITION &&
+    typeof ftJson.POSITION.byteOffset === "number"
+  ) {
+    const base = ftJson.POSITION.byteOffset;
+    for (let i = 0; i < count && voxels.size < maxVoxels; i++) {
+      const off = base + i * 12;
+      if (off + 12 > ftBin.byteLength) break;
+      const x = binView.getFloat32(off, true);
+      const y = binView.getFloat32(off + 4, true);
+      const z = binView.getFloat32(off + 8, true);
+      const ix = Math.floor(x * invVoxel);
+      const iy = Math.floor(y * invVoxel);
+      const iz = Math.floor(z * invVoxel);
+      const key = `${ix},${iy},${iz}`;
+      if (!voxels.has(key)) {
+        voxels.set(key, [ix, iy, iz]);
+      }
+    }
+  } else if (
+    count > 0 &&
+    ftJson.POSITION_QUANTIZED &&
+    typeof ftJson.POSITION_QUANTIZED.byteOffset === "number"
+  ) {
+    const base = ftJson.POSITION_QUANTIZED.byteOffset;
+    const qOff = ftJson.QUANTIZED_VOLUME_OFFSET || [0, 0, 0];
+    const qScale = ftJson.QUANTIZED_VOLUME_SCALE || [1, 1, 1];
+    for (let i = 0; i < count && voxels.size < maxVoxels; i++) {
+      const off = base + i * 6;
+      if (off + 6 > ftBin.byteLength) break;
+      const qx = binView.getUint16(off, true) / 65535.0;
+      const qy = binView.getUint16(off + 2, true) / 65535.0;
+      const qz = binView.getUint16(off + 4, true) / 65535.0;
+      const x = qOff[0] + qx * qScale[0];
+      const y = qOff[1] + qy * qScale[1];
+      const z = qOff[2] + qz * qScale[2];
+      const ix = Math.floor(x * invVoxel);
+      const iy = Math.floor(y * invVoxel);
+      const iz = Math.floor(z * invVoxel);
+      const key = `${ix},${iy},${iz}`;
+      if (!voxels.has(key)) {
+        voxels.set(key, [ix, iy, iz]);
+      }
+    }
+  }
+
+  const triangleCount = voxels.size * 12;
+  const triangles = new Float64Array(triangleCount * 9);
+  let cursor = 0;
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+
+  for (const [ix, iy, iz] of voxels.values()) {
+    const x0 = ix * voxelSizeM;
+    const y0 = iy * voxelSizeM;
+    const z0 = iz * voxelSizeM;
+    cursor = emitBoxTriangles(
+      triangles,
+      cursor,
+      x0,
+      y0,
+      z0,
+      x0 + voxelSizeM,
+      y0 + voxelSizeM,
+      z0 + voxelSizeM,
+      finalMat,
+    );
+  }
+  for (let i = 0; i < triangles.length; i += 3) {
+    const x = triangles[i];
+    const y = triangles[i + 1];
+    const z = triangles[i + 2];
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (z < minZ) minZ = z;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+    if (z > maxZ) maxZ = z;
+  }
+
+  return {
+    triangles,
+    triangleCount,
+    minimum: triangleCount > 0 ? [minX, minY, minZ] : [0, 0, 0],
+    maximum: triangleCount > 0 ? [maxX, maxY, maxZ] : [0, 0, 0],
+    rtcCenter,
+    batchLength: count,
+    voxelCount: voxels.size,
+  };
+}
+
 function readRtcCenter(featureTableJson, featureTableBinary) {
   const raw = featureTableJson?.RTC_CENTER;
   if (!raw) {
@@ -129,6 +320,10 @@ export function parseB3dmTriangles(data, options = {}) {
   let glbBytes;
   let rtcCenter = null;
   let batchLength = 0;
+
+  if (magic === PNTS_MAGIC) {
+    return parsePntsTriangles(bytes, options);
+  }
 
   if (magic === CMPT_MAGIC) {
     if (bytes.byteLength < 16) {
@@ -257,7 +452,10 @@ export function parseB3dmTriangles(data, options = {}) {
     ? mulMat4(Float64Array.from(options.tileTransform), localMat)
     : localMat;
 
-  const parsed = parseGlbTriangles(glbBytes, finalMat);
+  const parsed = parseGlbTriangles(glbBytes, finalMat, {
+    excludeFeatureIds: options.excludeFeatureIds,
+    featureFilter: options.featureFilter,
+  });
   return {
     triangles: parsed.triangles,
     triangleCount: parsed.triangleCount,
@@ -283,6 +481,10 @@ export async function parseB3dmTrianglesAsync(data, options = {}) {
   }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const magic = view.getUint32(0, true);
+
+  if (magic === PNTS_MAGIC) {
+    return parsePntsTriangles(bytes, options);
+  }
 
   if (magic === CMPT_MAGIC) {
     if (bytes.byteLength < 16) {
@@ -405,7 +607,10 @@ export async function parseB3dmTrianglesAsync(data, options = {}) {
     ? mulMat4(Float64Array.from(options.tileTransform), localMat)
     : localMat;
 
-  const parsed = await parseGlbTrianglesAsync(glbBytes, finalMat);
+  const parsed = await parseGlbTrianglesAsync(glbBytes, finalMat, {
+    excludeFeatureIds: options.excludeFeatureIds,
+    featureFilter: options.featureFilter,
+  });
   return {
     triangles: parsed.triangles,
     triangleCount: parsed.triangleCount,

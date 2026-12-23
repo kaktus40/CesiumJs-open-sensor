@@ -1,4 +1,4 @@
-# CesiumJs-open-sensor (`cesiumjs-open-sensor` v2.5.0)
+# CesiumJs-open-sensor (`cesiumjs-open-sensor` v2.6.0)
 
 [![npm version](https://img.shields.io/npm/v/cesiumjs-open-sensor.svg)](https://www.npmjs.com/package/cesiumjs-open-sensor)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE.md)
@@ -66,6 +66,8 @@ Reproducible via `npm run benchmark` ([`docs/benchmarks/v1-vs-v2-gpgpu.md`](docs
   - `TrajectoryLosAnalysis` & `sampleTrajectory` (continuous 3D polyline or CZML `SampledPositionProperty` trajectory coverage %, radio/optical outage segments, GeoJSON & CSV export)
   - `OpenViewshedNetwork` (multi-sensor redundancy viewshed network: `0` dead zone / `1` single coverage / `>= 2` redundant overlap, with heatmap & redundancy statistics)
   - `attachLocalTerrainClipmap` / `bakeLocalClipmapFromGlobe` (sensor-centered local Hi-Z terrain clipmap, ~5,000× finer than global coarse grids at identical 256×256 VRAM)
+  - `attachClipmapFromSampler` & `preload3dTilesInBounds` (`cesium-pmtiles@0.6.3` integration: `sampleSensorClipmapGrid` with `geoidOffsetMeters`, `createTiles3dByteResolver` zero-XHR decoding, `query3dTilesInBounds` 360° off-frustum preload, and `_FEATURE_ID_0` building exclusion — see `prototype/pmtiles-los.html`)
+  - RF Fresnel 60% clearance & $k=4/3$ refraction (`sampleElevationProfile` along local azimuth `0–359°`), interactive `ViewshedGizmo`, and `3D Cone Volume` toggle in `prototype/los.html`
   - Full glTF 2.0 / 3D Tiles mesh decoding: `EXT_meshopt_compression`, `KHR_draco_mesh_compression` (`registerDracoDecoder` + `draco3d` WASM), `KHR_mesh_quantization`, `cmpt` containers, and `Tiles3dWorkerPool` off-thread Web Worker decoding.
   - `await manager.queryVisibilityBatch(targets)` (up to 50,000+ async pairs)
   - `await sensor.viewOf(target)` (direct VRAM Mega-Atlas lookup, no CPU mirror required)
@@ -202,6 +204,8 @@ manager.heatmapMax = 6;
 - **Pylons** (Alpine terrain, 3D Tiles, wall, heatmap, shadow-zone analysis): `http://localhost:5173/prototype/pylones.html`
 - **Antennas** (`antenna`, `omni`, `5G beamforming`, `parabolic`, `bidirectional`, `yagi`, `cardioid`): `http://localhost:5173/prototype/antennes.html`
 - **Stress-500 & CZML** (`500` real-time moving sensors, 50k batch, `benchmark-500.czml`): `http://localhost:5173/prototype/stress-500.html`
+- **LOS + Viewshed** (1-to-N / sector / trajectory LOS, RF Fresnel 60%, `Plane Az 0–359°`, `ViewshedGizmo`, `3D Cone Volume`, 2-sensor redundancy): `http://localhost:5173/prototype/los.html`
+- **HeightGrid + Parity (`cesium-pmtiles`)** (`attachClipmapFromSampler`, `geoidOffsetMeters`, `_FEATURE_ID_0` exclusion, `viewOf()` parity): `http://localhost:5173/prototype/pmtiles-los.html`
 
 ---
 

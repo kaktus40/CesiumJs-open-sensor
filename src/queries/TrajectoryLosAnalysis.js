@@ -150,11 +150,16 @@ export class TrajectoryLosAnalysis {
       throw new Error("TrajectoryLosAnalysis requires an `origin` Cartesian3.");
     }
     this._scene = options.scene || options.manager?.scene || null;
+    this._positionProperty = options.positionProperty || null;
+    this._startTime = options.startTime || null;
+    this._stopTime = options.stopTime || null;
     this._samples = sampleTrajectory(options);
     this._renderPath = options.renderPath !== false;
     this._destroyed = false;
     this._lastResult = null;
     this._pathPolylines = null;
+    this._clockRemover = null;
+    this._lastClockKey = null;
 
     this._los = new LineOfSightAnalysis({
       scene: null, // trajectory renders its own path polylines
@@ -169,6 +174,18 @@ export class TrajectoryLosAnalysis {
     });
     // Keep scene reference for globe.pick terrain accuracy without drawing radial spokes
     this._los._scene = this._scene;
+
+    this._liveLos = new LineOfSightAnalysis({
+      scene: null,
+      manager: options.manager || null,
+      origin: options.origin,
+      targets: [],
+      terrainField: options.terrainField || null,
+      registry: options.registry || null,
+      ellipsoidOcclusion: options.ellipsoidOcclusion,
+      mode: options.mode || LOS_MODE.ANALYTIC,
+    });
+    this._liveLos._scene = this._scene;
 
     if (this._scene?.primitives && this._renderPath) {
       const { PolylineCollection } = getCesium();
@@ -339,11 +356,143 @@ export class TrajectoryLosAnalysis {
     return { type: "FeatureCollection", features };
   }
 
+  /**
+   * Evaluates single-ray live visibility at a specific `JulianDate` (or
+   * normalized progress `[0, 1]`) without re-running the full trajectory batch.
+   *
+   * @param {object|number} julianDateOrProgress Cesium `JulianDate` or normalized `[0, 1]` progress.
+   * @returns {Promise<object|null>}
+   */
+  async evaluateAtTime(julianDateOrProgress) {
+    if (this._destroyed || this._samples.length === 0) {
+      return null;
+    }
+    const { JulianDate } = getCesium();
+    let pos = null;
+    let timeLabel = null;
+
+    if (
+      typeof julianDateOrProgress === "object" &&
+      julianDateOrProgress !== null &&
+      this._positionProperty &&
+      typeof this._positionProperty.getValue === "function"
+    ) {
+      const p = this._positionProperty.getValue(julianDateOrProgress);
+      if (p) {
+        pos = { x: Number(p.x), y: Number(p.y), z: Number(p.z) };
+      }
+      timeLabel = JulianDate?.toIso8601
+        ? JulianDate.toIso8601(julianDateOrProgress)
+        : null;
+    }
+
+    if (!pos) {
+      let tNorm = 0;
+      if (typeof julianDateOrProgress === "number") {
+        tNorm = Math.min(1, Math.max(0, julianDateOrProgress));
+      } else if (
+        this._startTime &&
+        this._stopTime &&
+        typeof JulianDate?.secondsDifference === "function"
+      ) {
+        const total = JulianDate.secondsDifference(
+          this._stopTime,
+          this._startTime,
+        );
+        const cur = JulianDate.secondsDifference(
+          julianDateOrProgress,
+          this._startTime,
+        );
+        tNorm = total > 0 ? Math.min(1, Math.max(0, cur / total)) : 0;
+        timeLabel = JulianDate.toIso8601
+          ? JulianDate.toIso8601(julianDateOrProgress)
+          : String(tNorm);
+      }
+      const fIdx = tNorm * (this._samples.length - 1);
+      const i0 = Math.floor(fIdx);
+      const i1 = Math.min(this._samples.length - 1, i0 + 1);
+      const frac = fIdx - i0;
+      pos = interpolateVec3(
+        this._samples[i0].position,
+        this._samples[i1].position,
+        frac,
+      );
+      if (!timeLabel) {
+        timeLabel = this._samples[i0]?.time || tNorm.toFixed(3);
+      }
+    }
+
+    this._liveLos.update({ targets: [pos] });
+    const out = await this._liveLos.analyze();
+    const r = out.results[0];
+    if (!r) {
+      return null;
+    }
+    return {
+      time: timeLabel,
+      position: r.target,
+      visible: r.visible,
+      distanceM: r.distanceM,
+      targetDistanceM: r.targetDistanceM,
+      clearanceM: r.clearanceM,
+      occludedBy: r.occludedBy,
+      obstructionPoint: r.obstructionPoint,
+    };
+  }
+
+  /**
+   * Attaches a `Cesium.Clock` to run single-ray live LOS evaluation on each
+   * `clock.onTick` without re-analyzing the full trajectory.
+   *
+   * @param {object} clock CesiumJS `Clock` instance.
+   * @param {Function} [onUpdate] Callback receiving the live sample result.
+   * @returns {Function} Detach callback.
+   */
+  attachClock(clock, onUpdate) {
+    this.detachClock();
+    if (this._destroyed || !clock?.onTick?.addEventListener) {
+      return () => {};
+    }
+    let inFlight = false;
+    this._clockRemover = clock.onTick.addEventListener(async (clk) => {
+      if (this._destroyed || inFlight || !clk?.currentTime) {
+        return;
+      }
+      const key = `${clk.currentTime.dayNumber}:${clk.currentTime.secondsOfDay?.toFixed?.(3)}`;
+      if (key === this._lastClockKey) {
+        return;
+      }
+      this._lastClockKey = key;
+      inFlight = true;
+      try {
+        const res = await this.evaluateAtTime(clk.currentTime);
+        if (res && typeof onUpdate === "function" && !this._destroyed) {
+          onUpdate(res);
+        }
+      } finally {
+        inFlight = false;
+      }
+    });
+    return () => this.detachClock();
+  }
+
+  /**
+   * Detaches any active `Cesium.Clock` listener.
+   */
+  detachClock() {
+    if (this._clockRemover) {
+      this._clockRemover();
+      this._clockRemover = null;
+    }
+    this._lastClockKey = null;
+  }
+
   destroy() {
     if (this._destroyed) {
       return;
     }
     this._destroyed = true;
+    this.detachClock();
     if (this._pathPolylines && this._scene?.primitives) {
       try {
         this._scene.primitives.remove(this._pathPolylines);
@@ -353,5 +502,6 @@ export class TrajectoryLosAnalysis {
     }
     this._pathPolylines = null;
     this._los.destroy();
+    this._liveLos.destroy();
   }
 }

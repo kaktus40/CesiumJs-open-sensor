@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>open-sensor v2 — HeightGrid + Feature Filter + Parity Demo</title>
+    <link
+      href="/node_modules/cesium/Build/Cesium/Widgets/widgets.css"
+      rel="stylesheet"
+    />
+    <link href="style.css" rel="stylesheet" />
+    <script src="/node_modules/cesium/Build/Cesium/Cesium.js"></script>
+  </head>
+  <body>
+    <header class="scene-header">
+      <a class="scene-brand" href="/">
+        <span aria-hidden="true">◈</span> open-sensor v2
+      </a>
+      <nav aria-label="Scene navigation">
+        <a href="/">Home</a>
+        <a href="/snippets.html">Snippets</a>
+        <a href="/api/">API (JSDoc)</a>
+        <a href="/prototype/pylones.html">Pylons</a>
+        <a href="/prototype/antennes.html">Antennas</a>
+        <a href="/prototype/stress-500.html">Stress-500</a>
+        <a href="/prototype/los.html">LOS + Viewshed</a>
+        <a href="/prototype/pmtiles-los.html" aria-current="page"
+          >HeightGrid + Parity</a
+        >
+      </nav>
+    </header>
+    <div id="cesiumContainer"></div>
+    <div id="toolbar">
+      <div id="title">attachHeightGrid + Feature Filter + viewOf Parity</div>
+      <div id="legend">
+        Demonstrates direct
+        <code>SensorManager.attachHeightGrid(grid)</code> (zero WebGL globe
+        readback, <code>cesium-pmtiles</code>
+        <code>sampleElevationGrid</code> compatible), 3D Tiles
+        <code>excludeFeatureIds</code> filtering, and <code>viewOf()</code> vs
+        <code>LineOfSightAnalysis</code> parity.
+      </div>
+      <div class="button-row">
+        <label for="pm-geoid-offset">Geoid Offset (m)</label>
+        <select id="pm-geoid-offset">
+          <option value="0" selected>0 m (Ellipsoidal)</option>
+          <option value="49.5">+49.5 m (RAF20 Alps)</option>
+          <option value="150">+150 m (Visual Stress)</option>
+        </select>
+        <label for="pm-exclude-fid">Exclude Building #0</label>
+        <input id="pm-exclude-fid" type="checkbox" />
+        <button id="btn-pm-run">Re-run Parity Check</button>
+      </div>
+      <div id="status">Sampling Alpine elevation grid...</div>
+      <div id="query-results"></div>
+    </div>
+    <script type="module" src="./pmtiles-los.js"></script>
+  </body>
+</html>

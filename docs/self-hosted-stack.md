@@ -37,3 +37,37 @@ await manager.initializeGpu();
 |                     Exact 3D Tiles + Terrain Occlusion                      |           Vectorized Shadow-Zone Polygons (with Holes)           |
 | :-------------------------------------------------------------------------: | :--------------------------------------------------------------: |
 | ![3D Tiles and Alpine terrain occlusion](screenshots/pylones-occlusion.png) | ![Vectorized shadow zones](screenshots/pylones-shadow-zones.png) |
+
+---
+
+## 3. Direct `cesium-pmtiles@^0.6.3` Integration (Zero-Readback Clipmap & 360° Preload)
+
+When streaming terrain and 3D Tiles from `cesium-pmtiles` archives (`ShardedPMTilesSource` / OPFS cache), you can bypass WebGL globe readback and XHR duplication completely (live demo in `prototype/pmtiles-los.html`):
+
+```js
+import {
+  sampleSensorClipmapGrid,
+  createTiles3dByteResolver,
+  query3dTilesInBounds,
+} from "cesium-pmtiles";
+
+// 1. Sample a sensor-centered clipmap with geoid offset (e.g. +49.5 m RAF20 Alps)
+await manager.attachClipmapFromSampler({
+  sampleSensorClipmapGrid,
+  provider: terrainProvider,
+  originWorld: sensorOrigin,
+  rangeMeters: 5000,
+  resolution: 48,
+  geoidOffsetMeters: 49.5,
+});
+
+// 2. Preload 360° off-frustum 3D Tiles directly from the PMTiles archive (zero XHR)
+await manager.preload3dTilesInBounds({
+  source: buildingsSource,
+  originWorld: sensorOrigin,
+  rangeMeters: 5000,
+  query3dTilesInBounds,
+  createTiles3dByteResolver,
+  excludeFeatureIds: [0], // Optional _FEATURE_ID_0 filtering
+});
+```

@@ -244,36 +244,158 @@ function extractWallTriangles(wall, time, tag, out) {
   }
 }
 
-function extractPolygonTriangles(polygon, time, tag, out) {
-  const { Cartesian3, Cartographic, Ellipsoid } = getCesium();
-  const hierarchy = readProp(polygon.hierarchy, time);
-  const positions = Array.isArray(hierarchy)
-    ? hierarchy
-    : hierarchy && Array.isArray(hierarchy.positions)
-      ? hierarchy.positions
-      : null;
-  if (!positions || positions.length < 3) {
-    return;
+function polygonSignedArea2D(pts) {
+  let area = 0;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    area += pts[j].x * pts[i].y - pts[i].x * pts[j].y;
+  }
+  return area * 0.5;
+}
+
+function pointInTriangle2D(p, a, b, c) {
+  const c1 = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+  const c2 = (c.x - b.x) * (p.y - b.y) - (c.y - b.y) * (p.x - b.x);
+  const c3 = (a.x - c.x) * (p.y - c.y) - (a.y - c.y) * (p.x - c.x);
+  return c1 >= -1e-9 && c2 >= -1e-9 && c3 >= -1e-9;
+}
+
+function earClip2D(pts2d) {
+  const n = pts2d.length;
+  if (n < 3) {
+    return [];
+  }
+  const indices = [];
+  if (polygonSignedArea2D(pts2d) >= 0) {
+    for (let i = 0; i < n; i++) indices.push(i);
+  } else {
+    for (let i = n - 1; i >= 0; i--) indices.push(i);
   }
 
-  const height = readProp(polygon.height, time);
-  const extruded = readProp(polygon.extrudedHeight, time);
+  const triangles = [];
+  let guard = indices.length * indices.length + 16;
+  let i = 0;
+  while (indices.length > 2 && guard-- > 0) {
+    const m = indices.length;
+    const prevIdx = indices[(i + m - 1) % m];
+    const currIdx = indices[i % m];
+    const nextIdx = indices[(i + 1) % m];
+    const a = pts2d[prevIdx];
+    const b = pts2d[currIdx];
+    const c = pts2d[nextIdx];
+    const cross = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 
-  const ringBase = positions.map((p) => {
-    if (typeof height === "number" && Cartographic && Ellipsoid) {
-      const c = Cartographic.fromCartesian(p);
-      if (c) {
-        return Cartesian3.fromRadians(c.longitude, c.latitude, height);
+    if (cross > 1e-9) {
+      let hasInside = false;
+      for (let k = 0; k < m; k++) {
+        const testIdx = indices[k];
+        if (testIdx === prevIdx || testIdx === currIdx || testIdx === nextIdx) {
+          continue;
+        }
+        const pt = pts2d[testIdx];
+        if (
+          (Math.abs(pt.x - a.x) < 1e-9 && Math.abs(pt.y - a.y) < 1e-9) ||
+          (Math.abs(pt.x - b.x) < 1e-9 && Math.abs(pt.y - b.y) < 1e-9) ||
+          (Math.abs(pt.x - c.x) < 1e-9 && Math.abs(pt.y - c.y) < 1e-9)
+        ) {
+          continue;
+        }
+        if (pointInTriangle2D(pt, a, b, c)) {
+          hasInside = true;
+          break;
+        }
+      }
+      if (!hasInside) {
+        triangles.push(prevIdx, currIdx, nextIdx);
+        indices.splice(i % m, 1);
+        i = 0;
+        continue;
       }
     }
-    return p;
-  });
+    i = (i + 1) % m;
+  }
+  return triangles;
+}
 
-  // Capot inférieur (triangulation en éventail)
-  const p0 = ringBase[0];
-  for (let i = 1; i + 1 < ringBase.length; i++) {
-    const p1 = ringBase[i];
-    const p2 = ringBase[i + 1];
+function bridgePolygonHoles(outer2d, holes2d, outer3d, holes3d) {
+  // Concatenate outer + holes into a single bridged ring if holes exist;
+  // bridge each hole's rightmost vertex to a mutually visible outer vertex.
+  let ring2d = outer2d.slice();
+  let ring3d = outer3d.slice();
+  if (polygonSignedArea2D(ring2d) < 0) {
+    ring2d.reverse();
+    ring3d.reverse();
+  }
+
+  const sortedHoles = holes2d
+    .map((h2, idx) => {
+      const h3 = holes3d[idx].slice();
+      const copy2 = h2.slice();
+      if (polygonSignedArea2D(copy2) > 0) {
+        copy2.reverse();
+        h3.reverse();
+      }
+      let maxX = -Infinity;
+      let maxIdx = 0;
+      for (let k = 0; k < copy2.length; k++) {
+        if (copy2[k].x > maxX) {
+          maxX = copy2[k].x;
+          maxIdx = k;
+        }
+      }
+      return { copy2, h3, maxX, maxIdx };
+    })
+    .sort((a, b) => b.maxX - a.maxX);
+
+  for (const hole of sortedHoles) {
+    const mIdx = hole.maxIdx;
+    const hx = hole.copy2[mIdx].x;
+    const hy = hole.copy2[mIdx].y;
+    let bestOuterIdx = 0;
+    let bestDist = Infinity;
+    for (let j = 0; j < ring2d.length; j++) {
+      const ox = ring2d[j].x;
+      const oy = ring2d[j].y;
+      if (ox >= hx - 1e-6) {
+        const d = Math.hypot(ox - hx, oy - hy);
+        if (d < bestDist) {
+          bestDist = d;
+          bestOuterIdx = j;
+        }
+      }
+    }
+    const holeLen = hole.copy2.length;
+    const rotated2 = [];
+    const rotated3 = [];
+    for (let k = 0; k <= holeLen; k++) {
+      const idx = (mIdx + k) % holeLen;
+      rotated2.push(hole.copy2[idx]);
+      rotated3.push(hole.h3[idx]);
+    }
+    rotated2.push(ring2d[bestOuterIdx]);
+    rotated3.push(ring3d[bestOuterIdx]);
+    ring2d.splice(bestOuterIdx + 1, 0, ...rotated2);
+    ring3d.splice(bestOuterIdx + 1, 0, ...rotated3);
+  }
+  return { ring2d, ring3d };
+}
+
+function projectRingToLocal2d(ring3d, origin, east, north) {
+  return ring3d.map((p) => {
+    const dx = p.x - origin.x;
+    const dy = p.y - origin.y;
+    const dz = p.z - origin.z;
+    return {
+      x: dx * east.x + dy * east.y + dz * east.z,
+      y: dx * north.x + dy * north.y + dz * north.z,
+    };
+  });
+}
+
+function pushCapTriangles(ring3d, triIndices, tag, out) {
+  for (let i = 0; i + 2 < triIndices.length; i += 3) {
+    const p0 = ring3d[triIndices[i]];
+    const p1 = ring3d[triIndices[i + 1]];
+    const p2 = ring3d[triIndices[i + 2]];
     pushTrianglePrimitive(
       out,
       p0.x,
@@ -289,70 +411,129 @@ function extractPolygonTriangles(polygon, time, tag, out) {
       OCCLUDED_KIND.ENTITY,
     );
   }
+}
 
-  if (typeof extruded === "number" && extruded !== height) {
-    const ringTop = positions.map((p) => {
-      if (Cartographic && Ellipsoid) {
-        const c = Cartographic.fromCartesian(p);
-        if (c) {
-          return Cartesian3.fromRadians(c.longitude, c.latitude, extruded);
-        }
+function pushWallQuads(ringBase, ringTop, tag, out) {
+  for (let i = 0; i < ringBase.length; i++) {
+    const next = (i + 1) % ringBase.length;
+    const b0 = ringBase[i];
+    const b1 = ringBase[next];
+    const u0 = ringTop[i];
+    const u1 = ringTop[next];
+    pushTrianglePrimitive(
+      out,
+      b0.x,
+      b0.y,
+      b0.z,
+      b1.x,
+      b1.y,
+      b1.z,
+      u1.x,
+      u1.y,
+      u1.z,
+      tag,
+      OCCLUDED_KIND.ENTITY,
+    );
+    pushTrianglePrimitive(
+      out,
+      b0.x,
+      b0.y,
+      b0.z,
+      u1.x,
+      u1.y,
+      u1.z,
+      u0.x,
+      u0.y,
+      u0.z,
+      tag,
+      OCCLUDED_KIND.ENTITY,
+    );
+  }
+}
+
+function liftRing(positions, targetHeight, perPositionHeight) {
+  const { Cartesian3, Cartographic, Ellipsoid } = getCesium();
+  return positions.map((p) => {
+    if (
+      !perPositionHeight &&
+      typeof targetHeight === "number" &&
+      Cartographic &&
+      Ellipsoid
+    ) {
+      const c = Cartographic.fromCartesian(p);
+      if (c) {
+        return Cartesian3.fromRadians(c.longitude, c.latitude, targetHeight);
       }
-      return { x: p.x, y: p.y, z: extruded };
-    });
-    const t0 = ringTop[0];
-    for (let i = 1; i + 1 < ringTop.length; i++) {
-      const t1 = ringTop[i];
-      const t2 = ringTop[i + 1];
-      pushTrianglePrimitive(
-        out,
-        t0.x,
-        t0.y,
-        t0.z,
-        t1.x,
-        t1.y,
-        t1.z,
-        t2.x,
-        t2.y,
-        t2.z,
-        tag,
-        OCCLUDED_KIND.ENTITY,
-      );
     }
-    for (let i = 0; i < ringBase.length; i++) {
-      const next = (i + 1) % ringBase.length;
-      const b0 = ringBase[i];
-      const b1 = ringBase[next];
-      const u0 = ringTop[i];
-      const u1 = ringTop[next];
-      pushTrianglePrimitive(
-        out,
-        b0.x,
-        b0.y,
-        b0.z,
-        b1.x,
-        b1.y,
-        b1.z,
-        u1.x,
-        u1.y,
-        u1.z,
-        tag,
-        OCCLUDED_KIND.ENTITY,
-      );
-      pushTrianglePrimitive(
-        out,
-        b0.x,
-        b0.y,
-        b0.z,
-        u1.x,
-        u1.y,
-        u1.z,
-        u0.x,
-        u0.y,
-        u0.z,
-        tag,
-        OCCLUDED_KIND.ENTITY,
-      );
+    return { x: p.x, y: p.y, z: p.z };
+  });
+}
+
+function extractPolygonTriangles(polygon, time, tag, out) {
+  const hierarchy = readProp(polygon.hierarchy, time);
+  const positions = Array.isArray(hierarchy)
+    ? hierarchy
+    : hierarchy && Array.isArray(hierarchy.positions)
+      ? hierarchy.positions
+      : null;
+  if (!positions || positions.length < 3) {
+    return;
+  }
+
+  const height = readProp(polygon.height, time);
+  const extruded = readProp(polygon.extrudedHeight, time);
+  const perPos = Boolean(readProp(polygon.perPositionHeight, time));
+  const baseH = typeof height === "number" ? height : 0;
+
+  const outerBase = liftRing(positions, baseH, perPos && height === undefined);
+  const holesRaw = Array.isArray(hierarchy?.holes) ? hierarchy.holes : [];
+  const holesBase = holesRaw
+    .map((h) => (Array.isArray(h) ? h : h?.positions))
+    .filter((arr) => Array.isArray(arr) && arr.length >= 3)
+    .map((arr) => liftRing(arr, baseH, perPos && height === undefined));
+
+  // Build a local ENU tangent basis around outerBase[0] for ear-clipping.
+  const origin = outerBase[0];
+  const lenO = Math.hypot(origin.x, origin.y, origin.z) || 1;
+  const up = { x: origin.x / lenO, y: origin.y / lenO, z: origin.z / lenO };
+  const ref =
+    Math.abs(up.z) < 0.9 ? { x: 0, y: 0, z: 1 } : { x: 1, y: 0, z: 0 };
+  const ex = ref.y * up.z - ref.z * up.y;
+  const ey = ref.z * up.x - ref.x * up.z;
+  const ez = ref.x * up.y - ref.y * up.x;
+  const eLen = Math.hypot(ex, ey, ez) || 1;
+  const east = { x: ex / eLen, y: ey / eLen, z: ez / eLen };
+  const north = {
+    x: up.y * east.z - up.z * east.y,
+    y: up.z * east.x - up.x * east.z,
+    z: up.x * east.y - up.y * east.x,
+  };
+
+  const outer2d = projectRingToLocal2d(outerBase, origin, east, north);
+  const holes2d = holesBase.map((hb) =>
+    projectRingToLocal2d(hb, origin, east, north),
+  );
+  const bridgedBase = bridgePolygonHoles(
+    outer2d,
+    holes2d,
+    outerBase,
+    holesBase,
+  );
+  const capTris = earClip2D(bridgedBase.ring2d);
+  pushCapTriangles(bridgedBase.ring3d, capTris, tag, out);
+
+  if (typeof extruded === "number" && extruded !== baseH) {
+    const outerTop = liftRing(positions, extruded, false);
+    const holesTop = holesRaw
+      .map((h) => (Array.isArray(h) ? h : h?.positions))
+      .filter((arr) => Array.isArray(arr) && arr.length >= 3)
+      .map((arr) => liftRing(arr, extruded, false));
+
+    const bridgedTop = bridgePolygonHoles(outer2d, holes2d, outerTop, holesTop);
+    pushCapTriangles(bridgedTop.ring3d, capTris, tag, out);
+    pushWallQuads(outerBase, outerTop, tag, out);
+    for (let hIdx = 0; hIdx < holesBase.length; hIdx++) {
+      pushWallQuads(holesBase[hIdx], holesTop[hIdx], tag, out);
     }
   }
 }

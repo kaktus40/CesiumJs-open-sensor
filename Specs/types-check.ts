@@ -25,14 +25,20 @@ import {
   Tiles3DOcclusionGpu,
   Tiles3dWorkerPool,
   TrajectoryLosAnalysis,
+  ViewshedGizmo,
+  bakeLocalClipmapFromTerrainProvider,
   bakeTerrainFromGlobe,
+  bakeTerrainFromHeightGrid,
+  clearLocalClipmapCache,
   computeLocalClipmapRectangle,
   configureCesium,
   createSensorPattern,
   getCesium,
   getCesiumAdapterInfo,
   initialize,
+  sampleAzimuthElevationProfile,
   parseGlbTrianglesAsync,
+  parsePntsTriangles,
   registerDracoDecoder,
   sampleTrajectory,
   processDetailedSensor,
@@ -193,6 +199,12 @@ async function verifyPublicApiTypes(): Promise<{
   });
   viewshed.update({ azimuth: 90, pcfEnabled: false });
   viewshed.setEnabled(false);
+  void viewshed.sampleElevationProfile({ azimuthDeg: 90 });
+  void sampleAzimuthElevationProfile(
+    { x: 4500000, y: 500000, z: 4480000 },
+    { azimuthDeg: 90, rangeM: 1000 },
+  );
+  void sConic.sampleElevationProfile({ azimuthDeg: 180 });
   viewshed.destroy();
 
   const los = new LineOfSightAnalysis({
@@ -200,9 +212,14 @@ async function verifyPublicApiTypes(): Promise<{
     sector: { azimuth: 45, fovHorizontal: 60, maxRange: 2000 },
     mode: LOS_MODE.ANALYTIC,
     includeProfile: true,
+    frequencyGhz: 2.4,
+    kFactor: 4 / 3,
+    fresnelClearanceRatio: 0.6,
   });
   const losResult = await los.analyze();
   void losResult.summary.visible;
+  void losResult.summary.fresnelClear;
+  void losResult.results[0]?.minFresnelClearanceM;
   void los.exportJson();
   void los.toGeoJson();
   los.setEnabled(false);
@@ -215,9 +232,17 @@ async function verifyPublicApiTypes(): Promise<{
     2000,
   );
   void clipRect.west;
+  void bakeTerrainFromHeightGrid;
+  void manager.attachHeightGrid;
+  void manager.attachClipmapFromSampler;
+  void manager.preload3dTilesInBounds;
+  void clearLocalClipmapCache;
+  void manager.attachLocalTerrainProviderClipmap;
+  void manager.updateTerrainProviderClipmapOrigin;
 
   const pool = new Tiles3dWorkerPool({ enabled: false });
   void pool.getStats().jobsCompleted;
+  void pool.decodeFromUris;
   pool.destroy();
 
   const sampled = sampleTrajectory({
@@ -239,6 +264,9 @@ async function verifyPublicApiTypes(): Promise<{
   });
   const trajRes = await traj.analyze();
   void trajRes.coveragePercent;
+  void parsePntsTriangles;
+  void traj.evaluateAtTime(0.5);
+  traj.detachClock();
   void traj.exportCsv();
   void traj.toGeoJson();
   traj.destroy();
@@ -254,6 +282,16 @@ async function verifyPublicApiTypes(): Promise<{
     { x: 4500200, y: 500200, z: 4480000 },
   ]);
   void red.redundantPercent;
+
+  const gizmo = new ViewshedGizmo({
+    viewshed: net.addViewshed({
+      id: "v-gizmo",
+      origin: { x: 4500000, y: 500000, z: 4480000 },
+    }),
+  });
+  gizmo.setParams({ azimuth: 120, maxRange: 1500 });
+  void gizmo.getState().azimuth;
+  gizmo.destroy();
   net.destroy();
 
   return { batch, hit, shadow };

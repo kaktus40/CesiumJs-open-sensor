@@ -464,9 +464,30 @@ export interface GpuDeviceManagerOptions {
   requireHardware?: boolean;
 }
 
+export interface HeightGridInput {
+  heights: Float32Array | ArrayLike<number>;
+  width: number;
+  height: number;
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+  minHeight?: number;
+  maxHeight?: number;
+}
+
 export interface TilesetAttachOptions {
   id?: string;
   enabled?: boolean;
+  resolveTileBytes?: (
+    uri: string,
+  ) =>
+    Promise<ArrayBuffer | Uint8Array | null> | ArrayBuffer | Uint8Array | null;
+  excludeFeatureIds?: Set<number> | number[];
+  featureFilter?: (
+    featureId: number,
+    metadata: Record<string, unknown>,
+  ) => boolean;
 }
 
 export interface CzmlTilesetSpec {
@@ -634,6 +655,9 @@ export declare class DetailedSensor {
     time?: unknown;
     forceBackend?: GpuBackendRequest;
   }): Promise<SensorVolumeResult | null>;
+  sampleElevationProfile(
+    options?: AzimuthProfileOptions,
+  ): Promise<AzimuthProfileResult | null>;
   destroy(): void;
   isDestroyed(): boolean;
 
@@ -719,6 +743,12 @@ export declare class Tiles3DOcclusionGpu {
   getTilesetById(id: string | number): unknown;
   getTilesets(): unknown[];
   attachTileset(tileset: unknown, options?: TilesetAttachOptions): () => void;
+  preloadBoundsFromUris(
+    uris: string[],
+    options?: TilesetAttachOptions & {
+      upAxis?: "X" | "Y" | "Z" | number;
+    },
+  ): Promise<{ tileCount: number; triangleCount: number; uris: string[] }>;
   detachTileset(tileset: unknown): boolean;
   setTilesetEnabled(tileset: unknown, enabled: boolean): void;
   syncTilesetVisibility(tileset: unknown): void;
@@ -791,12 +821,64 @@ export declare class SensorManager {
     maxRangeM: number,
     options?: BakeTerrainOptions,
   ): () => void;
+  attachLocalTerrainProviderClipmap(
+    terrainProvider: unknown,
+    originWorld: Cartesian3Like,
+    maxRangeM: number,
+    options?: BakeTerrainOptions & {
+      level?: number;
+      useCache?: boolean;
+      moveThresholdRatio?: number;
+    },
+  ): Promise<TerrainGpuField | null>;
+  updateTerrainProviderClipmapOrigin(
+    newOriginWorld: Cartesian3Like,
+  ): Promise<boolean>;
   attachGlobe(
     globe: unknown,
     rectangle: RectangleLike,
     options?: BakeTerrainOptions,
   ): () => void;
   detachGlobe(): void;
+  attachHeightGrid(
+    grid: HeightGridInput,
+    options?: { units?: "degrees" | "radians" },
+  ): () => void;
+  attachClipmapFromSampler(options: {
+    sampleSensorClipmapGrid: (opts: unknown) => Promise<HeightGridInput>;
+    provider: unknown;
+    originWorld: Cartesian3Like;
+    rangeMeters?: number;
+    resolution?: number;
+    level?: number;
+    geoidOffsetMeters?: number | ((lonDeg: number, latDeg: number) => number);
+  }): Promise<() => void>;
+  preload3dTilesInBounds(options: {
+    source: unknown;
+    originWorld: Cartesian3Like;
+    rangeMeters?: number;
+    query3dTilesInBounds: (
+      source: unknown,
+      bounds: { west: number; south: number; east: number; north: number },
+      opts?: { maxTiles?: number; prefix?: string },
+    ) => Promise<string[]>;
+    createTiles3dByteResolver?: (
+      source: unknown,
+      alias?: string,
+    ) => (uri: string) => Promise<ArrayBuffer | Uint8Array | null>;
+    resolveTileBytes?: (
+      uri: string,
+    ) => Promise<ArrayBuffer | Uint8Array | null>;
+    id?: string | number;
+    upAxis?: "X" | "Y" | "Z" | number;
+    maxTiles?: number;
+    prefix?: string;
+    excludeFeatureIds?: Set<number> | number[];
+    featureFilter?: (
+      featureId: number,
+      metadata: Record<string, unknown>,
+    ) => boolean;
+  }): Promise<{ tileCount: number; triangleCount: number; uris: string[] }>;
   attachTileset(tileset: unknown, options?: TilesetAttachOptions): () => void;
   detachTileset(tileset: unknown): boolean;
   setTilesetEnabled(tileset: unknown, enabled: boolean): void;
@@ -955,6 +1037,34 @@ export declare function buildViewshedModelMatrix(
   result?: unknown,
 ): unknown;
 
+export interface AzimuthProfileOptions {
+  azimuthDeg?: number;
+  elevationDeg?: number;
+  rangeM?: number;
+  samples?: number;
+  frequencyGhz?: number | null;
+  kFactor?: number;
+  fresnelClearanceRatio?: number;
+  manager?: SensorManager | null;
+  scene?: unknown;
+  terrainField?: TerrainGpuField | null;
+  registry?: OccluderRegistry | null;
+  ellipsoidOcclusion?: boolean;
+  mode?: LosMode;
+}
+
+export type AzimuthProfileResult = LosTargetResult & {
+  origin: Cartesian3Like;
+  azimuthDeg: number;
+  elevationDeg: number;
+  rangeM: number;
+};
+
+export declare function sampleAzimuthElevationProfile(
+  origin: Cartesian3Like,
+  options?: AzimuthProfileOptions,
+): Promise<AzimuthProfileResult | null>;
+
 export declare class OpenViewshed {
   constructor(options: OpenViewshedOptions);
   isEnabled(): boolean;
@@ -963,6 +1073,9 @@ export declare class OpenViewshed {
   getManager(): SensorManager | null;
   setEnabled(enabled: boolean): void;
   update(params?: Partial<OpenViewshedOptions>): void;
+  sampleElevationProfile(
+    options?: AzimuthProfileOptions,
+  ): Promise<AzimuthProfileResult | null>;
   destroy(): void;
 }
 
@@ -990,7 +1103,11 @@ export interface LosProfileSample {
   buildingHeightM: number | null;
   surfaceHeightM: number | null;
   rayHeightM: number;
+  refractedRayHeightM: number;
   clearanceM: number | null;
+  fresnelRadiusM: number | null;
+  fresnelRequiredM: number | null;
+  fresnelClearanceM: number | null;
 }
 
 export interface LosTargetResult {
@@ -1002,6 +1119,8 @@ export interface LosTargetResult {
   targetDistanceM: number;
   clearanceM: number;
   occludedBy: string;
+  fresnelClear: boolean | null;
+  minFresnelClearanceM: number | null;
   profile?: LosProfileSample[];
 }
 
@@ -1013,6 +1132,10 @@ export interface LosAnalysisResult {
     total: number;
     visible: number;
     occluded: number;
+    kFactor: number;
+    frequencyGhz?: number;
+    fresnelClear?: number;
+    fresnelObstructed?: number;
   };
   results: LosTargetResult[];
 }
@@ -1028,6 +1151,9 @@ export interface LineOfSightAnalysisOptions {
   ellipsoidOcclusion?: boolean;
   mode?: LosMode;
   useGpuBatch?: boolean;
+  frequencyGhz?: number | null;
+  kFactor?: number;
+  fresnelClearanceRatio?: number;
   includeProfile?: boolean;
   profileSamples?: number;
   toleranceM?: number;
@@ -1069,12 +1195,35 @@ export interface ParsedGlbResult {
 export declare function parseGlbTriangles(
   glbData: ArrayBuffer | Uint8Array,
   worldMatrix?: ArrayLike<number> | null,
+  options?: {
+    excludeFeatureIds?: Set<number> | number[];
+    featureFilter?: (
+      featureId: number,
+      metadata: Record<string, unknown>,
+    ) => boolean;
+  },
 ): ParsedGlbResult;
 
 export declare function parseGlbTrianglesAsync(
   glbData: ArrayBuffer | Uint8Array,
   worldMatrix?: ArrayLike<number> | null,
+  options?: {
+    excludeFeatureIds?: Set<number> | number[];
+    featureFilter?: (
+      featureId: number,
+      metadata: Record<string, unknown>,
+    ) => boolean;
+  },
 ): Promise<ParsedGlbResult>;
+
+export declare function parsePntsTriangles(
+  bytes: Uint8Array,
+  options?: {
+    voxelSizeM?: number;
+    maxVoxels?: number;
+    tileTransform?: ArrayLike<number> | null;
+  },
+): ParsedGlbResult & { voxelCount: number };
 
 export declare function parseB3dmTrianglesAsync(
   data: ArrayBuffer | Uint8Array,
@@ -1100,8 +1249,32 @@ export declare class Tiles3dWorkerPool {
     options?: {
       upAxis?: "X" | "Y" | "Z" | number;
       tileTransform?: ArrayLike<number> | null;
+      excludeFeatureIds?: Set<number> | number[];
+      featureFilter?: (
+        featureId: number,
+        metadata: Record<string, unknown>,
+      ) => boolean;
     },
   ): Promise<ParsedGlbResult>;
+  decodeFromUris(
+    uris: string[],
+    options?: {
+      resolveTileBytes?: (
+        uri: string,
+      ) =>
+        | Promise<ArrayBuffer | Uint8Array | null>
+        | ArrayBuffer
+        | Uint8Array
+        | null;
+      upAxis?: "X" | "Y" | "Z" | number;
+      tileTransform?: ArrayLike<number> | null;
+      excludeFeatureIds?: Set<number> | number[];
+      featureFilter?: (
+        featureId: number,
+        metadata: Record<string, unknown>,
+      ) => boolean;
+    },
+  ): Promise<Array<ParsedGlbResult | null>>;
   getStats(): {
     workerCount: number;
     jobsCompleted: number;
@@ -1123,6 +1296,23 @@ export declare function bakeLocalClipmapFromGlobe(
   maxRangeM: number,
   options?: BakeTerrainOptions,
 ): TerrainGpuField;
+
+export declare function bakeLocalClipmapFromTerrainProvider(
+  terrainProvider: unknown,
+  originWorld: Cartesian3Like,
+  maxRangeM: number,
+  options?: BakeTerrainOptions & {
+    level?: number;
+    useCache?: boolean;
+  },
+): Promise<TerrainGpuField>;
+
+export declare function bakeTerrainFromHeightGrid(
+  grid: HeightGridInput,
+  options?: { units?: "degrees" | "radians" },
+): TerrainGpuField;
+
+export declare function clearLocalClipmapCache(): void;
 
 export interface TrajectoryWaypointInput {
   position?: Cartesian3Like;
@@ -1188,6 +1378,14 @@ export declare function sampleTrajectory(
 export declare class TrajectoryLosAnalysis {
   constructor(options: TrajectoryLosAnalysisOptions);
   analyze(): Promise<TrajectoryLosResult>;
+  evaluateAtTime(
+    julianDateOrProgress: unknown,
+  ): Promise<Omit<TrajectorySampleResult, "index"> | null>;
+  attachClock(
+    clock: unknown,
+    onUpdate?: (result: Omit<TrajectorySampleResult, "index">) => void,
+  ): () => void;
+  detachClock(): void;
   exportCsv(): string;
   toGeoJson(): { type: "FeatureCollection"; features: unknown[] };
   destroy(): void;
@@ -1224,5 +1422,35 @@ export declare class OpenViewshedNetwork {
   analyzeRedundancy(
     samplePoints: Cartesian3Like[],
   ): Promise<NetworkRedundancyResult>;
+  destroy(): void;
+}
+
+export interface ViewshedGizmoOptions {
+  scene?: unknown;
+  viewshed: OpenViewshed;
+  altitudeOffsetM?: number;
+  enabled?: boolean;
+  onChange?: (state: ViewshedGizmoState) => void;
+}
+
+export interface ViewshedGizmoState {
+  origin: Cartesian3Like;
+  azimuth: number;
+  elevation: number;
+  fovHorizontal: number;
+  fovVertical: number;
+  minRange: number;
+  maxRange: number;
+}
+
+export declare class ViewshedGizmo {
+  constructor(options: ViewshedGizmoOptions);
+  getState(): ViewshedGizmoState;
+  setParams(params?: Partial<OpenViewshedOptions>): void;
+  syncFromViewshed(): void;
+  onChange(listener: (state: ViewshedGizmoState) => void): () => void;
+  setEnabled(enabled: boolean): void;
+  isEnabled(): boolean;
+  isDestroyed(): boolean;
   destroy(): void;
 }

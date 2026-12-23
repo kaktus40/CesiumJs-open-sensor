@@ -280,6 +280,29 @@ export class OpenViewshed {
   }
 
   /**
+   * Samples a vertical elevation + RF Fresnel profile slice from this
+   * viewshed's origin along any local ENU azimuth (`0..359` degrees).
+   *
+   * @param {object} [options] Forwarded to `sampleAzimuthElevationProfile`.
+   * @returns {Promise<object|null>}
+   */
+  async sampleElevationProfile(options = {}) {
+    if (this._destroyed) {
+      return null;
+    }
+    const { sampleAzimuthElevationProfile } =
+      await import("../queries/LineOfSightAnalysis.js");
+    return sampleAzimuthElevationProfile(this._params.origin, {
+      azimuthDeg: options.azimuthDeg ?? this._params.azimuth,
+      elevationDeg: options.elevationDeg ?? this._params.elevation,
+      rangeM: options.rangeM ?? this._params.maxRange,
+      ...options,
+      manager: options.manager || this._manager,
+      scene: options.scene || this._manager?.scene || null,
+    });
+  }
+
+  /**
    * Returns whether this viewshed has been destroyed.
    *
    * @returns {boolean}

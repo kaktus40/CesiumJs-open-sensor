@@ -23,6 +23,8 @@ import {
 import { buildViewshedModelMatrix } from "../render/OpenViewshed.js";
 
 const DEG_TO_RAD = Math.PI / 180.0;
+const SPEED_OF_LIGHT_MPS = 299792458;
+const EARTH_MEAN_RADIUS_M = 6371000;
 const WGS84_A = 6378137.0;
 const WGS84_B = 6356752.314245179;
 const WGS84_E2 = 1.0 - (WGS84_B * WGS84_B) / (WGS84_A * WGS84_A);
@@ -153,6 +155,10 @@ export class LineOfSightAnalysis {
    * @param {object|null} [options.registry=null] Optional `OccluderRegistry` for analytic LBVH LOS.
    * @param {boolean} [options.ellipsoidOcclusion=true] Enables WGS84 ellipsoid occlusion in analytic mode.
    * @param {"hybrid"|"scene"|"analytic"} [options.mode="hybrid"] Raycasting strategy.
+   * @param {boolean} [options.useGpuBatch=false] Uses `SensorManager.queryVisibilityBatch()` for multi-target analytic rays.
+   * @param {number|null} [options.frequencyGhz=null] RF carrier frequency in GHz (e.g. `2.4`, `5.8`) to compute 1st Fresnel zone clearance.
+   * @param {number} [options.kFactor=1] Effective Earth-radius refraction factor (`1` optical, `4/3` standard RF refraction).
+   * @param {number} [options.fresnelClearanceRatio=0.6] Required unobstructed fraction of the 1st Fresnel zone radius (`0.6` = 60% rule).
    * @param {boolean} [options.includeProfile=false] Computes elevation profile samples along each ray.
    * @param {number} [options.profileSamples=24] Number of samples per elevation profile (`>= 2`).
    * @param {number} [options.toleranceM=0.5] Endpoint hit tolerance in meters.
@@ -185,6 +191,17 @@ export class LineOfSightAnalysis {
     this._ellipsoidOcclusion = options.ellipsoidOcclusion !== false;
     this._mode = options.mode || LOS_MODE.HYBRID;
     this._useGpuBatch = Boolean(options.useGpuBatch);
+    this._frequencyGhz =
+      Number.isFinite(options.frequencyGhz) && Number(options.frequencyGhz) > 0
+        ? Number(options.frequencyGhz)
+        : null;
+    this._kFactor =
+      Number.isFinite(options.kFactor) && Number(options.kFactor) > 0
+        ? Number(options.kFactor)
+        : 1.0;
+    this._fresnelClearanceRatio = Number.isFinite(options.fresnelClearanceRatio)
+      ? Math.min(1, Math.max(0, Number(options.fresnelClearanceRatio)))
+      : 0.6;
     this._includeProfile = Boolean(options.includeProfile);
     this._profileSamples = Math.max(
       2,
@@ -310,19 +327,31 @@ export class LineOfSightAnalysis {
   _buildProfile(origin, dir, targetDist) {
     const samples = [];
     let minClearance = Infinity;
+    let minFresnelClearance = Infinity;
+    let fresnelObstructed = false;
+    const wavelengthM = this._frequencyGhz
+      ? SPEED_OF_LIGHT_MPS / (this._frequencyGhz * 1e9)
+      : null;
+    const kInvDiff = 1.0 - 1.0 / this._kFactor;
+
     for (let i = 0; i < this._profileSamples; i++) {
       const frac = i / (this._profileSamples - 1);
       const d = targetDist * frac;
+      const d2 = Math.max(0, targetDist - d);
       const pt = {
         x: origin.x + dir.x * d,
         y: origin.y + dir.y * d,
         z: origin.z + dir.z * d,
       };
       const rayHeightM = ecefToLonLatHeight(pt).height;
+      // Effective Earth-curvature refraction adjustment relative to straight chord (k=1).
+      const refractionDeltaM =
+        kInvDiff !== 0 ? ((d * d2) / (2 * EARTH_MEAN_RADIUS_M)) * kInvDiff : 0;
+      const refractedRayHeightM = rayHeightM + refractionDeltaM;
       const terrainHeightM = this._sampleTerrainHeightAtEcef(pt);
       const buildingHeightM = this._sampleBuildingHeightAtEcef(
         pt,
-        rayHeightM,
+        refractedRayHeightM,
         terrainHeightM,
       );
       const surfaceHeightM =
@@ -330,23 +359,105 @@ export class LineOfSightAnalysis {
           ? Math.max(terrainHeightM ?? -Infinity, buildingHeightM ?? -Infinity)
           : null;
       const clearanceM =
-        surfaceHeightM !== null ? rayHeightM - surfaceHeightM : null;
+        surfaceHeightM !== null ? refractedRayHeightM - surfaceHeightM : null;
       if (clearanceM !== null && clearanceM < minClearance) {
         minClearance = clearanceM;
       }
+
+      const fresnelRadiusM =
+        wavelengthM !== null && targetDist > 0
+          ? Math.sqrt((wavelengthM * d * d2) / targetDist)
+          : null;
+      const fresnelRequiredM =
+        fresnelRadiusM !== null
+          ? fresnelRadiusM * this._fresnelClearanceRatio
+          : null;
+      const fresnelClearanceM =
+        fresnelRequiredM !== null && surfaceHeightM !== null
+          ? refractedRayHeightM - surfaceHeightM - fresnelRequiredM
+          : null;
+      if (fresnelClearanceM !== null) {
+        if (fresnelClearanceM < minFresnelClearance) {
+          minFresnelClearance = fresnelClearanceM;
+        }
+        if (fresnelClearanceM < 0) {
+          fresnelObstructed = true;
+        }
+      }
+
       samples.push({
         distanceM: d,
         terrainHeightM,
         buildingHeightM,
         surfaceHeightM,
         rayHeightM,
+        refractedRayHeightM,
         clearanceM,
+        fresnelRadiusM,
+        fresnelRequiredM,
+        fresnelClearanceM,
       });
     }
     return {
       samples,
       minClearanceM: Number.isFinite(minClearance) ? minClearance : null,
+      minFresnelClearanceM: Number.isFinite(minFresnelClearance)
+        ? minFresnelClearance
+        : null,
+      fresnelObstructed,
     };
+  }
+
+  _finalizeTargetResult({
+    index,
+    target,
+    dir,
+    targetDist,
+    hitDist,
+    visible,
+    occludedBy,
+    obstructionPoint,
+  }) {
+    const needProfile =
+      this._includeProfile ||
+      this._frequencyGhz !== null ||
+      this._kFactor !== 1.0;
+    const profileData = needProfile
+      ? this._buildProfile(this._origin, dir, targetDist)
+      : null;
+
+    const clearanceM = visible
+      ? profileData?.minClearanceM !== null &&
+        profileData?.minClearanceM !== undefined
+        ? profileData.minClearanceM
+        : 0
+      : -(targetDist - hitDist);
+
+    const fresnelClear =
+      this._frequencyGhz !== null
+        ? visible && !(profileData?.fresnelObstructed ?? false)
+        : null;
+    const minFresnelClearanceM =
+      this._frequencyGhz !== null
+        ? (profileData?.minFresnelClearanceM ?? null)
+        : null;
+
+    const result = {
+      index,
+      target: toPlainVec3(target),
+      visible,
+      obstructionPoint,
+      distanceM: visible ? targetDist : hitDist,
+      targetDistanceM: targetDist,
+      clearanceM,
+      occludedBy,
+      fresnelClear,
+      minFresnelClearanceM,
+    };
+    if (this._includeProfile && profileData) {
+      result.profile = profileData.samples;
+    }
+    return result;
   }
 
   async _raycastTarget(index, target) {
@@ -469,32 +580,16 @@ export class LineOfSightAnalysis {
           z: this._origin.z + dir.z * bestT,
         };
 
-    let profileData = null;
-    if (this._includeProfile) {
-      profileData = this._buildProfile(this._origin, dir, targetDist);
-    }
-
-    const clearanceM = visible
-      ? profileData?.minClearanceM !== null &&
-        profileData?.minClearanceM !== undefined
-        ? profileData.minClearanceM
-        : 0
-      : -(targetDist - bestT);
-
-    const result = {
+    return this._finalizeTargetResult({
       index,
-      target: toPlainVec3(target),
+      target,
+      dir,
+      targetDist,
+      hitDist: bestT,
       visible,
-      obstructionPoint,
-      distanceM: visible ? targetDist : bestT,
-      targetDistanceM: targetDist,
-      clearanceM,
       occludedBy,
-    };
-    if (profileData) {
-      result.profile = profileData.samples;
-    }
-    return result;
+      obstructionPoint,
+    });
   }
 
   _renderResults(results) {
@@ -585,29 +680,18 @@ export class LineOfSightAnalysis {
             y: this._origin.y + dir.y * hitDist,
             z: this._origin.z + dir.z * hitDist,
           };
-      const profileData = this._includeProfile
-        ? this._buildProfile(this._origin, dir, targetDist)
-        : null;
-      const clearanceM = visible
-        ? profileData?.minClearanceM !== null &&
-          profileData?.minClearanceM !== undefined
-          ? profileData.minClearanceM
-          : 0
-        : -(targetDist - hitDist);
-      const r = {
-        index: i,
-        target: toPlainVec3(target),
-        visible,
-        obstructionPoint,
-        distanceM: visible ? targetDist : hitDist,
-        targetDistanceM: targetDist,
-        clearanceM,
-        occludedBy,
-      };
-      if (profileData) {
-        r.profile = profileData.samples;
-      }
-      results.push(r);
+      results.push(
+        this._finalizeTargetResult({
+          index: i,
+          target,
+          dir,
+          targetDist,
+          hitDist,
+          visible,
+          occludedBy,
+          obstructionPoint,
+        }),
+      );
     }
     return results;
   }
@@ -659,10 +743,26 @@ export class LineOfSightAnalysis {
     const elapsedMs = performance.now() - t0;
 
     let visibleCount = 0;
+    let fresnelClearCount = 0;
     for (let i = 0; i < results.length; i++) {
       if (results[i].visible) {
         visibleCount++;
       }
+      if (results[i].fresnelClear === true) {
+        fresnelClearCount++;
+      }
+    }
+
+    const summary = {
+      total: results.length,
+      visible: visibleCount,
+      occluded: results.length - visibleCount,
+      kFactor: this._kFactor,
+    };
+    if (this._frequencyGhz !== null) {
+      summary.frequencyGhz = this._frequencyGhz;
+      summary.fresnelClear = fresnelClearCount;
+      summary.fresnelObstructed = results.length - fresnelClearCount;
     }
 
     this._renderResults(results);
@@ -670,11 +770,7 @@ export class LineOfSightAnalysis {
       origin: { ...this._origin },
       mode: this._mode,
       elapsedMs,
-      summary: {
-        total: results.length,
-        visible: visibleCount,
-        occluded: results.length - visibleCount,
-      },
+      summary,
       results,
     };
     return this._lastAnalysis;
@@ -716,6 +812,25 @@ export class LineOfSightAnalysis {
     }
     if (params.useGpuBatch !== undefined) {
       this._useGpuBatch = Boolean(params.useGpuBatch);
+    }
+    if (params.frequencyGhz !== undefined) {
+      this._frequencyGhz =
+        Number.isFinite(params.frequencyGhz) && Number(params.frequencyGhz) > 0
+          ? Number(params.frequencyGhz)
+          : null;
+    }
+    if (params.kFactor !== undefined) {
+      this._kFactor =
+        Number.isFinite(params.kFactor) && Number(params.kFactor) > 0
+          ? Number(params.kFactor)
+          : 1.0;
+    }
+    if (params.fresnelClearanceRatio !== undefined) {
+      this._fresnelClearanceRatio = Number.isFinite(
+        params.fresnelClearanceRatio,
+      )
+        ? Math.min(1, Math.max(0, Number(params.fresnelClearanceRatio)))
+        : 0.6;
     }
     if (params.includeProfile !== undefined) {
       this._includeProfile = Boolean(params.includeProfile);
@@ -805,6 +920,12 @@ export class LineOfSightAnalysis {
           targetDistanceM: r.targetDistanceM,
           clearanceM: r.clearanceM,
           occludedBy: r.occludedBy,
+          ...(r.fresnelClear !== null
+            ? {
+                fresnelClear: r.fresnelClear,
+                minFresnelClearanceM: r.minFresnelClearanceM,
+              }
+            : {}),
         },
       });
       if (r.obstructionPoint) {
@@ -853,5 +974,83 @@ export class LineOfSightAnalysis {
     this._lastAnalysis = null;
     this._scene = null;
     this._manager = null;
+  }
+}
+
+/**
+ * Samples a vertical elevation + RF Fresnel profile slice from `origin` along
+ * any local ENU azimuth (`0..359` degrees), usable by any `DetailedSensor` or
+ * `OpenViewshed`.
+ *
+ * @param {{ x: number, y: number, z: number }} origin Observer ECEF position (meters).
+ * @param {object} [options]
+ * @param {number} [options.azimuthDeg=0] Local ENU azimuth in degrees (`0`=North, `90`=East).
+ * @param {number} [options.elevationDeg=0] Elevation angle in degrees.
+ * @param {number} [options.rangeM=5000] Slice range in meters.
+ * @param {number} [options.samples=24] Number of profile samples (`>= 2`).
+ * @param {number|null} [options.frequencyGhz=null] RF carrier frequency in GHz for Fresnel clearance.
+ * @param {number} [options.kFactor=1] Earth-curvature refraction factor (`1` optical, `4/3` RF).
+ * @param {number} [options.fresnelClearanceRatio=0.6] Required Fresnel zone fraction.
+ * @param {object|null} [options.manager=null] Optional `SensorManager`.
+ * @param {object|null} [options.scene=null] Optional `Cesium.Scene`.
+ * @param {object|null} [options.terrainField=null] Optional `TerrainGpuField`.
+ * @param {object|null} [options.registry=null] Optional `OccluderRegistry`.
+ * @param {boolean} [options.ellipsoidOcclusion=true] Enables WGS84 ellipsoid occlusion.
+ * @param {"hybrid"|"scene"|"analytic"} [options.mode="analytic"] Raycasting mode.
+ * @returns {Promise<object|null>}
+ */
+export async function sampleAzimuthElevationProfile(origin, options = {}) {
+  if (!origin) {
+    return null;
+  }
+  const azimuthDeg = Number.isFinite(options.azimuthDeg)
+    ? ((Number(options.azimuthDeg) % 360) + 360) % 360
+    : 0;
+  const elevationDeg = Number.isFinite(options.elevationDeg)
+    ? Number(options.elevationDeg)
+    : 0;
+  const rangeM =
+    Number.isFinite(options.rangeM) && Number(options.rangeM) > 1
+      ? Number(options.rangeM)
+      : 5000;
+
+  const m = buildViewshedModelMatrix(origin, azimuthDeg, elevationDeg, 0);
+  const target = {
+    x: origin.x + m[8] * rangeM,
+    y: origin.y + m[9] * rangeM,
+    z: origin.z + m[10] * rangeM,
+  };
+
+  const los = new LineOfSightAnalysis({
+    scene: null,
+    manager: options.manager || null,
+    terrainField: options.terrainField || null,
+    registry: options.registry || null,
+    ellipsoidOcclusion: options.ellipsoidOcclusion,
+    origin,
+    targets: [target],
+    mode: options.mode || LOS_MODE.ANALYTIC,
+    includeProfile: true,
+    profileSamples: options.samples || 24,
+    frequencyGhz: options.frequencyGhz ?? null,
+    kFactor: options.kFactor ?? 1.0,
+    fresnelClearanceRatio: options.fresnelClearanceRatio ?? 0.6,
+  });
+  los._scene = options.scene || options.manager?.scene || null;
+  try {
+    const out = await los.analyze();
+    const res = out.results[0];
+    if (!res) {
+      return null;
+    }
+    return {
+      origin: out.origin,
+      azimuthDeg,
+      elevationDeg,
+      rangeM,
+      ...res,
+    };
+  } finally {
+    los.destroy();
   }
 }

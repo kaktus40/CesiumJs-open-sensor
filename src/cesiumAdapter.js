@@ -215,6 +215,48 @@ export async function fetchBinaryResource(url) {
 }
 
 /**
+ * Samples terrain elevations for an array of `{ longitude, latitude, height }`
+ * positions using `Cesium.sampleTerrainMostDetailed` (with `sampleTerrain`
+ * fallback when a fixed `level` is requested), isolating CesiumJS terrain
+ * provider calls behind the adapter boundary.
+ *
+ * @param {object|null|undefined} terrainProvider CesiumJS `TerrainProvider`.
+ * @param {Array<{ longitude: number, latitude: number }>} positions Cartographic positions in radians.
+ * @param {object} [options]
+ * @param {number} [options.level] Optional fixed terrain LOD level (`sampleTerrain`).
+ * @returns {Promise<Array<{ longitude: number, latitude: number, height: number }>>}
+ */
+export async function sampleTerrainGrid(
+  terrainProvider,
+  positions,
+  options = {},
+) {
+  if (!terrainProvider || !Array.isArray(positions) || positions.length === 0) {
+    return [];
+  }
+  const { Cartographic, sampleTerrain, sampleTerrainMostDetailed } =
+    getCesium();
+  const cartos = positions.map((p) =>
+    typeof Cartographic === "function"
+      ? new Cartographic(p.longitude, p.latitude, p.height || 0)
+      : { longitude: p.longitude, latitude: p.latitude, height: p.height || 0 },
+  );
+  if (typeof terrainProvider.sampleTerrainMostDetailed === "function") {
+    return terrainProvider.sampleTerrainMostDetailed(cartos);
+  }
+  if (Number.isFinite(options.level) && typeof sampleTerrain === "function") {
+    return sampleTerrain(terrainProvider, Math.floor(options.level), cartos);
+  }
+  if (typeof sampleTerrainMostDetailed === "function") {
+    return sampleTerrainMostDetailed(terrainProvider, cartos);
+  }
+  if (typeof sampleTerrain === "function") {
+    return sampleTerrain(terrainProvider, 11, cartos);
+  }
+  return cartos;
+}
+
+/**
  * Returns diagnostic information about the active CesiumJS adapter state.
  *
  * @param {object} [cesium=getCesium()] Optional CesiumJS namespace override.

@@ -4,6 +4,7 @@ import {
   OpenViewshed,
   RENDER_MODE,
   TrajectoryLosAnalysis,
+  ViewshedGizmo,
   configureCesium,
 } from "../src/index.js";
 
@@ -11,10 +12,21 @@ const Cesium = window.Cesium;
 const statusEl = document.getElementById("status");
 const resultsEl = document.getElementById("query-results");
 const profileSvg = document.getElementById("los-profile-svg");
+const profileRaySelect = document.getElementById("los-profile-ray");
+const profileAzInput = document.getElementById("los-profile-az");
+const profileAzVal = document.getElementById("los-profile-az-val");
 const modeSelect = document.getElementById("los-mode");
+const rfFreqSelect = document.getElementById("los-rf-freq");
+const kFactorCheckbox = document.getElementById("los-k-factor");
 const imagerySelect = document.getElementById("los-imagery");
 const pcfCheckbox = document.getElementById("los-pcf");
 const networkCheckbox = document.getElementById("los-network-toggle");
+const gizmoToggle = document.getElementById("los-gizmo-toggle");
+const coneVolumeToggle = document.getElementById("los-cone-volume");
+const gizmoAzInput = document.getElementById("gizmo-az");
+const gizmoElInput = document.getElementById("gizmo-el");
+const gizmoFovInput = document.getElementById("gizmo-fov");
+const gizmoRangeInput = document.getElementById("gizmo-range");
 const pickObserverCheckbox = document.getElementById("los-pick-observer");
 const runBtn = document.getElementById("btn-run-los");
 const geoBtn = document.getElementById("btn-export-geojson");
@@ -73,6 +85,7 @@ if (!Cesium) {
     requestRenderMode: true,
     maximumRenderTimeChange: Infinity,
   });
+  viewer.scene.globe.depthTestAgainstTerrain = true;
 
   let baseLayerRef = null;
   function setBaseImagery(kind) {
@@ -136,15 +149,197 @@ if (!Cesium) {
     opacity: 0.4,
   });
   const manager = viewshed.getManager();
+  await manager.initializeGpu();
+  const coneLines = new Cesium.PolylineCollection();
+  viewer.scene.primitives.add(coneLines);
+  let coneFacesPrimitive = null;
+  const updateConeVolume = () => {
+    const show = coneVolumeToggle ? coneVolumeToggle.checked : true;
+    const s = viewshed.getSensor();
+    s.showVolume = false;
+    s.markDirty();
+    manager.showVolumes = false;
+    coneLines.removeAll();
+    if (coneFacesPrimitive) {
+      viewer.scene.primitives.remove(coneFacesPrimitive);
+      coneFacesPrimitive = null;
+    }
+    if (!show) {
+      viewer.scene.requestRender();
+      return;
+    }
+    const state = typeof gizmo !== "undefined" ? gizmo.getState() : null;
+    const fovH = ((state?.fovHorizontal ?? 110) * Math.PI) / 180;
+    const fovV = ((state?.fovVertical ?? 65) * Math.PI) / 180;
+    const rangeM = state?.maxRange ?? 6500;
+    const tx = Math.tan(0.5 * fovH);
+    const ty = Math.tan(0.5 * fovV);
+    const localCorners = [
+      new Cartesian3(-tx, -ty, 1),
+      new Cartesian3(tx, -ty, 1),
+      new Cartesian3(tx, ty, 1),
+      new Cartesian3(-tx, ty, 1),
+    ];
+    const m = s.modelMatrix;
+    const corners = localCorners.map((lc) => {
+      Cartesian3.normalize(lc, lc);
+      Cartesian3.multiplyByScalar(lc, rangeM, lc);
+      return Cesium.Matrix4.multiplyByPoint(m, lc, new Cartesian3());
+    });
+    const edgeColor = Color.fromCssColorString("#38bdf8").withAlpha(0.75);
+    const lineMat = Cesium.Material.fromType("Color", { color: edgeColor });
+    for (let i = 0; i < 4; i++) {
+      coneLines.add({
+        positions: [s.origin, corners[i]],
+        width: 2,
+        material: lineMat,
+      });
+      coneLines.add({
+        positions: [corners[i], corners[(i + 1) % 4]],
+        width: 1.5,
+        material: lineMat,
+      });
+    }
+    const faceColor = Cesium.ColorGeometryInstanceAttribute.fromColor(
+      Color.fromCssColorString("#38bdf8").withAlpha(0.14),
+    );
+    const instances = [0, 1, 2, 3].map(
+      (i) =>
+        new Cesium.GeometryInstance({
+          geometry: Cesium.PolygonGeometry.fromPositions({
+            positions: [s.origin, corners[i], corners[(i + 1) % 4]],
+            perPositionHeight: true,
+          }),
+          attributes: { color: faceColor },
+        }),
+    );
+    coneFacesPrimitive = new Cesium.Primitive({
+      geometryInstances: instances,
+      appearance: new Cesium.PerInstanceColorAppearance({
+        translucent: true,
+        closed: false,
+      }),
+      asynchronous: false,
+    });
+    viewer.scene.primitives.add(coneFacesPrimitive);
+    viewer.scene.requestRender();
+  };
+  coneVolumeToggle?.addEventListener("change", updateConeVolume);
   manager.addOccluder(wallEntity);
   manager.attachTileset(buildingsTileset, { id: "alps-ign-buildings" });
   manager.attachLocalTerrainClipmap(viewer.scene.globe, origin, 6500, {
     width: 128,
     height: 128,
   });
+  void manager.attachLocalTerrainProviderClipmap(
+    viewer.terrainProvider,
+    origin,
+    6500,
+  );
 
   let relayViewshed = null;
   let trajectoryAnalysis = null;
+  let lastLosOut = null;
+  const profileHighlight = new Cesium.PolylineCollection();
+  viewer.scene.primitives.add(profileHighlight);
+
+  let sliceInFlight = false;
+  async function sliceProfileAtAzimuth(azDeg) {
+    if (sliceInFlight) {
+      return;
+    }
+    sliceInFlight = true;
+    try {
+      const state = gizmo.getState();
+      const rangeM = Math.min(state.maxRange, 4500);
+      const freqVal = Number(rfFreqSelect?.value || 0);
+      const res = await viewshed.sampleElevationProfile({
+        azimuthDeg: azDeg,
+        elevationDeg: state.elevation,
+        rangeM,
+        samples: 24,
+        frequencyGhz: freqVal > 0 ? freqVal : null,
+        kFactor: kFactorCheckbox?.checked ? 4 / 3 : 1.0,
+      });
+      renderProfileSvg(res?.profile);
+      profileHighlight.removeAll();
+      if (res?.target) {
+        profileHighlight.add({
+          positions: [
+            origin,
+            new Cartesian3(res.target.x, res.target.y, res.target.z),
+          ],
+          width: 4,
+          material: Cesium.Material.fromType("Color", {
+            color: Color.fromCssColorString("#38bdf8").withAlpha(0.85),
+          }),
+        });
+      }
+      viewer.scene.requestRender();
+    } finally {
+      sliceInFlight = false;
+    }
+  }
+
+  function computeLocalAzimuthDeg(orig, tgt) {
+    const enu = Cesium.Transforms.eastNorthUpToFixedFrame(orig);
+    const invEnu = Cesium.Matrix4.inverse(enu, new Cesium.Matrix4());
+    const d = new Cartesian3(tgt.x - orig.x, tgt.y - orig.y, tgt.z - orig.z);
+    const local = Cesium.Matrix4.multiplyByPointAsVector(
+      invEnu,
+      d,
+      new Cartesian3(),
+    );
+    let az = (Math.atan2(local.x, local.y) * 180) / Math.PI;
+    if (az < 0) az += 360;
+    return az;
+  }
+
+  function updateSelectedProfileRay(idx) {
+    if (!lastLosOut?.results?.length) {
+      return;
+    }
+    const clampedIdx = Math.max(
+      0,
+      Math.min(lastLosOut.results.length - 1, idx | 0),
+    );
+    const res = lastLosOut.results[clampedIdx];
+    renderProfileSvg(res?.profile);
+    profileHighlight.removeAll();
+    if (res?.target) {
+      profileHighlight.add({
+        positions: [
+          origin,
+          new Cartesian3(res.target.x, res.target.y, res.target.z),
+        ],
+        width: 4,
+        material: Cesium.Material.fromType("Color", {
+          color: Color.fromCssColorString("#38bdf8").withAlpha(0.75),
+        }),
+      });
+    }
+    viewer.scene.requestRender();
+  }
+
+  const gizmo = new ViewshedGizmo({
+    scene: viewer.scene,
+    viewshed,
+    altitudeOffsetM: 25,
+    enabled: gizmoToggle ? gizmoToggle.checked : true,
+    onChange: (state) => {
+      origin = Cartesian3.clone(state.origin);
+      if (gizmoAzInput) gizmoAzInput.value = String(Math.round(state.azimuth));
+      if (gizmoElInput)
+        gizmoElInput.value = String(Math.round(state.elevation));
+      if (gizmoFovInput)
+        gizmoFovInput.value = String(Math.round(state.fovHorizontal));
+      if (gizmoRangeInput)
+        gizmoRangeInput.value = String(Math.round(state.maxRange));
+      void manager.updateTerrainProviderClipmapOrigin(origin);
+      updateConeVolume();
+    },
+  });
+  updateConeVolume();
 
   function generateRandomDroneWaypoints(waypointCount = 4) {
     const startLon = 6.02 + Math.random() * 0.015;
@@ -231,6 +426,34 @@ if (!Cesium) {
       )
       .join(" ");
 
+    const fresnelSamples = profile.filter((s) => s.fresnelRequiredM !== null);
+    let fresnelBandSvg = "";
+    if (fresnelSamples.length >= 2) {
+      let maxReqM = 0;
+      const upperPts = [];
+      const lowerPts = [];
+      for (const s of fresnelSamples) {
+        if (s.fresnelRequiredM > maxReqM) {
+          maxReqM = s.fresnelRequiredM;
+        }
+        const centerH = s.refractedRayHeightM ?? s.rayHeightM;
+        const x = toX(s.distanceM).toFixed(1);
+        const yCenter = toY(centerH);
+        const halfPx = Math.max(
+          2.5,
+          Math.abs(toY(centerH - s.fresnelRequiredM) - yCenter),
+        );
+        upperPts.push(`${x},${(yCenter - halfPx).toFixed(1)}`);
+        lowerPts.push(`${x},${(yCenter + halfPx).toFixed(1)}`);
+      }
+      const polyPts = [...upperPts, ...lowerPts.slice().reverse()].join(" ");
+      fresnelBandSvg =
+        `<polygon fill="rgba(56, 189, 248, 0.22)" stroke="none" points="${polyPts}" />` +
+        `<polyline fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="4 3" points="${upperPts.join(" ")}" />` +
+        `<polyline fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="4 3" points="${lowerPts.join(" ")}" />` +
+        `<text x="10" y="14" fill="#38bdf8" font-size="10" font-family="monospace">Fresnel 60%: ±${maxReqM.toFixed(1)} m</text>`;
+    }
+
     profileSvg.innerHTML =
       (terPts
         ? `<polyline fill="none" stroke="#94a3b8" stroke-width="1.5" points="${terPts}" />`
@@ -238,7 +461,8 @@ if (!Cesium) {
       (surfPts
         ? `<polyline fill="none" stroke="#f59e0b" stroke-width="1.5" points="${surfPts}" />`
         : "") +
-      `<polyline fill="none" stroke="#22c55e" stroke-width="2" points="${rayPts}" />`;
+      `<polyline fill="none" stroke="#22c55e" stroke-width="1.5" points="${rayPts}" />` +
+      fresnelBandSvg;
   }
 
   function pickRandomBuildingTargets(count = 6) {
@@ -316,6 +540,7 @@ if (!Cesium) {
       trajectoryAnalysis = null;
     }
     if (mode === "trajectory") {
+      profileHighlight.removeAll();
       los.setEnabled(false);
       trajectoryAnalysis = new TrajectoryLosAnalysis({
         scene: viewer.scene,
@@ -335,11 +560,16 @@ if (!Cesium) {
       return out;
     }
     los.setEnabled(true);
+    const freqVal = Number(rfFreqSelect?.value || 0);
+    const frequencyGhz = freqVal > 0 ? freqVal : null;
+    const kFactor = kFactorCheckbox?.checked ? 4 / 3 : 1.0;
     if (mode === "sector") {
       los.update({
         origin,
         targets: undefined,
-        includeProfile: false,
+        includeProfile: true,
+        frequencyGhz,
+        kFactor,
         sector: {
           azimuth: 75,
           elevation: -4,
@@ -355,14 +585,44 @@ if (!Cesium) {
         origin,
         sector: null,
         includeProfile: true,
+        frequencyGhz,
+        kFactor,
         targets: buildingTargets,
       });
     } else {
-      los.update({ origin, sector: null, includeProfile: true, targets });
+      los.update({
+        origin,
+        sector: null,
+        includeProfile: true,
+        frequencyGhz,
+        kFactor,
+        targets,
+      });
     }
     const out = await los.analyze();
-    renderProfileSvg(out.results[0]?.profile);
-    statusEl.textContent = `LOS (${mode}): ${out.summary.visible}/${out.summary.total} visible · ${out.elapsedMs.toFixed(1)} ms`;
+    lastLosOut = out;
+    if (profileRaySelect) {
+      const prevIdx = Number(profileRaySelect.value || 0);
+      profileRaySelect.innerHTML = out.results
+        .map((r, i) => {
+          const az = Math.round(computeLocalAzimuthDeg(origin, r.target));
+          const km = (r.targetDistanceM / 1000).toFixed(1);
+          const tag = r.visible ? "✓" : "✕";
+          return `<option value="${i}">${tag} Ray #${i} · Az ${az}° · ${km} km</option>`;
+        })
+        .join("");
+      const nextIdx =
+        prevIdx >= 0 && prevIdx < out.results.length ? prevIdx : 0;
+      profileRaySelect.value = String(nextIdx);
+      updateSelectedProfileRay(nextIdx);
+    } else {
+      renderProfileSvg(out.results[0]?.profile);
+    }
+    const fresnelText =
+      out.summary.fresnelClear !== undefined
+        ? ` · Fresnel 60%: ${out.summary.fresnelClear}/${out.summary.total}`
+        : "";
+    statusEl.textContent = `LOS (${mode}): ${out.summary.visible}/${out.summary.total} visible${fresnelText} · ${out.elapsedMs.toFixed(1)} ms`;
     resultsEl.textContent = JSON.stringify(out.summary);
     viewer.scene.requestRender();
     return out;
@@ -382,7 +642,19 @@ if (!Cesium) {
     viewshed.update({ pcfEnabled: pcfCheckbox.checked });
     viewer.scene.requestRender();
   });
-  networkCheckbox?.addEventListener("change", () => {
+  rfFreqSelect?.addEventListener("change", runAnalysis);
+  kFactorCheckbox?.addEventListener("change", runAnalysis);
+  profileRaySelect?.addEventListener("change", () => {
+    updateSelectedProfileRay(Number(profileRaySelect.value || 0));
+  });
+  profileAzInput?.addEventListener("input", () => {
+    const az = Number(profileAzInput.value || 0);
+    if (profileAzVal) {
+      profileAzVal.textContent = `${az}°`;
+    }
+    void sliceProfileAtAzimuth(az);
+  });
+  networkCheckbox?.addEventListener("change", async () => {
     if (networkCheckbox.checked) {
       if (!relayViewshed) {
         relayViewshed = new OpenViewshed({
@@ -399,15 +671,35 @@ if (!Cesium) {
       }
       manager.heatmapMax = 2;
       manager.setRenderMode(RENDER_MODE.HEATMAP);
+      await manager.updateDirtyPages({ budget: 4 });
+      statusEl.textContent =
+        "Heatmap (2-Sensor Redundancy): 1 sensor = cyan/green, 2 sensors = yellow/red";
     } else {
       if (relayViewshed) {
         relayViewshed.destroy();
         relayViewshed = null;
       }
       manager.setRenderMode(RENDER_MODE.VIEWSHED);
+      await manager.updateDirtyPages({ budget: 4 });
     }
     viewer.scene.requestRender();
   });
+
+  gizmoToggle?.addEventListener("change", () => {
+    gizmo.setEnabled(gizmoToggle.checked);
+  });
+  const applySlidersToGizmo = () => {
+    gizmo.setParams({
+      azimuth: Number(gizmoAzInput?.value ?? 75),
+      elevation: Number(gizmoElInput?.value ?? -6),
+      fovHorizontal: Number(gizmoFovInput?.value ?? 110),
+      maxRange: Number(gizmoRangeInput?.value ?? 6500),
+    });
+  };
+  gizmoAzInput?.addEventListener("input", applySlidersToGizmo);
+  gizmoElInput?.addEventListener("input", applySlidersToGizmo);
+  gizmoFovInput?.addEventListener("input", applySlidersToGizmo);
+  gizmoRangeInput?.addEventListener("input", applySlidersToGizmo);
 
   const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
   handler.setInputAction((movement) => {
@@ -428,11 +720,12 @@ if (!Cesium) {
       Cartesian3.multiplyByScalar(up, 25, new Cartesian3()),
       new Cartesian3(),
     );
-    viewshed.update({ origin });
+    gizmo.setParams({ origin });
     manager.attachLocalTerrainClipmap(viewer.scene.globe, origin, 6500, {
       width: 128,
       height: 128,
     });
+    void manager.updateTerrainProviderClipmapOrigin(origin);
     runAnalysis();
   }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
   function refreshRandomInputsForMode() {

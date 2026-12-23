@@ -418,7 +418,145 @@ function expandTriangleIndices(indices, vertexCount, mode) {
  * @param {ArrayLike<number>|null} [worldMatrix=null] Matrice 4×4 column-major.
  * @returns {{triangles: Float64Array, triangleCount: number, minimum: number[], maximum: number[]}}
  */
-export function parseGlbTriangles(glbData, worldMatrix = null) {
+function isUnsupportedPrimitive(prim) {
+  const primMode = prim?.mode ?? MODE_TRIANGLES;
+  if (
+    primMode !== MODE_TRIANGLES &&
+    primMode !== MODE_TRIANGLE_STRIP &&
+    primMode !== MODE_TRIANGLE_FAN
+  ) {
+    return true;
+  }
+  const exts = prim?.extensions;
+  if (
+    exts &&
+    (exts.KHR_gaussian_splatting ||
+      exts.KHR_gaussian_splatting_compression_spz_2)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function readScalarAccessor(gltf, binView, accIdx, decodedCache) {
+  const accessor = gltf.accessors?.[accIdx];
+  if (!accessor || accessor.bufferView === undefined) {
+    return null;
+  }
+  const resolved = resolveBufferViewData(
+    gltf,
+    binView,
+    accessor.bufferView,
+    decodedCache,
+  );
+  if (!resolved) {
+    return null;
+  }
+  const { view, baseOffset, byteStride } = resolved;
+  const compType = accessor.componentType;
+  const compSize = componentByteSize(compType);
+  const stride = Math.max(compSize, byteStride || compSize);
+  const base = baseOffset + (accessor.byteOffset || 0);
+  const out = new Float64Array(accessor.count);
+  for (let i = 0; i < accessor.count; i++) {
+    const off = base + i * stride;
+    if (off + compSize > view.byteLength) break;
+    if (compType === COMPONENT_UBYTE) out[i] = view.getUint8(off);
+    else if (compType === COMPONENT_BYTE) out[i] = view.getInt8(off);
+    else if (compType === COMPONENT_USHORT) out[i] = view.getUint16(off, true);
+    else if (compType === COMPONENT_SHORT) out[i] = view.getInt16(off, true);
+    else if (compType === COMPONENT_UINT) out[i] = view.getUint32(off, true);
+    else if (compType === COMPONENT_FLOAT) out[i] = view.getFloat32(off, true);
+  }
+  return out;
+}
+
+function readFeatureMetadataRow(gltf, binView, propTableIdx, featureId) {
+  const sm = gltf.extensions?.EXT_structural_metadata;
+  const table = sm?.propertyTables?.[propTableIdx];
+  if (!table || !table.properties) {
+    return {};
+  }
+  const row = {};
+  const bvs = gltf.bufferViews;
+  for (const [propName, propDef] of Object.entries(table.properties)) {
+    const bvIdx = propDef?.values;
+    if (bvIdx === undefined || !bvs?.[bvIdx]) {
+      continue;
+    }
+    const bv = bvs[bvIdx];
+    const start = (bv.byteOffset || 0) + featureId * 4;
+    if (start + 4 <= binView.byteLength) {
+      row[propName] = binView.getFloat32(start, true);
+    }
+  }
+  return row;
+}
+
+function filterIndicesByFeature(
+  gltf,
+  binView,
+  prim,
+  indices,
+  vertexCount,
+  options,
+  decodedCache,
+) {
+  const excludeRaw = options?.excludeFeatureIds;
+  const excludeSet =
+    excludeRaw instanceof Set
+      ? excludeRaw
+      : Array.isArray(excludeRaw)
+        ? new Set(excludeRaw)
+        : null;
+  const filterFn =
+    typeof options?.featureFilter === "function" ? options.featureFilter : null;
+  if ((!excludeSet || excludeSet.size === 0) && !filterFn) {
+    return indices;
+  }
+
+  const extFeat = prim.extensions?.EXT_mesh_features?.featureIds?.[0];
+  const attrName =
+    extFeat && typeof extFeat.attribute === "number"
+      ? `_FEATURE_ID_${extFeat.attribute}`
+      : "_FEATURE_ID_0";
+  const accIdx = prim.attributes?.[attrName];
+  if (accIdx === undefined) {
+    return indices;
+  }
+  const featureIds = readScalarAccessor(gltf, binView, accIdx, decodedCache);
+  if (!featureIds) {
+    return indices;
+  }
+  const srcIndices =
+    indices || Array.from({ length: vertexCount }, (_, k) => k);
+  const propTableIdx = extFeat?.propertyTable;
+  const metaCache = new Map();
+  const kept = [];
+  for (let i = 0; i + 2 < srcIndices.length; i += 3) {
+    const fid = Math.round(featureIds[srcIndices[i]] ?? -1);
+    if (excludeSet && excludeSet.has(fid)) {
+      continue;
+    }
+    if (filterFn) {
+      let meta = metaCache.get(fid);
+      if (!meta) {
+        meta =
+          typeof propTableIdx === "number"
+            ? readFeatureMetadataRow(gltf, binView, propTableIdx, fid)
+            : {};
+        metaCache.set(fid, meta);
+      }
+      if (filterFn(fid, meta) === false) {
+        continue;
+      }
+    }
+    kept.push(srcIndices[i], srcIndices[i + 1], srcIndices[i + 2]);
+  }
+  return new Uint32Array(kept);
+}
+
+export function parseGlbTriangles(glbData, worldMatrix = null, options = {}) {
   const bytes =
     glbData instanceof Uint8Array ? glbData : new Uint8Array(glbData);
   if (bytes.byteLength < 20) {
@@ -466,14 +604,10 @@ export function parseGlbTriangles(glbData, worldMatrix = null) {
     }
     for (let p = 0; p < mesh.primitives.length; p++) {
       const prim = mesh.primitives[p];
-      const primMode = prim.mode ?? MODE_TRIANGLES;
-      if (
-        primMode !== MODE_TRIANGLES &&
-        primMode !== MODE_TRIANGLE_STRIP &&
-        primMode !== MODE_TRIANGLE_FAN
-      ) {
+      if (isUnsupportedPrimitive(prim)) {
         continue;
       }
+      const primMode = prim.mode ?? MODE_TRIANGLES;
       let positions = null;
       let rawIndices = null;
       if (prim.extensions?.KHR_draco_mesh_compression) {
@@ -497,10 +631,16 @@ export function parseGlbTriangles(glbData, worldMatrix = null) {
             ? readAccessorIndices(gltf, binView, prim.indices, decodedCache)
             : null;
       }
-      const indices = expandTriangleIndices(
-        rawIndices,
-        Math.floor(positions.length / 3),
-        primMode,
+      const vCount = Math.floor(positions.length / 3);
+      const expanded = expandTriangleIndices(rawIndices, vCount, primMode);
+      const indices = filterIndicesByFeature(
+        gltf,
+        binView,
+        prim,
+        expanded,
+        vCount,
+        options,
+        decodedCache,
       );
       const extracted = extractTrianglesFromMeshData(
         positions,
@@ -573,7 +713,11 @@ export function parseGlbTriangles(glbData, worldMatrix = null) {
  * @param {ArrayLike<number>|null} [worldMatrix=null] Optional 4x4 column-major matrix.
  * @returns {Promise<{triangles: Float64Array, triangleCount: number, minimum: number[], maximum: number[]}>}
  */
-export async function parseGlbTrianglesAsync(glbData, worldMatrix = null) {
+export async function parseGlbTrianglesAsync(
+  glbData,
+  worldMatrix = null,
+  options = {},
+) {
   const bytes =
     glbData instanceof Uint8Array ? glbData : new Uint8Array(glbData);
   if (bytes.byteLength < 20) {
@@ -618,14 +762,10 @@ export async function parseGlbTrianglesAsync(glbData, worldMatrix = null) {
     }
     for (let p = 0; p < mesh.primitives.length; p++) {
       const prim = mesh.primitives[p];
-      const primMode = prim.mode ?? MODE_TRIANGLES;
-      if (
-        primMode !== MODE_TRIANGLES &&
-        primMode !== MODE_TRIANGLE_STRIP &&
-        primMode !== MODE_TRIANGLE_FAN
-      ) {
+      if (isUnsupportedPrimitive(prim)) {
         continue;
       }
+      const primMode = prim.mode ?? MODE_TRIANGLES;
       let positions = null;
       let rawIndices = null;
       if (prim.extensions?.KHR_draco_mesh_compression) {
@@ -649,10 +789,16 @@ export async function parseGlbTrianglesAsync(glbData, worldMatrix = null) {
             ? readAccessorIndices(gltf, binView, prim.indices, decodedCache)
             : null;
       }
-      const indices = expandTriangleIndices(
-        rawIndices,
-        Math.floor(positions.length / 3),
-        primMode,
+      const vCount = Math.floor(positions.length / 3);
+      const expanded = expandTriangleIndices(rawIndices, vCount, primMode);
+      const indices = filterIndicesByFeature(
+        gltf,
+        binView,
+        prim,
+        expanded,
+        vCount,
+        options,
+        decodedCache,
       );
       const extracted = extractTrianglesFromMeshData(
         positions,

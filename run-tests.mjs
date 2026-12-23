@@ -118,6 +118,13 @@ await import("./Specs/ShadowZoneAnalyzerSpec.js");
 await import("./Specs/CzmlModelSpec.js");
 await import("./Specs/DetailedSensorVisualizerSpec.js");
 await import("./Specs/V25FeaturesSpec.js");
+await import("./Specs/V26Lot1FresnelSpec.js");
+await import("./Specs/V26Lot2TerrainClipmapSpec.js");
+await import("./Specs/V26Lot3ExtrudedPolygonSpec.js");
+await import("./Specs/V26Lot4PntsClockSpec.js");
+await import("./Specs/V26Lot5GizmoSpec.js");
+await import("./Specs/BacklogPmtilesGputilerSpec.js");
+await import("./Specs/BacklogLots567Spec.js");
 
 for (const suite of suites) {
   currentTests = [];

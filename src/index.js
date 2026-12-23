@@ -42,10 +42,16 @@ export { GPU_BACKEND_LEVEL, GpuDeviceManager } from "./gpu/GpuDeviceManager.js";
 export {
   TerrainGpuField,
   bakeLocalClipmapFromGlobe,
+  bakeLocalClipmapFromTerrainProvider,
   bakeTerrainFromGlobe,
+  bakeTerrainFromHeightGrid,
+  clearLocalClipmapCache,
   computeLocalClipmapRectangle,
 } from "./gpu/TerrainGpuField.js";
-export { parseB3dmTrianglesAsync } from "./gpu/Tiles3dParser.js";
+export {
+  parseB3dmTrianglesAsync,
+  parsePntsTriangles,
+} from "./gpu/Tiles3dParser.js";
 export { Tiles3dWorkerPool } from "./gpu/Tiles3dWorkerPool.js";
 export {
   Tiles3DOcclusionGpu,
@@ -57,6 +63,7 @@ export {
   LOS_MODE,
   LineOfSightAnalysis,
   generateSectorTargets,
+  sampleAzimuthElevationProfile,
 } from "./queries/LineOfSightAnalysis.js";
 export { computeSensorVolumeFromAtlas } from "./queries/SensorVolumeCalculator.js";
 export {
@@ -71,5 +78,6 @@ export {
   OpenViewshed,
   buildViewshedModelMatrix,
 } from "./render/OpenViewshed.js";
+export { ViewshedGizmo } from "./render/ViewshedGizmo.js";
 export { OpenViewshedNetwork } from "./render/OpenViewshedNetwork.js";
 export { RENDER_MODE } from "./render/SensorDeferredStage.js";

@@ -11,6 +11,7 @@
  */
 
 import { getCesium } from "../cesium.js";
+import { sampleTerrainGrid } from "../cesiumAdapter.js";
 import { OCCLUDED_KIND } from "./AtlasEncoding.js";
 
 export const TERRAIN_UNKNOWN_HEIGHT = -1e20;
@@ -188,6 +189,159 @@ export function bakeLocalClipmapFromGlobe(
     width: options.width || 256,
     height: options.height || 256,
     ...options,
+  });
+}
+
+const localClipmapLruCache = new Map();
+const MAX_LOCAL_CLIPMAP_CACHE = 8;
+
+function getClipmapCacheKey(rect, width, height) {
+  const q = (v) => Math.round(v * 1e5);
+  return `${q(rect.west)}:${q(rect.south)}:${q(rect.east)}:${q(rect.north)}:${width}x${height}`;
+}
+
+function setClipmapLru(key, entry) {
+  if (localClipmapLruCache.has(key)) {
+    localClipmapLruCache.delete(key);
+  }
+  localClipmapLruCache.set(key, entry);
+  while (localClipmapLruCache.size > MAX_LOCAL_CLIPMAP_CACHE) {
+    const oldestKey = localClipmapLruCache.keys().next().value;
+    localClipmapLruCache.delete(oldestKey);
+  }
+}
+
+/**
+ * Clears the internal LRU cache used by `bakeLocalClipmapFromTerrainProvider`.
+ */
+export function clearLocalClipmapCache() {
+  localClipmapLruCache.clear();
+}
+
+/**
+ * Bakes a frustum-independent, sensor-centered local Hi-Z terrain clipmap
+ * directly from a Cesium `TerrainProvider` via `sampleTerrainMostDetailed`,
+ * using a `64x64` default grid (4,096 samples) and an LRU region cache.
+ *
+ * @param {object} terrainProvider CesiumJS `TerrainProvider` instance.
+ * @param {{ x: number, y: number, z: number }} originWorld Observer ECEF position (meters).
+ * @param {number} maxRangeM Maximum sensor range in meters.
+ * @param {object} [options]
+ * @param {number} [options.width=64] Grid width (`>= 2`).
+ * @param {number} [options.height=64] Grid height (`>= 2`).
+ * @param {number} [options.level] Optional fixed terrain LOD level.
+ * @param {boolean} [options.useCache=true] Enables LRU caching of sampled height grids.
+ * @returns {Promise<TerrainGpuField>}
+ */
+export async function bakeLocalClipmapFromTerrainProvider(
+  terrainProvider,
+  originWorld,
+  maxRangeM,
+  options = {},
+) {
+  const width = Math.max(2, Math.floor(options.width || 64));
+  const height = Math.max(2, Math.floor(options.height || 64));
+  const rect = computeLocalClipmapRectangle(originWorld, maxRangeM);
+  const useCache = options.useCache !== false;
+  const cacheKey = getClipmapCacheKey(rect, width, height);
+
+  if (useCache && localClipmapLruCache.has(cacheKey)) {
+    const cached = localClipmapLruCache.get(cacheKey);
+    // Refresh LRU recency.
+    localClipmapLruCache.delete(cacheKey);
+    localClipmapLruCache.set(cacheKey, cached);
+    return new TerrainGpuField({
+      rectangle: rect,
+      width,
+      height,
+      heights: cached.heights,
+    });
+  }
+
+  const positions = new Array(width * height);
+  const lonSpan = rect.east - rect.west;
+  const latSpan = rect.north - rect.south;
+  for (let y = 0; y < height; y++) {
+    const v = (y + 0.5) / height;
+    const latitude = rect.north - v * latSpan;
+    for (let x = 0; x < width; x++) {
+      const u = (x + 0.5) / width;
+      const longitude = rect.west + u * lonSpan;
+      positions[y * width + x] = { longitude, latitude, height: 0 };
+    }
+  }
+
+  const sampled = await sampleTerrainGrid(terrainProvider, positions, {
+    level: options.level,
+  });
+  const heights = new Float32Array(width * height);
+  for (let i = 0; i < heights.length; i++) {
+    const h = sampled[i]?.height;
+    heights[i] =
+      typeof h === "number" && Number.isFinite(h) && Math.abs(h) < 1e6
+        ? h
+        : TERRAIN_UNKNOWN_HEIGHT;
+  }
+
+  if (useCache) {
+    setClipmapLru(cacheKey, { heights });
+  }
+  return new TerrainGpuField({
+    rectangle: rect,
+    width,
+    height,
+    heights,
+  });
+}
+
+const DEG_TO_RAD = Math.PI / 180.0;
+
+/**
+ * Builds a `TerrainGpuField` (Hi-Z Max-Pyramid) directly from a pre-sampled
+ * row-major north-to-south elevation grid (e.g. `cesium-pmtiles`
+ * `sampleElevationGrid()`), with zero WebGL/Globe readback.
+ *
+ * @param {object} grid
+ * @param {ArrayLike<number>} grid.heights Row-major north-to-south heights in meters (`WGS84`).
+ * @param {number} grid.width Grid width (`>= 2`).
+ * @param {number} grid.height Grid height (`>= 2`).
+ * @param {number} grid.west West bound in degrees (or radians when `options.units === "radians"`).
+ * @param {number} grid.south South bound in degrees (or radians).
+ * @param {number} grid.east East bound in degrees (or radians).
+ * @param {number} grid.north North bound in degrees (or radians).
+ * @param {object} [options]
+ * @param {"degrees"|"radians"} [options.units="degrees"] Coordinate units of `grid` bounds.
+ * @returns {TerrainGpuField}
+ */
+export function bakeTerrainFromHeightGrid(grid, options = {}) {
+  if (!grid || !grid.heights) {
+    throw new Error(
+      "bakeTerrainFromHeightGrid requires a `grid` with `heights`.",
+    );
+  }
+  const width = Math.floor(grid.width);
+  const height = Math.floor(grid.height);
+  const toRad = options.units === "radians" ? 1.0 : DEG_TO_RAD;
+  const rectangle = {
+    west: Number(grid.west) * toRad,
+    south: Number(grid.south) * toRad,
+    east: Number(grid.east) * toRad,
+    north: Number(grid.north) * toRad,
+  };
+  const len = width * height;
+  const heights = new Float32Array(len);
+  for (let i = 0; i < len; i++) {
+    const h = grid.heights[i];
+    heights[i] =
+      typeof h === "number" && Number.isFinite(h) && Math.abs(h) < 1e6
+        ? h
+        : TERRAIN_UNKNOWN_HEIGHT;
+  }
+  return new TerrainGpuField({
+    rectangle,
+    width,
+    height,
+    heights,
   });
 }
 

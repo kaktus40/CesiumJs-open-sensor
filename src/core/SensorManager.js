@@ -23,7 +23,9 @@ import { buildLbvh } from "../gpu/LbvhBuilder.js";
 import { SensorMetadataTexture } from "../gpu/SensorMetadataTexture.js";
 import { SensorVisibilityAtlas } from "../gpu/SensorVisibilityAtlas.js";
 import {
+  bakeLocalClipmapFromTerrainProvider,
   bakeTerrainFromGlobe,
+  bakeTerrainFromHeightGrid,
   computeLocalClipmapRectangle,
 } from "../gpu/TerrainGpuField.js";
 import { TerrainOcclusionRunner } from "../gpu/TerrainOcclusionRunner.js";
@@ -552,6 +554,92 @@ export class SensorManager {
   }
 
   /**
+   * Attaches a frustum-independent local Hi-Z terrain clipmap backed by
+   * `Cesium.sampleTerrainMostDetailed` on a `TerrainProvider` (`64x64` default
+   * grid + LRU region cache). Automatically rebakes only when
+   * `updateTerrainProviderClipmapOrigin()` moves beyond `25%` of `maxRangeM`.
+   *
+   * @param {object} terrainProvider CesiumJS `TerrainProvider`.
+   * @param {{ x: number, y: number, z: number }} originWorld Observer ECEF position (meters).
+   * @param {number} maxRangeM Clipmap half-extent in meters.
+   * @param {object} [options] Forwarded to `bakeLocalClipmapFromTerrainProvider`.
+   * @returns {Promise<TerrainGpuField|null>}
+   */
+  async attachLocalTerrainProviderClipmap(
+    terrainProvider,
+    originWorld,
+    maxRangeM,
+    options = {},
+  ) {
+    if (this._destroyed || !terrainProvider || !originWorld) {
+      return null;
+    }
+    const range = Math.max(50, Number(maxRangeM) || 1000);
+    const seq = (this._providerClipmapSeq || 0) + 1;
+    this._providerClipmapSeq = seq;
+    this._providerClipmapConfig = {
+      terrainProvider,
+      origin: {
+        x: Number(originWorld.x),
+        y: Number(originWorld.y),
+        z: Number(originWorld.z),
+      },
+      maxRangeM: range,
+      moveThresholdRatio: Number.isFinite(options.moveThresholdRatio)
+        ? Math.max(0, Number(options.moveThresholdRatio))
+        : 0.25,
+      options,
+    };
+
+    const next = await bakeLocalClipmapFromTerrainProvider(
+      terrainProvider,
+      this._providerClipmapConfig.origin,
+      range,
+      options,
+    );
+    if (this._destroyed || this._providerClipmapSeq !== seq) {
+      next.destroy();
+      return null;
+    }
+    if (this._terrainField && this._terrainField !== next) {
+      this._terrainField.destroy();
+    }
+    this._terrainField = next;
+    this._terrainRunner.setTerrainField(next);
+    this.invalidateAll();
+    return next;
+  }
+
+  /**
+   * Re-evaluates the active `TerrainProvider` clipmap when the observer moves.
+   * Skips re-sampling unless displacement exceeds `25%` of `maxRangeM`.
+   *
+   * @param {{ x: number, y: number, z: number }} newOriginWorld New observer ECEF position.
+   * @returns {Promise<boolean>} `true` if a rebake occurred, `false` if skipped.
+   */
+  async updateTerrainProviderClipmapOrigin(newOriginWorld) {
+    const cfg = this._providerClipmapConfig;
+    if (this._destroyed || !cfg || !newOriginWorld) {
+      return false;
+    }
+    const dist = Math.hypot(
+      Number(newOriginWorld.x) - cfg.origin.x,
+      Number(newOriginWorld.y) - cfg.origin.y,
+      Number(newOriginWorld.z) - cfg.origin.z,
+    );
+    if (dist <= cfg.maxRangeM * cfg.moveThresholdRatio) {
+      return false;
+    }
+    await this.attachLocalTerrainProviderClipmap(
+      cfg.terrainProvider,
+      newOriginWorld,
+      cfg.maxRangeM,
+      cfg.options,
+    );
+    return true;
+  }
+
+  /**
    * Lie le gestionnaire à un `Globe` CesiumJS sur un rectangle géographique :
    * rebake automatiquement le champ Hi-Z à chaque fin de chargement de tuiles.
    */
@@ -653,8 +741,155 @@ export class SensorManager {
     this._globeConfig = null;
   }
 
+  /**
+   * Attaches a pre-sampled row-major north-to-south elevation grid directly
+   * (e.g., `sampleElevationGrid()` from `cesium-pmtiles@0.6.0`) without
+   * touching `viewer.scene.globe` or triggering `sampleTerrainMostDetailed`.
+   *
+   * @param {object} grid `{ heights, width, height, west, south, east, north }` (WGS84 degrees by default).
+   * @param {object} [options] Forwarded to `bakeTerrainFromHeightGrid`.
+   * @returns {Function} Detach callback.
+   */
+  attachHeightGrid(grid, options = {}) {
+    if (this._destroyed) {
+      return () => {};
+    }
+    this.detachGlobe();
+    this._providerClipmapConfig = null;
+    const next = bakeTerrainFromHeightGrid(grid, options);
+    if (this._terrainField && this._terrainField !== next) {
+      this._terrainField.destroy();
+    }
+    this._terrainField = next;
+    this._terrainRunner.setTerrainField(next);
+    this.invalidateAll();
+    return () => {
+      if (this._destroyed) {
+        return;
+      }
+      if (this._terrainField === next) {
+        this._terrainField.destroy();
+        this._terrainField = null;
+        this._terrainRunner.setTerrainField(null);
+        this.invalidateAll();
+      }
+    };
+  }
+
   attachTileset(tileset, options = {}) {
     return this._tiles3d.attachTileset(tileset, options);
+  }
+
+  /**
+   * Samples a sensor-centered clipmap grid via an external sampler (such as
+   * `sampleSensorClipmapGrid` from `cesium-pmtiles@0.6.2+` supporting
+   * `geoidOffsetMeters`) and attaches it directly via `attachHeightGrid()`.
+   *
+   * @param {object} options
+   * @param {Function} options.sampleSensorClipmapGrid `cesium-pmtiles` `sampleSensorClipmapGrid`.
+   * @param {object} options.provider Terrain provider (`PMTilesTerrainProvider`, `CogTerrainProvider`, etc.).
+   * @param {{ x: number, y: number, z: number }} options.originWorld Observer ECEF position (meters).
+   * @param {number} [options.rangeMeters=5000] Clipmap half-width in meters.
+   * @param {number} [options.resolution=128] Grid width/height.
+   * @param {number} [options.level=14] Terrain zoom level.
+   * @param {number|Function} [options.geoidOffsetMeters=0] Vertical geoid offset in meters.
+   * @returns {Promise<Function>} Detach callback.
+   */
+  async attachClipmapFromSampler(options = {}) {
+    if (
+      this._destroyed ||
+      typeof options.sampleSensorClipmapGrid !== "function" ||
+      !options.provider ||
+      !options.originWorld
+    ) {
+      return () => {};
+    }
+    const { Cartographic } = getCesium();
+    const carto = Cartographic.fromCartesian(options.originWorld);
+    const radToDeg = 180 / Math.PI;
+    const lonDeg = carto ? carto.longitude * radToDeg : 0;
+    const latDeg = carto ? carto.latitude * radToDeg : 0;
+    const grid = await options.sampleSensorClipmapGrid({
+      provider: options.provider,
+      lonDeg,
+      latDeg,
+      rangeMeters: options.rangeMeters || 5000,
+      resolution: options.resolution || 128,
+      level: options.level ?? 14,
+      geoidOffsetMeters: options.geoidOffsetMeters,
+    });
+    if (this._destroyed || !grid) {
+      return () => {};
+    }
+    return this.attachHeightGrid(grid);
+  }
+
+  /**
+   * Queries and preloads 360-degree off-frustum 3D Tiles intersecting a sensor's
+   * range (e.g., behind the camera) via `query3dTilesInBounds` and
+   * `createTiles3dByteResolver` from `cesium-pmtiles@0.6.2+`.
+   *
+   * @param {object} options
+   * @param {object} options.source `ShardedPMTilesSource` instance.
+   * @param {{ x: number, y: number, z: number }} options.originWorld Sensor ECEF position (meters).
+   * @param {number} [options.rangeMeters=5000] Search half-extent in meters.
+   * @param {Function} options.query3dTilesInBounds `cesium-pmtiles` `query3dTilesInBounds`.
+   * @param {Function} [options.createTiles3dByteResolver] `cesium-pmtiles` `createTiles3dByteResolver`.
+   * @param {Function} [options.resolveTileBytes] Explicit byte resolver override.
+   * @param {number} [options.maxTiles=64] Maximum tiles to preload.
+   * @param {string} [options.prefix] Optional URI prefix inside the PMTiles archive.
+   * @param {Set<number>|number[]} [options.excludeFeatureIds]
+   * @param {Function} [options.featureFilter]
+   * @returns {Promise<{ tileCount: number, triangleCount: number, uris: string[] }>}
+   */
+  async preload3dTilesInBounds(options = {}) {
+    if (
+      this._destroyed ||
+      !options.source ||
+      !options.originWorld ||
+      typeof options.query3dTilesInBounds !== "function"
+    ) {
+      return { tileCount: 0, triangleCount: 0, uris: [] };
+    }
+    const rangeM = options.rangeMeters || 5000;
+    const { Cartographic } = getCesium();
+    const carto = Cartographic.fromCartesian(options.originWorld);
+    const radToDeg = 180 / Math.PI;
+    const lonDeg = carto ? carto.longitude * radToDeg : 0;
+    const latDeg = carto ? carto.latitude * radToDeg : 0;
+    const halfLatDeg = rangeM / 111320;
+    const cosLat = Math.max(0.05, Math.cos((latDeg * Math.PI) / 180));
+    const halfLonDeg = rangeM / (111320 * cosLat);
+    const boundsDeg = {
+      west: Math.max(-180, lonDeg - halfLonDeg),
+      south: Math.max(-90, latDeg - halfLatDeg),
+      east: Math.min(180, lonDeg + halfLonDeg),
+      north: Math.min(90, latDeg + halfLatDeg),
+    };
+    const uris = await options.query3dTilesInBounds(options.source, boundsDeg, {
+      maxTiles: options.maxTiles ?? 64,
+      prefix: options.prefix,
+    });
+    if (this._destroyed || !Array.isArray(uris) || uris.length === 0) {
+      return { tileCount: 0, triangleCount: 0, uris: [] };
+    }
+    const resolveTileBytes =
+      typeof options.resolveTileBytes === "function"
+        ? options.resolveTileBytes
+        : typeof options.createTiles3dByteResolver === "function"
+          ? options.createTiles3dByteResolver(options.source)
+          : undefined;
+    const res = await this._tiles3d.preloadBoundsFromUris(uris, {
+      id: options.id || "tiles3d_offfrustum",
+      resolveTileBytes,
+      upAxis: options.upAxis || "Y",
+      excludeFeatureIds: options.excludeFeatureIds,
+      featureFilter: options.featureFilter,
+    });
+    if (res.tileCount > 0) {
+      this.invalidateAll();
+    }
+    return res;
   }
 
   detachTileset(tileset) {

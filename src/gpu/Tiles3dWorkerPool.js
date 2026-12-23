@@ -106,6 +106,43 @@ export class Tiles3dWorkerPool {
   }
 
   /**
+   * Resolves and decodes a batch of 3D Tile URIs using an optional
+   * `resolveTileBytes(uri)` callback (e.g. `cesium-pmtiles` OPFS/archive cache)
+   * without triggering duplicate network `fetch()` requests.
+   *
+   * @param {string[]} uris Tile URIs to decode.
+   * @param {object} [options]
+   * @param {Function} [options.resolveTileBytes] Async `(uri) => ArrayBuffer|Uint8Array|null`.
+   * @returns {Promise<Array<object|null>>}
+   */
+  async decodeFromUris(uris = [], options = {}) {
+    if (this._destroyed) {
+      throw new Error("Tiles3dWorkerPool is destroyed.");
+    }
+    const { resolveTileBytes, ...decodeOpts } = options;
+    return Promise.all(
+      uris.map(async (uri) => {
+        if (!uri) {
+          return null;
+        }
+        let bytes = null;
+        if (typeof resolveTileBytes === "function") {
+          bytes = await resolveTileBytes(uri);
+        } else if (typeof globalThis.fetch === "function") {
+          const resp = await globalThis.fetch(uri);
+          if (resp && resp.ok !== false) {
+            bytes = await resp.arrayBuffer();
+          }
+        }
+        if (!bytes) {
+          return null;
+        }
+        return this.decode(bytes, decodeOpts);
+      }),
+    );
+  }
+
+  /**
    * Returns pool diagnostic counters.
    *
    * @returns {{ workerCount: number, jobsCompleted: number, pendingJobs: number, workerFallbacks: number, usingWorkers: boolean }}
