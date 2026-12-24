@@ -4,6 +4,10 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE.md)
 [![CesiumJS](https://img.shields.io/badge/CesiumJS-%3E%3D1.120.0%20%3C2.0.0-brightgreen.svg)](package.json)
 
+<p align="center">
+  <img src="docs/screenshots/social-preview.png" alt="cesiumjs-open-sensor — GPGPU-First 3D Sensor Volumes &amp; Viewshed Analytics for CesiumJS" width="840" />
+</p>
+
 **GPGPU-First 3D Sensor Volumes, RF Antenna Patterns, Exact Terrain/3D-Tiles Occlusion, Viewshed/Heatmap Rendering & Shadow-Zone Analysis for Open-Source CesiumJS** _(zero Cesium ion SDK required)_.
 
 - **npm package**: `cesiumjs-open-sensor` (`npm install cesiumjs-open-sensor cesium`)
