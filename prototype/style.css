@@ -470,3 +470,8 @@ body.index-page {
 #prototype-index code {
   color: #ffd166;
 }
+
+/* Self-hosted prototypes do not use Cesium ion; keep only data attributions */
+.cesium-credit-logoContainer {
+  display: none !important;
+}
