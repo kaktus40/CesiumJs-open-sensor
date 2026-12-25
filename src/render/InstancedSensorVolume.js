@@ -37,6 +37,7 @@ out float v_attenRadius;
 out float v_maxDist;
 out vec2 v_atlasUv;
 out float v_isSkirt;
+out float v_lobeGain;
 
 ${OCTAHEDRAL_GLSL}
 ${ATLAS_ENCODING_GLSL}
@@ -84,6 +85,7 @@ void main() {
     v_maxDist = 1.0;
     v_atlasUv = vec2(0.0);
     v_isSkirt = 0.0;
+    v_lobeGain = 1.0;
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
@@ -205,6 +207,18 @@ void main() {
   v_atlasUv = atlasUv;
   v_isSkirt = (isAnyWall && !skipSkirtColumn) ? 1.0 : 0.0;
 
+  vec4 t11 = texelFetch(u_metadataTex, ivec2(11, sIdx), 0); // angularFalloff
+  float angFalloff = max(0.0, t11.x);
+  if (angFalloff > 0.0) {
+    float radialNorm = isOctahedral
+      ? clamp(acos(clamp(localDir.z, -1.0, 1.0)) / 3.141592653589793, 0.0, 1.0)
+      : clamp(length((vec2(u, v) - vec2(0.5)) * 2.0), 0.0, 1.0);
+    float lobeEdge = clamp(1.0 - radialNorm * radialNorm, 0.0, 1.0);
+    v_lobeGain = pow(lobeEdge, angFalloff);
+  } else {
+    v_lobeGain = 1.0;
+  }
+
   vec3 pLocal = localDir * t;
 
   // rot = transpose(invRot) (invRot lignes stockées dans t4.xyz, t5.xyz, t6.xyz)
@@ -229,6 +243,7 @@ in float v_attenRadius;
 in float v_maxDist;
 in vec2 v_atlasUv;
 in float v_isSkirt;
+in float v_lobeGain;
 
 ${ATLAS_ENCODING_GLSL}
 
@@ -245,7 +260,7 @@ void main() {
   float atten = v_attenRadius > 0.0
     ? 1.0 / (1.0 + pow(v_range / v_attenRadius, 2.0))
     : 1.0;
-  float alpha = clamp(v_color.a * atten, 0.0, 1.0);
+  float alpha = clamp(v_color.a * atten * v_lobeGain, 0.0, 1.0);
   if (alpha <= 0.001) {
     discard;
   }

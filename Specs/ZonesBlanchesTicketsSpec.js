@@ -97,6 +97,7 @@ describe("Dense Coverage & WGSL Tickets (1 to 5)", function () {
       falloffExponent: 3.5,
       falloffRefDist: 250.0,
       occludedTransmission: 0.15,
+      angularFalloff: 1.25,
     });
 
     const atlas = new SensorVisibilityAtlas({ size: 2048 });
@@ -105,17 +106,19 @@ describe("Dense Coverage & WGSL Tickets (1 to 5)", function () {
     meta.writeSensor(0, sensor, page);
 
     const data = meta.getData();
-    expect(SENSOR_METADATA_FLOATS).toBe(44);
+    expect(SENSOR_METADATA_FLOATS).toBe(48);
     expect(data[40]).toBeCloseTo(42.5, 4);
     expect(data[41]).toBeCloseTo(3.5, 4);
     expect(data[42]).toBeCloseTo(250.0, 4);
     expect(data[43]).toBeCloseTo(0.15, 4);
+    expect(data[44]).toBeCloseTo(1.25, 4);
 
     const glsl = buildDeferredFragmentShader(128);
     expect(glsl.includes("k < 128")).toBe(true);
     expect(glsl.includes("u_falloffScale")).toBe(true);
     expect(glsl.includes("u_fieldThreshold")).toBe(true);
     expect(glsl.includes("u_belowThresholdColor")).toBe(true);
+    expect(glsl.includes("lobeGain")).toBe(true);
     expect(RENDER_MODE.WEIGHTED_MAX).toBe("weightedMax");
     expect(RENDER_MODE.WEIGHTED_SUM).toBe("weightedSum");
     expect(FALLOFF_SCALE.LOG).toBe("log");

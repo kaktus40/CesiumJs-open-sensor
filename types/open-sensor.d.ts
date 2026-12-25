@@ -116,6 +116,7 @@ export interface CommonSensorOptions {
   falloffExponent?: number;
   falloffRefDist?: number;
   occludedTransmission?: number;
+  angularFalloff?: number;
   projection?: AtlasProjection;
   show?: boolean;
   showVolume?: boolean;
@@ -658,6 +659,7 @@ export declare class DetailedSensor {
   falloffExponent: number;
   falloffRefDist: number;
   occludedTransmission: number;
+  angularFalloff: number;
   show: boolean;
   showVolume: boolean;
   showIntersection: boolean;

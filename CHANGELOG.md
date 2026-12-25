@@ -2,6 +2,14 @@
 
 All notable changes to **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) are documented here.
 
+## [2.7.1] — 2026-12-25
+
+### Added
+
+- **Smooth Angular Lobe Roll-Off (`angularFalloff`)**:
+  - Added `angularFalloff` (`0.0` default = sharp `tex.inPattern` cutoff) on `DetailedSensor`, `DetailedSensorGraphics`, `DetailedSensorVisualizer`, and CZML `openSensor_sensor`, packed in Texel 11 (`48` floats/sensor) of `SensorMetadataTexture`.
+  - Applied smooth `(1 - r²)^angularFalloff` (and `10 * angularFalloff * log10(1 - r²)` in `FALLOFF_SCALE.LOG`) roll-off in `SensorDeferredStage` (`FOOTPRINT`, `WEIGHTED_MAX`, `WEIGHTED_SUM`) and `InstancedSensorVolume` alpha, with an interactive toggle in `prototype/pylones.html`.
+
 ## [2.7.0] — 2026-12-25
 
 ### Added

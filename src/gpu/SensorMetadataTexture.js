@@ -3,7 +3,7 @@
  * shaders WebGL2 (`SensorDeferredStage`, `InstancedSensorVolume`) et le
  * compute GPU.
  *
- * Disposition : `11` texels (`44` floats) par ligne (1 ligne = 1 senseur) :
+ * Disposition : `12` texels (`48` floats) par ligne (1 ligne = 1 senseur) :
  * - Texel 0 : `(originHi.x, originHi.y, originHi.z, maxDistance)`
  * - Texel 1 : `(originLo.x, originLo.y, originLo.z, zMin)`
  * - Texel 2 : `(atlasU0, atlasV0, atlasUSpan, atlasVSpan)`
@@ -15,6 +15,7 @@
  * - Texel 8 : `(intersectionColor.r, g, b, intersectionWidth)`
  * - Texel 9 : `(pickColor.r, pickColor.g, pickColor.b, pickColor.a)`
  * - Texel 10 : `(weight, falloffExponent, falloffRefDist, occludedTransmission)`
+ * - Texel 11 : `(angularFalloff, 0, 0, 0)`
  *
  * `packedFlags` (entier stocké en float exact < 2^24) :
  * - bit 0 : `show` (1)
@@ -30,7 +31,7 @@ import { getNativeTextureHandle, getWebGl2Context } from "../cesiumAdapter.js";
 import { ATLAS_PROJECTION } from "../core/DetailedSensor.js";
 import { splitVec3 } from "./PrecisionRtcDf64.js";
 
-export const SENSOR_METADATA_TEXELS = 11;
+export const SENSOR_METADATA_TEXELS = 12;
 export const SENSOR_METADATA_FLOATS = SENSOR_METADATA_TEXELS * 4;
 
 export const METADATA_FLAG_SHOW = 1;
@@ -199,6 +200,14 @@ export class SensorMetadataTexture {
     d[base + 43] = Number.isFinite(sensor.occludedTransmission)
       ? Math.max(0.0, sensor.occludedTransmission)
       : 0.0;
+
+    // Texel 11 : angular lobe roll-off + reserved slots
+    d[base + 44] = Number.isFinite(sensor.angularFalloff)
+      ? Math.max(0.0, sensor.angularFalloff)
+      : 0.0;
+    d[base + 45] = 0.0;
+    d[base + 46] = 0.0;
+    d[base + 47] = 0.0;
 
     this._dirty = true;
   }

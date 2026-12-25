@@ -313,6 +313,21 @@ void main() {
       bestViewshedVis = max(bestViewshedVis, visFactor);
     }
 
+    float angularFalloff = 0.0;
+    float lobeEdge = 1.0;
+    float lobeGain = 1.0;
+    if (u_renderMode == 0 || u_renderMode == 3 || u_renderMode == 4) {
+      vec4 t11 = texelFetch(u_metadataTex, ivec2(11, sIdx), 0); // angularFalloff
+      angularFalloff = max(0.0, t11.x);
+      if (angularFalloff > 0.0) {
+        float radialNorm = isOctahedral
+          ? clamp(acos(clamp(localDir.z, -1.0, 1.0)) / 3.141592653589793, 0.0, 1.0)
+          : clamp(length((localUv - vec2(0.5)) * 2.0), 0.0, 1.0);
+        lobeEdge = clamp(1.0 - radialNorm * radialNorm, 0.0, 1.0);
+        lobeGain = pow(lobeEdge, angularFalloff);
+      }
+    }
+
     if (u_renderMode == 3 || u_renderMode == 4) {
       vec4 t10 = texelFetch(u_metadataTex, ivec2(10, sIdx), 0); // weight, exp, refDist, occludedTransmission
       float w = t10.x;
@@ -325,12 +340,15 @@ void main() {
         if (u_falloffScale == 1) {
           float ratio = max(safeDist, refDist) / refDist;
           contrib = w - expVal * (log(ratio) / 2.302585092994046);
+          if (angularFalloff > 0.0) {
+            contrib += 10.0 * angularFalloff * (log(max(lobeEdge, 1e-4)) / 2.302585092994046);
+          }
           if (!visible) {
             contrib -= occTrans;
           }
         } else {
           float denom = 1.0 + pow(safeDist / refDist, expVal);
-          contrib = w / max(denom, 1e-6);
+          contrib = (w * lobeGain) / max(denom, 1e-6);
           if (!visible) {
             contrib *= clamp(occTrans, 0.0, 1.0);
           }
@@ -347,7 +365,7 @@ void main() {
     if (u_renderMode == 0 && visible) {
       float attenR = t5.w;
       float atten = attenR > 0.0 ? 1.0 / (1.0 + pow(dist / attenR, 2.0)) : 1.0;
-      float alpha = clamp(t7.a * atten, 0.0, 0.95);
+      float alpha = clamp(t7.a * atten * lobeGain, 0.0, 0.95);
       accumRgb = mix(accumRgb, t7.rgb, alpha);
 
       if (showIntersection && t8.w > 0.0) {

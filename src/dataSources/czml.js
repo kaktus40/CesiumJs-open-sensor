@@ -59,6 +59,7 @@ const SENSOR_NUMBER_KEYS = new Set([
   "falloffExponent",
   "falloffRefDist",
   "occludedTransmission",
+  "angularFalloff",
   "intersectionWidth",
 ]);
 const SENSOR_BOOLEAN_KEYS = new Set(["show", "showVolume", "showIntersection"]);

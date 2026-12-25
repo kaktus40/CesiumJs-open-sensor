@@ -1,4 +1,4 @@
-# CesiumJs-open-sensor (`cesiumjs-open-sensor` v2.7.0)
+# CesiumJs-open-sensor (`cesiumjs-open-sensor` v2.7.1)
 
 [![npm version](https://img.shields.io/npm/v/cesiumjs-open-sensor.svg)](https://www.npmjs.com/package/cesiumjs-open-sensor)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE.md)
@@ -23,7 +23,7 @@ Open-source CesiumJS removed built-in sensor volumes (`ConicSensor`, `Rectangula
 - **5,000× faster than CPU mesh rebuilding:** Renders **500 dynamic sensors in `< 0.1 ms` / frame** on hardware GPU (`0.8 ms` on headless SwiftShader vs `557 ms` in v1) via a single `InstancedSensorVolume` `DrawCommand` and a fixed `16.0 MiB` `RGBA8` 2D Mega-Atlas.
 - **Exact unified GPU occlusion:** Ellipsoid WGS84 (`DF64` up to >1,200 km orbital range), terrain **Max-Pyramid Hi-Z**, concave glTF models & **real OGC 3D Tiles (`b3dm`/`glb` → GPU LBVH triangle-exact)**.
 - **Zero render/query divergence:** `queryVisibilityBatch()`, `sensor.viewOf()`, and `analyzeShadowZones()` read the exact same VRAM Mega-Atlas (`0` mismatches vs `32.48%` terrain divergence in v1) with asynchronous `PBO + fenceSync` readback (**50,000 pairs in `7.8 ms`**, `0` `gl.finish()` calls) and expose `occludedKind` / `OCCLUDED_BY_LABEL` (`terrain`, `tiles3d`, `entity`, `ellipsoid`).
-- **Generic scalar field & dense-network rendering:** `RENDER_MODE.WEIGHTED_MAX` and `WEIGHTED_SUM` (`FALLOFF_SCALE.POWER` / `LOG`, `fieldThreshold`, `belowThresholdColor`) plus priority-sorted `ScreenTileClusterer` up to `256` sensors per `16×16` screen tile and in-place `512×512`/`1024×1024` Hi-Z terrain grid updates.
+- **Generic scalar field & dense-network rendering:** `RENDER_MODE.WEIGHTED_MAX` and `WEIGHTED_SUM` (`FALLOFF_SCALE.POWER` / `LOG`, `fieldThreshold`, `belowThresholdColor`, smooth lobe `angularFalloff`) plus priority-sorted `ScreenTileClusterer` up to `256` sensors per `16×16` screen tile and in-place `512×512`/`1024×1024` Hi-Z terrain grid updates.
 - **100% self-hosted stack:** Pairs directly with **[`cesiumjs-gdal-gpu-tiler`](https://github.com/kaktus40/cesiumjs-gdal-gpu-tiler)** to run sensor & viewshed analysis over your own self-hosted 1 m `quantized-mesh-1.0` terrain and OGC 3D Tiles 1.1 buildings with zero Cesium ion dependency.
 
 |                            $N$-Coverage Heatmap (Terrain + 3D Tiles)                            |                                  Vectorized Shadow-Zone Polygons                                  |

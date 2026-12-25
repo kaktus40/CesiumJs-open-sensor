@@ -1,4 +1,4 @@
-# Référence API publique — `cesiumjs-open-sensor` v2.7.0 (`GPGPU-First`)
+# Référence API publique — `cesiumjs-open-sensor` v2.7.1 (`GPGPU-First`)
 
 Installation :
 
@@ -122,7 +122,7 @@ await manager.setBackend("webgl2");
 
 - `manager.add(sensor)` / `manager.remove(sensor)` / `manager.has(sensor)` / `manager.getSensors()` / `manager.count`.
 - `manager.show`, `manager.showVolumes`, `manager.showFootprints`, `manager.renderMode`, `manager.heatmapMax`, `manager.ellipsoidOcclusion`.
-- Weighted scalar field controls (`RENDER_MODE.WEIGHTED_MAX` / `RENDER_MODE.WEIGHTED_SUM`): `manager.falloffScale` (`FALLOFF_SCALE.POWER` | `FALLOFF_SCALE.LOG`), `manager.fieldMin`, `manager.fieldMax`, `manager.fieldThreshold`, `manager.belowThresholdColor`, paired with per-sensor `weight`, `falloffExponent`, `falloffRefDist`, and `occludedTransmission` (`0.0` = strict blocking).
+- Weighted scalar field controls (`RENDER_MODE.WEIGHTED_MAX` / `RENDER_MODE.WEIGHTED_SUM`): `manager.falloffScale` (`FALLOFF_SCALE.POWER` | `FALLOFF_SCALE.LOG`), `manager.fieldMin`, `manager.fieldMax`, `manager.fieldThreshold`, `manager.belowThresholdColor`, paired with per-sensor `weight`, `falloffExponent`, `falloffRefDist`, `occludedTransmission` (`0.0` = strict blocking), and `angularFalloff` (`0.0` = sharp `tex.inPattern` cutoff, `> 0` = smooth lobe roll-off from beam center toward pattern edges).
 - `OCCLUDED_BY_LABEL[res.occludedKind[i]]`: maps each `OCCLUDED_KIND` value from `queryVisibilityBatch()` (`0..4`) to `null | "ellipsoid" | "entity" | "terrain" | "tiles3d"`.
 - `manager.getBackend()` → `"webgpu" | "webgl2" | "cpu"`.
 - `manager.getStats()` → `{ backend, sensorCount, dirtyPages, occluderCount, tiles3d, hasTerrain }`.

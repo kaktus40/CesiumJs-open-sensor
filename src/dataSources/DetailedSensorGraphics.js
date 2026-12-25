@@ -57,6 +57,7 @@ export const DETAILED_SENSOR_GRAPHICS_PROPERTIES = Object.freeze([
   "falloffExponent",
   "falloffRefDist",
   "occludedTransmission",
+  "angularFalloff",
   "show",
   "showVolume",
   "showIntersection",

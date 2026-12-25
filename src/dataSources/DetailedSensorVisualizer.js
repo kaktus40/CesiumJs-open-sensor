@@ -158,6 +158,7 @@ function buildSensorFromSpec(spec, modelMatrix) {
     falloffExponent: spec.falloffExponent,
     falloffRefDist: spec.falloffRefDist,
     occludedTransmission: spec.occludedTransmission,
+    angularFalloff: spec.angularFalloff,
     show: spec.show,
     showVolume: spec.showVolume,
     showIntersection: spec.showIntersection,
@@ -793,6 +794,7 @@ export class DetailedSensorVisualizer {
         time,
         0.0,
       ),
+      angularFalloff: readPropertyValue(graphics.angularFalloff, time, 0.0),
       show:
         entity.isShowing !== false &&
         readPropertyValue(graphics.show, time, true) !== false,
@@ -889,6 +891,13 @@ export class DetailedSensorVisualizer {
       : 0.0;
     if (sensor.occludedTransmission !== occTrans) {
       sensor.occludedTransmission = occTrans;
+      metadataDirty = true;
+    }
+    const angFalloff = Number.isFinite(spec.angularFalloff)
+      ? Math.max(0.0, spec.angularFalloff)
+      : 0.0;
+    if (sensor.angularFalloff !== angFalloff) {
+      sensor.angularFalloff = angFalloff;
       metadataDirty = true;
     }
     if (sensor.lod !== spec.lod) {

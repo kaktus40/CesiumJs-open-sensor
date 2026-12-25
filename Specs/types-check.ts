@@ -82,6 +82,7 @@ async function verifyPublicApiTypes(): Promise<{
     falloffExponent: 2.0,
     falloffRefDist: 100.0,
     occludedTransmission: 0.1,
+    angularFalloff: 1.5,
   });
   void FALLOFF_SCALE.LOG;
   void RENDER_MODE.WEIGHTED_MAX;

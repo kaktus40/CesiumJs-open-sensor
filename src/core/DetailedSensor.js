@@ -85,6 +85,7 @@ export class DetailedSensor {
    * @param {number} [options.falloffExponent=2.0] Generic distance-decay exponent (power-law exponent or log10 slope when `falloffScale === "log"`).
    * @param {number} [options.falloffRefDist=1.0] Positive reference distance `r0` in meters for weighted field falloff.
    * @param {number} [options.occludedTransmission=0.0] Occluded transmission factor `[0..1]` (or additive log penalty when `falloffScale === "log"`); `0.0` means strict blocking.
+   * @param {number} [options.angularFalloff=0.0] Smooth angular lobe roll-off exponent from beam center toward pattern edges (`0.0` = sharp `tex.inPattern` cutoff).
    * @param {"angular"|"octahedral"} [options.projection] Projection de page dans le Méga-Atlas (`"angular"` par défaut, `"octahedral"` pour 360° sans couture).
    */
   constructor(options = {}) {
@@ -167,6 +168,9 @@ export class DetailedSensor {
         : 1.0;
     this.occludedTransmission = Number.isFinite(options.occludedTransmission)
       ? Math.max(0.0, options.occludedTransmission)
+      : 0.0;
+    this.angularFalloff = Number.isFinite(options.angularFalloff)
+      ? Math.max(0.0, options.angularFalloff)
       : 0.0;
 
     this._version = 1;

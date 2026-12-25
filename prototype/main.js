@@ -72,6 +72,9 @@ if (!Cesium) {
   const tiles3dBtn = document.getElementById("btn-tiles3d");
   const renderModeSelect = document.getElementById("render-mode");
   const pcfToggle = document.getElementById("pcf-toggle");
+  const angularFalloffToggle = document.getElementById(
+    "angular-falloff-toggle",
+  );
   const backendSelect = document.getElementById("backend-select");
   const pylonInput = document.getElementById("pylon-count");
   const regenerateBtn = document.getElementById("btn-regenerate");
@@ -431,6 +434,7 @@ if (!Cesium) {
               falloffExponent: 2.0,
               falloffRefDist: 15000.0,
               occludedTransmission: 0.0,
+              angularFalloff: angularFalloffToggle?.checked ? 1.5 : 0.0,
             })
           : new DetailedSensorGraphics({
               id: `sensor-${p.id}`,
@@ -448,6 +452,7 @@ if (!Cesium) {
               falloffExponent: 2.0,
               falloffRefDist: 15000.0,
               occludedTransmission: 0.0,
+              angularFalloff: angularFalloffToggle?.checked ? 1.5 : 0.0,
             });
 
       const entity = viewer.entities.add({
@@ -665,10 +670,26 @@ if (!Cesium) {
     statusEl.textContent = `${manager.count} senseurs · backend ${manager.getBackend().toUpperCase()} · mode ${manager.renderMode} · PCF ${manager.pcfEnabled ? "ON" : "OFF"}`;
   });
   if (pcfToggle) {
+    pcfToggle.checked = true;
     manager.pcfEnabled = pcfToggle.checked;
     pcfToggle.addEventListener("change", () => {
       manager.pcfEnabled = pcfToggle.checked;
       statusEl.textContent = `${manager.count} senseurs · backend ${manager.getBackend().toUpperCase()} · mode ${manager.renderMode} · PCF ${manager.pcfEnabled ? "ON" : "OFF"}`;
+      viewer.scene.requestRender();
+    });
+  }
+  if (angularFalloffToggle) {
+    angularFalloffToggle.addEventListener("change", () => {
+      const val = angularFalloffToggle.checked ? 1.5 : 0.0;
+      for (const entity of viewer.entities.values) {
+        if (entity.detailedSensor) {
+          entity.detailedSensor.angularFalloff = val;
+        }
+      }
+      for (const s of manager.getSensors()) {
+        s.angularFalloff = val;
+      }
+      manager._syncMetadata?.();
       viewer.scene.requestRender();
     });
   }
