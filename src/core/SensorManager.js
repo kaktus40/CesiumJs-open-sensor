@@ -182,6 +182,12 @@ export class SensorManager {
         viewshedVisibleColor: options.viewshedVisibleColor,
         viewshedOccludedColor: options.viewshedOccludedColor,
         viewshedOutOfRangeColor: options.viewshedOutOfRangeColor,
+        falloffScale: options.falloffScale,
+        fieldMin: options.fieldMin,
+        fieldMax: options.fieldMax,
+        fieldThreshold: options.fieldThreshold,
+        belowThresholdColor: options.belowThresholdColor,
+        maxSensorsPerTile: options.maxSensorsPerTile,
       });
       this._instancedVolume = new InstancedSensorVolume({
         atlas: this._atlas,
@@ -329,6 +335,56 @@ export class SensorManager {
    */
   setRenderMode(mode) {
     this.renderMode = mode;
+  }
+
+  get falloffScale() {
+    return this._deferredStage?.falloffScale || "power";
+  }
+
+  set falloffScale(scale) {
+    if (this._deferredStage) {
+      this._deferredStage.falloffScale = scale;
+    }
+  }
+
+  get fieldMin() {
+    return this._deferredStage ? this._deferredStage.fieldMin : 0.0;
+  }
+
+  set fieldMin(val) {
+    if (this._deferredStage) {
+      this._deferredStage.fieldMin = val;
+    }
+  }
+
+  get fieldMax() {
+    return this._deferredStage ? this._deferredStage.fieldMax : 1.0;
+  }
+
+  set fieldMax(val) {
+    if (this._deferredStage) {
+      this._deferredStage.fieldMax = val;
+    }
+  }
+
+  get fieldThreshold() {
+    return this._deferredStage ? this._deferredStage.fieldThreshold : -1e30;
+  }
+
+  set fieldThreshold(val) {
+    if (this._deferredStage) {
+      this._deferredStage.fieldThreshold = val;
+    }
+  }
+
+  get belowThresholdColor() {
+    return this._deferredStage?.belowThresholdColor || null;
+  }
+
+  set belowThresholdColor(color) {
+    if (this._deferredStage) {
+      this._deferredStage.belowThresholdColor = color;
+    }
   }
 
   /**
@@ -757,6 +813,31 @@ export class SensorManager {
     this.detachGlobe();
     this._providerClipmapConfig = null;
     const next = bakeTerrainFromHeightGrid(grid, options);
+    if (
+      options.reuseExisting !== false &&
+      this._terrainField &&
+      this._terrainField.width === next.width &&
+      this._terrainField.height === next.height
+    ) {
+      this._terrainField.updateHeightsInPlace(
+        next.levels[0].data,
+        next.rectangle,
+        next.sampledCount,
+      );
+      next.destroy();
+      this.invalidateAll();
+      return () => {
+        if (this._destroyed) {
+          return;
+        }
+        if (this._terrainField) {
+          this._terrainField.destroy();
+          this._terrainField = null;
+          this._terrainRunner.setTerrainField(null);
+          this.invalidateAll();
+        }
+      };
+    }
     if (this._terrainField && this._terrainField !== next) {
       this._terrainField.destroy();
     }

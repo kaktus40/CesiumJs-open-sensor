@@ -55,6 +55,10 @@ const SENSOR_NUMBER_KEYS = new Set([
   "lod",
   "tangencyEpsilon",
   "attenuationRadius",
+  "weight",
+  "falloffExponent",
+  "falloffRefDist",
+  "occludedTransmission",
   "intersectionWidth",
 ]);
 const SENSOR_BOOLEAN_KEYS = new Set(["show", "showVolume", "showIntersection"]);

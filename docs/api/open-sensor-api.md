@@ -1,4 +1,4 @@
-# Référence API publique — `cesiumjs-open-sensor` v2.6.0 (`GPGPU-First`)
+# Référence API publique — `cesiumjs-open-sensor` v2.7.0 (`GPGPU-First`)
 
 Installation :
 
@@ -101,8 +101,14 @@ const manager = new SensorManager(viewer.scene, {
   atlasSize: 2048,
   backend: "webgl2", // "auto" (défaut) | "webgpu" | "webgl2" | "webgl" | "cpu"
   ellipsoidOcclusion: true,
-  renderMode: RENDER_MODE.FOOTPRINT, // "footprint" | "heatmap" | "viewshed"
+  renderMode: RENDER_MODE.FOOTPRINT, // "footprint" | "heatmap" | "viewshed" | "weightedMax" | "weightedSum"
   heatmapMax: 5,
+  maxSensorsPerTile: 64, // configurable up to 256 for dense networks (sorted by descending weight)
+  falloffScale: FALLOFF_SCALE.POWER, // "power" | "log" (for WEIGHTED_MAX / WEIGHTED_SUM)
+  fieldMin: 0.0,
+  fieldMax: 1.0,
+  fieldThreshold: -1e30,
+  belowThresholdColor: [0.25, 0.25, 0.3, 0.0],
   maxPagesPerFrame: 16,
   showVolumes: true,
   showFootprints: true,
@@ -116,6 +122,8 @@ await manager.setBackend("webgl2");
 
 - `manager.add(sensor)` / `manager.remove(sensor)` / `manager.has(sensor)` / `manager.getSensors()` / `manager.count`.
 - `manager.show`, `manager.showVolumes`, `manager.showFootprints`, `manager.renderMode`, `manager.heatmapMax`, `manager.ellipsoidOcclusion`.
+- Weighted scalar field controls (`RENDER_MODE.WEIGHTED_MAX` / `RENDER_MODE.WEIGHTED_SUM`): `manager.falloffScale` (`FALLOFF_SCALE.POWER` | `FALLOFF_SCALE.LOG`), `manager.fieldMin`, `manager.fieldMax`, `manager.fieldThreshold`, `manager.belowThresholdColor`, paired with per-sensor `weight`, `falloffExponent`, `falloffRefDist`, and `occludedTransmission` (`0.0` = strict blocking).
+- `OCCLUDED_BY_LABEL[res.occludedKind[i]]`: maps each `OCCLUDED_KIND` value from `queryVisibilityBatch()` (`0..4`) to `null | "ellipsoid" | "entity" | "terrain" | "tiles3d"`.
 - `manager.getBackend()` → `"webgpu" | "webgl2" | "cpu"`.
 - `manager.getStats()` → `{ backend, sensorCount, dirtyPages, occluderCount, tiles3d, hasTerrain }`.
 
@@ -384,7 +392,7 @@ network.destroy();
 - `new LineOfSightAnalysis({ ..., frequencyGhz: 2.4, kFactor: 4 / 3, fresnelClearanceRatio: 0.6 })`: computes 1st Fresnel zone radius ($r_1$), 60% clearance (`fresnelClear`, `minFresnelClearanceM`), and $k$-factor atmospheric refraction (`refractedRayHeightM`).
 - `sensor.sampleElevationProfile({ azimuthDeg, ... })` & `viewshed.sampleElevationProfile({ azimuthDeg, ... })`: samples terrain, building, and RF Fresnel clearance along any local azimuth (`0–359°`), demonstrated live in `prototype/los.html`.
 - `new ViewshedGizmo({ scene, viewshed, onChange })`: attaches draggable 3D globe handles (`origin`, `azimuth`, `elevation`, `fovHorizontal`, `maxRange`) synchronized with `OpenViewshed`.
-- `manager.attachHeightGrid(grid)` (and `bakeTerrainFromHeightGrid(grid)`): ingests a pre-sampled row-major north-to-south `{ heights, width, height, west, south, east, north }` grid directly (such as `sampleElevationGrid()` or `sampleSensorClipmapGrid()` with `geoidOffsetMeters` from `cesium-pmtiles@0.6.3`) with zero WebGL globe readback. Use `manager.attachClipmapFromSampler(...)` for one-call integration.
+- `manager.attachHeightGrid(grid)` (and `bakeTerrainFromHeightGrid(grid)`): ingests a pre-sampled row-major north-to-south `{ heights, width, height, west, south, east, north }` grid directly (such as `sampleElevationGrid()` or `sampleSensorClipmapGrid()` with `geoidOffsetMeters` from `cesium-pmtiles@0.6.3`) with zero WebGL globe readback. Supports `512×512` and `1024×1024` grids with adaptive Hi-Z `maxSteps` (`max(512, 2 * max(width, height))`) and automatic in-place GPU texture/buffer reuse via `updateHeightsInPlace()` when dimensions match. Use `manager.attachClipmapFromSampler(...)` for one-call integration.
 - `manager.preload3dTilesInBounds({ source, originWorld, rangeMeters, query3dTilesInBounds, createTiles3dByteResolver })`: queries and decodes 360° off-frustum 3D Tiles behind the camera directly from `ShardedPMTilesSource` / OPFS without XHR.
 - `attachTileset(tileset, { resolveTileBytes, excludeFeatureIds, featureFilter })` and `Tiles3dWorkerPool.decodeFromUris(uris, { resolveTileBytes })`: avoids duplicate `fetch()` calls on `pmtiles://` / OPFS caches, filters 3D Tiles by `_FEATURE_ID_0` / `EXT_structural_metadata`, and gracefully skips `POINTS` and `KHR_gaussian_splatting` primitives.
 - `manager.attachLocalTerrainClipmap(globe, origin, maxRangeM, { width: 128, height: 128 })` and frustum-independent `await manager.attachLocalTerrainProviderClipmap(terrainProvider, origin, maxRangeM)` (plus `bakeLocalClipmapFromTerrainProvider` with `64×64` default grid, LRU region cache, and `> 25%` move threshold via `updateTerrainProviderClipmapOrigin()`).

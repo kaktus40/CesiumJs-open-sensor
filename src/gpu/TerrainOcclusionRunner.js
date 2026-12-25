@@ -219,7 +219,11 @@ export class TerrainOcclusionRunner {
     const mergeExisting = options.mergeExisting === true;
     const existingBytes = options.existingBytes || null;
     const epsilon = options.epsilon !== undefined ? options.epsilon : 0.05;
-    const maxSteps = options.maxSteps || 512;
+    const defaultMaxSteps = Math.max(
+      512,
+      Math.max(this._terrainField.width, this._terrainField.height) * 2,
+    );
+    const maxSteps = options.maxSteps || defaultMaxSteps;
 
     const level =
       options.forceBackend ||

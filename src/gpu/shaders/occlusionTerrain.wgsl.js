@@ -42,21 +42,21 @@ struct TerrainParams {
 @group(0) @binding(4) var<storage, read_write> out_rgba8: array<u32>;
 
 fn fetch_mip(mip: u32, cx: i32, cy: i32) -> f32 {
-  let meta = level_offsets[mip];
-  let w = i32(meta.y);
-  let h = i32(meta.z);
+  let levelMeta = level_offsets[mip];
+  let w = i32(levelMeta.y);
+  let h = i32(levelMeta.z);
   let x = clamp(cx, 0, w - 1);
   let y = clamp(cy, 0, h - 1);
-  return pyramid_data[meta.x + u32(y * w + x)];
+  return pyramid_data[levelMeta.x + u32(y * w + x)];
 }
 
 fn sample_height_uv(uv: vec2<f32>) -> f32 {
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
     return -1e20;
   }
-  let meta = level_offsets[0u];
-  let w = i32(meta.y);
-  let h = i32(meta.z);
+  let levelMeta = level_offsets[0u];
+  let w = i32(levelMeta.y);
+  let h = i32(levelMeta.z);
   let fx = uv.x * f32(w) - 0.5;
   let fy = uv.y * f32(h) - 0.5;
   let x0 = clamp(i32(floor(fx)), 0, w - 1);
@@ -66,10 +66,10 @@ fn sample_height_uv(uv: vec2<f32>) -> f32 {
   let tx = clamp(fx - f32(x0), 0.0, 1.0);
   let ty = clamp(fy - f32(y0), 0.0, 1.0);
 
-  let h00 = pyramid_data[meta.x + u32(y0 * w + x0)];
-  let h10 = pyramid_data[meta.x + u32(y0 * w + x1)];
-  let h01 = pyramid_data[meta.x + u32(y1 * w + x0)];
-  let h11 = pyramid_data[meta.x + u32(y1 * w + x1)];
+  let h00 = pyramid_data[levelMeta.x + u32(y0 * w + x0)];
+  let h10 = pyramid_data[levelMeta.x + u32(y0 * w + x1)];
+  let h01 = pyramid_data[levelMeta.x + u32(y1 * w + x0)];
+  let h11 = pyramid_data[levelMeta.x + u32(y1 * w + x1)];
 
   let w00 = (1.0 - tx) * (1.0 - ty);
   let w10 = tx * (1.0 - ty);
@@ -251,11 +251,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       }
       entered = true;
 
-      let meta = level_offsets[mip];
-      let lw = f32(meta.y);
-      let lh = f32(meta.z);
-      let cx = clamp(i32(floor(uv.x * lw)), 0, i32(meta.y) - 1);
-      let cy = clamp(i32(floor(uv.y * lh)), 0, i32(meta.z) - 1);
+      let levelMeta = level_offsets[mip];
+      let lw = f32(levelMeta.y);
+      let lh = f32(levelMeta.z);
+      let cx = clamp(i32(floor(uv.x * lw)), 0, i32(levelMeta.y) - 1);
+      let cy = clamp(i32(floor(uv.y * lh)), 0, i32(levelMeta.z) - 1);
 
       let u_min = f32(cx) / lw;
       let u_max = f32(cx + 1) / lw;

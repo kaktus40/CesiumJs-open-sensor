@@ -8,10 +8,12 @@ import {
   DetailedSensor,
   DetailedSensorGraphics,
   DetailedSensorVisualizer,
+  FALLOFF_SCALE,
   GPU_BACKEND_LEVEL,
   GpuDeviceManager,
   LOS_MODE,
   LineOfSightAnalysis,
+  OCCLUDED_BY_LABEL,
   OCCLUDED_KIND,
   OccluderRegistry,
   OpenViewshed,
@@ -73,7 +75,18 @@ async function verifyPublicApiTypes(): Promise<{
     projection: ATLAS_PROJECTION.OCTAHEDRAL,
     zMax: 5000,
   });
-  const sConic = DetailedSensor.conic({ outerHalfAngle: 0.5, zMax: 4000 });
+  const sConic = DetailedSensor.conic({
+    outerHalfAngle: 0.5,
+    zMax: 4000,
+    weight: 10.0,
+    falloffExponent: 2.0,
+    falloffRefDist: 100.0,
+    occludedTransmission: 0.1,
+  });
+  void FALLOFF_SCALE.LOG;
+  void RENDER_MODE.WEIGHTED_MAX;
+  void RENDER_MODE.WEIGHTED_SUM;
+  void OCCLUDED_BY_LABEL[OCCLUDED_KIND.TERRAIN];
   const sRect = DetailedSensor.rectangular({
     xHalfAngle: 0.3,
     yHalfAngle: 0.2,

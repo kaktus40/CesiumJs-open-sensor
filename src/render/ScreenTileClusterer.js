@@ -145,7 +145,10 @@ export class ScreenTileClusterer {
     );
     this.maxSensorsPerTile = Math.max(
       1,
-      Math.floor(options.maxSensorsPerTile || DEFAULT_MAX_SENSORS_PER_TILE),
+      Math.min(
+        256,
+        Math.floor(options.maxSensorsPerTile || DEFAULT_MAX_SENSORS_PER_TILE),
+      ),
     );
 
     this.viewportWidth = 1;
@@ -164,6 +167,7 @@ export class ScreenTileClusterer {
 
     // Intervalles pré-calculés par senseur pour le double-passage comptage/remplissage
     this._sensorRanges = new Int32Array(64 * 4);
+    this._sortedOrder = [];
     this._scratch = new Float64Array(8);
     this._sphereCenterScratch = { x: 0, y: 0, z: 0 };
 
@@ -278,8 +282,35 @@ export class ScreenTileClusterer {
 
     let activeSensors = 0;
 
-    // Passe 1 : projection des BDV et comptage par tuile
+    // Build priority order (descending weight, stable by original index)
+    const order = this._sortedOrder;
+    order.length = n;
+    let hasCustomWeights = false;
     for (let i = 0; i < n; i++) {
+      order[i] = i;
+      const w = sensors[i]?.weight;
+      if (Number.isFinite(w) && w !== 1.0) {
+        hasCustomWeights = true;
+      }
+    }
+    if (hasCustomWeights && n > 1) {
+      order.sort((a, b) => {
+        const wa = Number.isFinite(sensors[a]?.weight)
+          ? sensors[a].weight
+          : 1.0;
+        const wb = Number.isFinite(sensors[b]?.weight)
+          ? sensors[b].weight
+          : 1.0;
+        if (wb !== wa) {
+          return wb - wa;
+        }
+        return a - b;
+      });
+    }
+
+    // Pass 1: BDV projection & per-tile counting in priority order
+    for (let oi = 0; oi < n; oi++) {
+      const i = order[oi];
       const s = sensors[i];
       const base = i * 4;
       if (!s || !s.show) {
@@ -350,8 +381,9 @@ export class ScreenTileClusterer {
     this.totalEntries = total;
     this._ensureIndexCapacity(total);
 
-    // Passe 2 : écriture contiguë des indices de senseurs par tuile
-    for (let i = 0; i < n; i++) {
+    // Pass 2: contiguous write of original sensor indices per tile in priority order
+    for (let oi = 0; oi < n; oi++) {
+      const i = order[oi];
       const base = i * 4;
       const tx0 = this._sensorRanges[base];
       if (tx0 < 0) {

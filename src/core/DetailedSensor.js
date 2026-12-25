@@ -81,6 +81,10 @@ export class DetailedSensor {
    * @param {number} [options.lod=2] Palier d'atlas initial (`0`=256, `1`=128, `2`=64).
    * @param {number} [options.tangencyEpsilon=1e-3] Tolérance de rejet rasant.
    * @param {number} [options.attenuationRadius=0] Rayon `r0` d'atténuation `r²` (`0`=désactivé).
+   * @param {number} [options.weight=1.0] Generic scalar reference intensity / baseline for weighted deferred field modes (`WEIGHTED_MAX` / `WEIGHTED_SUM`).
+   * @param {number} [options.falloffExponent=2.0] Generic distance-decay exponent (power-law exponent or log10 slope when `falloffScale === "log"`).
+   * @param {number} [options.falloffRefDist=1.0] Positive reference distance `r0` in meters for weighted field falloff.
+   * @param {number} [options.occludedTransmission=0.0] Occluded transmission factor `[0..1]` (or additive log penalty when `falloffScale === "log"`); `0.0` means strict blocking.
    * @param {"angular"|"octahedral"} [options.projection] Projection de page dans le Méga-Atlas (`"angular"` par défaut, `"octahedral"` pour 360° sans couture).
    */
   constructor(options = {}) {
@@ -153,6 +157,17 @@ export class DetailedSensor {
       options.attenuationRadius > 0.0
         ? options.attenuationRadius
         : 0.0;
+    this.weight = Number.isFinite(options.weight) ? options.weight : 1.0;
+    this.falloffExponent = Number.isFinite(options.falloffExponent)
+      ? Math.max(0.0, options.falloffExponent)
+      : 2.0;
+    this.falloffRefDist =
+      Number.isFinite(options.falloffRefDist) && options.falloffRefDist > 0.0
+        ? options.falloffRefDist
+        : 1.0;
+    this.occludedTransmission = Number.isFinite(options.occludedTransmission)
+      ? Math.max(0.0, options.occludedTransmission)
+      : 0.0;
 
     this._version = 1;
     this._dirty = true;

@@ -6,7 +6,9 @@ export type GpuBackendRequest = "auto" | "webgpu" | "webgl2" | "webgl" | "cpu";
 export type GpuBackendLevel = "webgpu" | "webgl2" | "cpu";
 export type AtlasProjection = "angular" | "octahedral";
 export type SensorLodTier = 0 | 1 | 2;
-export type RenderMode = "footprint" | "heatmap" | "viewshed";
+export type RenderMode =
+  "footprint" | "heatmap" | "viewshed" | "weightedMax" | "weightedSum";
+export type FalloffScale = "power" | "log";
 export type ShadowHeightReference = "relative_to_ground" | "absolute";
 
 export type SensorType =
@@ -110,6 +112,10 @@ export interface CommonSensorOptions {
   lod?: SensorLodTier;
   tangencyEpsilon?: number;
   attenuationRadius?: number;
+  weight?: number;
+  falloffExponent?: number;
+  falloffRefDist?: number;
+  occludedTransmission?: number;
   projection?: AtlasProjection;
   show?: boolean;
   showVolume?: boolean;
@@ -419,6 +425,12 @@ export interface SensorManagerOptions {
   ellipsoidOcclusion?: boolean;
   renderMode?: RenderMode;
   heatmapMax?: number;
+  falloffScale?: FalloffScale;
+  fieldMin?: number;
+  fieldMax?: number;
+  fieldThreshold?: number;
+  belowThresholdColor?: ColorLike | [number, number, number, number];
+  maxSensorsPerTile?: number;
   maxPagesPerFrame?: number;
   show?: boolean;
   showVolumes?: boolean;
@@ -595,7 +607,18 @@ export declare const RENDER_MODE: Readonly<{
   FOOTPRINT: "footprint";
   HEATMAP: "heatmap";
   VIEWSHED: "viewshed";
+  WEIGHTED_MAX: "weightedMax";
+  WEIGHTED_SUM: "weightedSum";
 }>;
+
+export declare const FALLOFF_SCALE: Readonly<{
+  POWER: "power";
+  LOG: "log";
+}>;
+
+export declare const OCCLUDED_BY_LABEL: Readonly<
+  Record<OccludedKind, OccludedByLabel | null>
+>;
 
 export declare const SHADOW_REASON: Readonly<{
   VISIBLE: 0;
@@ -631,6 +654,10 @@ export declare class DetailedSensor {
   lod: SensorLodTier;
   tangencyEpsilon: number;
   attenuationRadius: number;
+  weight: number;
+  falloffExponent: number;
+  falloffRefDist: number;
+  occludedTransmission: number;
   show: boolean;
   showVolume: boolean;
   showIntersection: boolean;
@@ -793,6 +820,11 @@ export declare class SensorManager {
   showFootprints: boolean;
   renderMode: RenderMode;
   heatmapMax: number;
+  falloffScale: FalloffScale;
+  fieldMin: number;
+  fieldMax: number;
+  fieldThreshold: number;
+  belowThresholdColor: unknown;
 
   constructor(scene?: unknown, options?: SensorManagerOptions);
 

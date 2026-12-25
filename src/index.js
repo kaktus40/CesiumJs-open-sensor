@@ -58,7 +58,10 @@ export {
   isTileset,
   isPrimitiveCollection,
 } from "./gpu/Tiles3DOcclusionGpu.js";
-export { GpuVisibilityQuery } from "./queries/GpuVisibilityQuery.js";
+export {
+  GpuVisibilityQuery,
+  OCCLUDED_BY_LABEL,
+} from "./queries/GpuVisibilityQuery.js";
 export {
   LOS_MODE,
   LineOfSightAnalysis,
@@ -80,4 +83,4 @@ export {
 } from "./render/OpenViewshed.js";
 export { ViewshedGizmo } from "./render/ViewshedGizmo.js";
 export { OpenViewshedNetwork } from "./render/OpenViewshedNetwork.js";
-export { RENDER_MODE } from "./render/SensorDeferredStage.js";
+export { FALLOFF_SCALE, RENDER_MODE } from "./render/SensorDeferredStage.js";

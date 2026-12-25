@@ -48,7 +48,12 @@ function normalizeHeightValue(h) {
  * @param {number} height Hauteur puissance de 2.
  * @returns {Array<{level: number, width: number, height: number, data: Float32Array}>}
  */
-export function buildTerrainMaxPyramidCpu(level0, width, height) {
+export function buildTerrainMaxPyramidCpu(
+  level0,
+  width,
+  height,
+  existingLevels = null,
+) {
   const levels = [{ level: 0, width, height, data: level0 }];
   let prev = level0;
   let pw = width;
@@ -58,7 +63,14 @@ export function buildTerrainMaxPyramidCpu(level0, width, height) {
   while (pw > 1 || ph > 1) {
     const nw = Math.max(1, pw >>> 1);
     const nh = Math.max(1, ph >>> 1);
-    const next = new Float32Array(nw * nh);
+    const existing = existingLevels?.[lvl + 1];
+    const next =
+      existing &&
+      existing.width === nw &&
+      existing.height === nh &&
+      existing.data?.length === nw * nh
+        ? existing.data
+        : new Float32Array(nw * nh);
 
     for (let y = 0; y < nh; y++) {
       const y0 = y * 2;
@@ -534,6 +546,66 @@ export class TerrainGpuField {
   }
 
   /**
+   * Updates elevation data and optional geographic bounds in-place without
+   * reallocating GPU textures or buffers when grid dimensions are unchanged.
+   *
+   * @param {Float32Array} heights Row-major south-to-north level-0 heights (`width * height`).
+   * @param {{west: number, south: number, east: number, north: number}} [rectangle] Optional updated bounds in radians.
+   * @param {number} [sampledCount] Optional count of valid samples.
+   */
+  updateHeightsInPlace(heights, rectangle, sampledCount) {
+    if (this._destroyed) {
+      throw new Error("TerrainGpuField is destroyed.");
+    }
+    if (!heights || heights.length !== this.width * this.height) {
+      throw new Error(
+        `updateHeightsInPlace requires ${this.width * this.height} heights (got ${heights?.length}).`,
+      );
+    }
+    if (rectangle) {
+      this.rectangle = {
+        west: rectangle.west,
+        south: rectangle.south,
+        east: rectangle.east,
+        north: rectangle.north,
+      };
+      this.lonSpan = Math.max(1e-9, this.rectangle.east - this.rectangle.west);
+      this.latSpan = Math.max(
+        1e-9,
+        this.rectangle.north - this.rectangle.south,
+      );
+    }
+    let count = 0;
+    let minH = Infinity;
+    let maxH = -Infinity;
+    for (let i = 0; i < heights.length; i++) {
+      const h = heights[i];
+      if (h > TERRAIN_UNKNOWN_THRESHOLD) {
+        count++;
+        if (h < minH) minH = h;
+        if (h > maxH) maxH = h;
+      }
+    }
+    this.sampledCount = sampledCount !== undefined ? sampledCount : count;
+    this.minHeight = count > 0 ? minH : TERRAIN_UNKNOWN_HEIGHT;
+    this.maxHeight = count > 0 ? maxH : TERRAIN_UNKNOWN_HEIGHT;
+    if (this.levels[0]?.data && this.levels[0].data !== heights) {
+      this.levels[0].data.set(heights);
+    }
+    this.levels = buildTerrainMaxPyramidCpu(
+      this.levels[0].data,
+      this.width,
+      this.height,
+      this.levels,
+    );
+    this._version++;
+    this._flatPyramid = null;
+    this._levelOffsets = null;
+    this._glDirty = true;
+    this._gpuDirty = true;
+  }
+
+  /**
    * Téléverse la chaîne complète de mipmaps Max-Pyramid dans une texture
    * WebGL2 `R32F` (sans extension obligatoire : `texelFetch(..., mip)` natif
    * WebGL2).
@@ -546,6 +618,26 @@ export class TerrainGpuField {
       throw new Error("TerrainGpuField is destroyed.");
     }
     if (this._gl === gl && this._glTexture) {
+      if (this._glDirty) {
+        gl.bindTexture(gl.TEXTURE_2D, this._glTexture);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
+        for (let i = 0; i < this.levels.length; i++) {
+          const lvl = this.levels[i];
+          gl.texSubImage2D(
+            gl.TEXTURE_2D,
+            lvl.level,
+            0,
+            0,
+            lvl.width,
+            lvl.height,
+            gl.RED,
+            gl.FLOAT,
+            lvl.data,
+          );
+        }
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        this._glDirty = false;
+      }
       return this._glTexture;
     }
     if (this._gl && this._glTexture) {
@@ -582,6 +674,7 @@ export class TerrainGpuField {
     }
     gl.bindTexture(gl.TEXTURE_2D, null);
     this._glTexture = tex;
+    this._glDirty = false;
     return tex;
   }
 
@@ -596,6 +689,11 @@ export class TerrainGpuField {
       throw new Error("TerrainGpuField is destroyed.");
     }
     if (this._gpuDevice === device && this._gpuPyramidBuf) {
+      if (this._gpuDirty) {
+        const { data } = this.getFlatPyramid();
+        device.queue.writeBuffer(this._gpuPyramidBuf, 0, data);
+        this._gpuDirty = false;
+      }
       return {
         pyramidBuffer: this._gpuPyramidBuf,
         offsetsBuffer: this._gpuOffsetsBuf,
@@ -619,6 +717,7 @@ export class TerrainGpuField {
       usage: USAGE_STORAGE_DST,
     });
     device.queue.writeBuffer(this._gpuOffsetsBuf, 0, levelOffsets);
+    this._gpuDirty = false;
 
     return {
       pyramidBuffer: this._gpuPyramidBuf,
@@ -705,7 +804,11 @@ export class TerrainGpuField {
     }
 
     const eps = options.epsilon !== undefined ? options.epsilon : 0.05;
-    const maxSteps = options.maxSteps || 512;
+    const defaultMaxSteps = Math.max(
+      512,
+      Math.max(this.width, this.height) * 2,
+    );
+    const maxSteps = options.maxSteps || defaultMaxSteps;
     const { c0, rScale } =
       TerrainGpuField.computeOriginEllipsoidParams(originWorld);
 

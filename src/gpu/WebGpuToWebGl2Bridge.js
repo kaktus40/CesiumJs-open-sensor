@@ -214,6 +214,20 @@ export class WebGpuToWebGl2Bridge {
       byteLength,
       sourceOffset,
     );
+    // The sensor/page may have been freed or replaced while awaiting async WebGPU readback
+    // (e.g. rapid ViewshedGizmo dragging or sensor removal).
+    if (
+      this._destroyed ||
+      this._atlas.isDestroyed?.() ||
+      !this._atlas.getPage(sensorKey)
+    ) {
+      return {
+        mode: BRIDGE_MODE.STAGING_READBACK,
+        durationMs: performance.now() - t0,
+        bytes,
+        skipped: true,
+      };
+    }
     this._atlas.uploadPageBytes(sensorKey, bytes);
     return {
       mode: BRIDGE_MODE.STAGING_READBACK,

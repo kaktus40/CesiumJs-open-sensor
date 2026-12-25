@@ -154,6 +154,10 @@ function buildSensorFromSpec(spec, modelMatrix) {
     lod: spec.lod,
     tangencyEpsilon: spec.tangencyEpsilon,
     attenuationRadius: spec.attenuationRadius,
+    weight: spec.weight,
+    falloffExponent: spec.falloffExponent,
+    falloffRefDist: spec.falloffRefDist,
+    occludedTransmission: spec.occludedTransmission,
     show: spec.show,
     showVolume: spec.showVolume,
     showIntersection: spec.showIntersection,
@@ -781,6 +785,14 @@ export class DetailedSensorVisualizer {
         time,
         0.0,
       ),
+      weight: readPropertyValue(graphics.weight, time, 1.0),
+      falloffExponent: readPropertyValue(graphics.falloffExponent, time, 2.0),
+      falloffRefDist: readPropertyValue(graphics.falloffRefDist, time, 1.0),
+      occludedTransmission: readPropertyValue(
+        graphics.occludedTransmission,
+        time,
+        0.0,
+      ),
       show:
         entity.isShowing !== false &&
         readPropertyValue(graphics.show, time, true) !== false,
@@ -850,6 +862,33 @@ export class DetailedSensorVisualizer {
         : 0.0;
     if (sensor.attenuationRadius !== atten) {
       sensor.attenuationRadius = atten;
+      metadataDirty = true;
+    }
+    const weight = Number.isFinite(spec.weight) ? spec.weight : 1.0;
+    if (sensor.weight !== weight) {
+      sensor.weight = weight;
+      metadataDirty = true;
+    }
+    const falloffExp = Number.isFinite(spec.falloffExponent)
+      ? Math.max(0.0, spec.falloffExponent)
+      : 2.0;
+    if (sensor.falloffExponent !== falloffExp) {
+      sensor.falloffExponent = falloffExp;
+      metadataDirty = true;
+    }
+    const falloffRef =
+      Number.isFinite(spec.falloffRefDist) && spec.falloffRefDist > 0.0
+        ? spec.falloffRefDist
+        : 1.0;
+    if (sensor.falloffRefDist !== falloffRef) {
+      sensor.falloffRefDist = falloffRef;
+      metadataDirty = true;
+    }
+    const occTrans = Number.isFinite(spec.occludedTransmission)
+      ? Math.max(0.0, spec.occludedTransmission)
+      : 0.0;
+    if (sensor.occludedTransmission !== occTrans) {
+      sensor.occludedTransmission = occTrans;
       metadataDirty = true;
     }
     if (sensor.lod !== spec.lod) {

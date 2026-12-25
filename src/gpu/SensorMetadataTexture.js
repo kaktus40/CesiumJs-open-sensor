@@ -3,7 +3,7 @@
  * shaders WebGL2 (`SensorDeferredStage`, `InstancedSensorVolume`) et le
  * compute GPU.
  *
- * Disposition : `10` texels (`40` floats) par ligne (1 ligne = 1 senseur) :
+ * Disposition : `11` texels (`44` floats) par ligne (1 ligne = 1 senseur) :
  * - Texel 0 : `(originHi.x, originHi.y, originHi.z, maxDistance)`
  * - Texel 1 : `(originLo.x, originLo.y, originLo.z, zMin)`
  * - Texel 2 : `(atlasU0, atlasV0, atlasUSpan, atlasVSpan)`
@@ -14,6 +14,7 @@
  * - Texel 7 : `(color.r, color.g, color.b, color.a)`
  * - Texel 8 : `(intersectionColor.r, g, b, intersectionWidth)`
  * - Texel 9 : `(pickColor.r, pickColor.g, pickColor.b, pickColor.a)`
+ * - Texel 10 : `(weight, falloffExponent, falloffRefDist, occludedTransmission)`
  *
  * `packedFlags` (entier stocké en float exact < 2^24) :
  * - bit 0 : `show` (1)
@@ -29,7 +30,7 @@ import { getNativeTextureHandle, getWebGl2Context } from "../cesiumAdapter.js";
 import { ATLAS_PROJECTION } from "../core/DetailedSensor.js";
 import { splitVec3 } from "./PrecisionRtcDf64.js";
 
-export const SENSOR_METADATA_TEXELS = 10;
+export const SENSOR_METADATA_TEXELS = 11;
 export const SENSOR_METADATA_FLOATS = SENSOR_METADATA_TEXELS * 4;
 
 export const METADATA_FLAG_SHOW = 1;
@@ -185,6 +186,19 @@ export class SensorMetadataTexture {
     d[base + 37] = pickColor ? pickColor.green : 0.0;
     d[base + 38] = pickColor ? pickColor.blue : 0.0;
     d[base + 39] = pickColor ? pickColor.alpha : 0.0;
+
+    // Texel 10 : generic scalar field parameters for WEIGHTED_MAX / WEIGHTED_SUM
+    d[base + 40] = Number.isFinite(sensor.weight) ? sensor.weight : 1.0;
+    d[base + 41] = Number.isFinite(sensor.falloffExponent)
+      ? Math.max(0.0, sensor.falloffExponent)
+      : 2.0;
+    d[base + 42] =
+      Number.isFinite(sensor.falloffRefDist) && sensor.falloffRefDist > 0.0
+        ? sensor.falloffRefDist
+        : 1.0;
+    d[base + 43] = Number.isFinite(sensor.occludedTransmission)
+      ? Math.max(0.0, sensor.occludedTransmission)
+      : 0.0;
 
     this._dirty = true;
   }

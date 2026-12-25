@@ -2,6 +2,27 @@
 
 All notable changes to **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) are documented here.
 
+## [2.7.0] — 2026-12-25
+
+### Added
+
+- **Generic Weighted Scalar Field Rendering (`RENDER_MODE.WEIGHTED_MAX`, `RENDER_MODE.WEIGHTED_SUM`, `FALLOFF_SCALE`)**:
+  - Added domain-agnostic scalar parameters (`weight`, `falloffExponent`, `falloffRefDist`, `occludedTransmission`) on `DetailedSensor`, `DetailedSensorGraphics`, `DetailedSensorVisualizer`, and CZML `openSensor_sensor`, packed into Texel 10 (`44` floats/sensor) of `SensorMetadataTexture`.
+  - Added `falloffScale` (`"power"` / `"log"`), `fieldMin`, `fieldMax`, `fieldThreshold`, and `belowThresholdColor` uniforms and accessors on `SensorDeferredStage` and `SensorManager`, plus interactive controls in `prototype/pylones.html`.
+- **Dense Network Scaling (`ScreenTileClusterer` & `SensorDeferredStage`)**:
+  - Made `maxSensorsPerTile` configurable up to `256` (injected at shader compile time via `buildDeferredFragmentShader()`) and sorted overlapping sensors by descending `weight` before per-tile truncation.
+- **Occlusion Kind Label Export (`OCCLUDED_BY_LABEL`)**:
+  - Re-exported `OCCLUDED_BY_LABEL` from `src/index.js` alongside `OCCLUDED_KIND` to map `queryVisibilityBatch().occludedKind` values to `"ellipsoid" | "entity" | "terrain" | "tiles3d" | null`.
+- **Large Terrain Grid Support (`TerrainGpuField`, `TerrainOcclusionRunner`, `SensorManager.attachHeightGrid`)**:
+  - Scaled default Hi-Z raymarching `maxSteps` to `max(512, 2 * max(width, height))` for `512×512` and `1024×1024` grids.
+  - Added `TerrainGpuField.prototype.updateHeightsInPlace()` (reused automatically by `attachHeightGrid()` when grid dimensions match) to update WebGL2/WebGPU terrain resources without reallocation.
+
+### Fixed
+
+- **WebGPU WGSL Compatibility (`src/gpu/shaders/occlusionTerrain.wgsl.js`)**: renamed reserved WGSL identifier `meta` to `levelMeta` so `backend: "auto"` / `"webgpu"` compiles cleanly on modern Chromium/Dawn.
+- **Async WebGPU Readback Race (`src/gpu/WebGpuToWebGl2Bridge.js`)**: safely skips stale `transferBuffer()` uploads when a sensor page has been freed or replaced while awaiting `readWebGpuBuffer()` (e.g. rapid `ViewshedGizmo` dragging).
+- **Weighted Field Threshold Guard (`src/render/SensorDeferredStage.js`)**: restricted `belowThresholdColor` fallback to `anyOccluded` / below-threshold pixels inside the sensor volume so `anyOutOfRange` no longer tints empty screen-tile bounding boxes.
+
 ## [2.6.0] — 2026-12-23
 
 ### Added

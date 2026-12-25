@@ -132,6 +132,11 @@ if (!Cesium) {
     renderMode: RENDER_MODE.FOOTPRINT,
     heatmapMax: 6,
     maxPagesPerFrame: 32,
+    maxSensorsPerTile: 128,
+    fieldMin: 0.0,
+    fieldMax: 2.0,
+    fieldThreshold: 0.05,
+    belowThresholdColor: [0.15, 0.15, 0.25, 0.45],
   });
   await manager.initializeGpu();
   backendBadgeEl.textContent = manager.getBackend().toUpperCase();
@@ -422,6 +427,10 @@ if (!Cesium) {
               intersectionColor: Color.CYAN,
               intersectionWidth: 2.5,
               attenuationRadius: 12000.0,
+              weight: 0.45 + (p.id % 3) * 0.2,
+              falloffExponent: 2.0,
+              falloffRefDist: 15000.0,
+              occludedTransmission: 0.0,
             })
           : new DetailedSensorGraphics({
               id: `sensor-${p.id}`,
@@ -435,6 +444,10 @@ if (!Cesium) {
               color,
               intersectionColor: Color.fromHsl(p.colorHue, 0.9, 0.65, 1.0),
               intersectionWidth: 2.0,
+              weight: 0.45 + (p.id % 3) * 0.2,
+              falloffExponent: 2.0,
+              falloffRefDist: 15000.0,
+              occludedTransmission: 0.0,
             });
 
       const entity = viewer.entities.add({

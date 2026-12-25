@@ -26,6 +26,19 @@ export const RENDER_MODE = Object.freeze({
   FOOTPRINT: "footprint",
   HEATMAP: "heatmap",
   VIEWSHED: "viewshed",
+  WEIGHTED_MAX: "weightedMax",
+  WEIGHTED_SUM: "weightedSum",
+});
+
+/**
+ * Generic scalar falloff law used by `WEIGHTED_MAX` and `WEIGHTED_SUM` modes.
+ *
+ * - `POWER`: `weight / (1 + (dist / refDist)^exponent)` with multiplicative `occludedTransmission` (`[0..1]`).
+ * - `LOG`: `weight - exponent * log10(max(dist, refDist) / refDist)` with subtractive `occludedTransmission` penalty when `> 0`.
+ */
+export const FALLOFF_SCALE = Object.freeze({
+  POWER: "power",
+  LOG: "log",
 });
 
 function renderModeToInt(mode) {
@@ -35,7 +48,17 @@ function renderModeToInt(mode) {
   if (mode === RENDER_MODE.VIEWSHED) {
     return 2;
   }
+  if (mode === RENDER_MODE.WEIGHTED_MAX) {
+    return 3;
+  }
+  if (mode === RENDER_MODE.WEIGHTED_SUM) {
+    return 4;
+  }
   return 0;
+}
+
+function falloffScaleToInt(scale) {
+  return scale === FALLOFF_SCALE.LOG ? 1 : 0;
 }
 
 export const SENSOR_DEFERRED_FRAG_GLSL = /* glsl */ `
@@ -62,6 +85,11 @@ uniform float u_pcfRadius;
 uniform vec4 u_viewshedVisibleColor;
 uniform vec4 u_viewshedOccludedColor;
 uniform vec4 u_viewshedOutOfRangeColor;
+uniform int u_falloffScale;
+uniform float u_fieldMin;
+uniform float u_fieldMax;
+uniform float u_fieldThreshold;
+uniform vec4 u_belowThresholdColor;
 
 in vec2 v_textureCoordinates;
 
@@ -172,8 +200,10 @@ void main() {
   bool anyOccluded = false;
   bool anyOutOfRange = false;
   float bestViewshedVis = -1.0;
+  bool anyWeighted = false;
+  float weightedAcc = (u_renderMode == 3) ? -1e30 : 0.0;
 
-  for (int k = 0; k < 64; k++) {
+  for (int k = 0; k < __MAX_SENSORS_PER_TILE__; k++) {
     if (k >= sensorCount) {
       break;
     }
@@ -283,6 +313,37 @@ void main() {
       bestViewshedVis = max(bestViewshedVis, visFactor);
     }
 
+    if (u_renderMode == 3 || u_renderMode == 4) {
+      vec4 t10 = texelFetch(u_metadataTex, ivec2(10, sIdx), 0); // weight, exp, refDist, occludedTransmission
+      float w = t10.x;
+      float expVal = max(0.0, t10.y);
+      float refDist = max(1e-3, t10.z);
+      float occTrans = max(0.0, t10.w);
+      if (visible || occTrans > 0.0) {
+        float safeDist = max(dist, 1e-3);
+        float contrib;
+        if (u_falloffScale == 1) {
+          float ratio = max(safeDist, refDist) / refDist;
+          contrib = w - expVal * (log(ratio) / 2.302585092994046);
+          if (!visible) {
+            contrib -= occTrans;
+          }
+        } else {
+          float denom = 1.0 + pow(safeDist / refDist, expVal);
+          contrib = w / max(denom, 1e-6);
+          if (!visible) {
+            contrib *= clamp(occTrans, 0.0, 1.0);
+          }
+        }
+        if (u_renderMode == 3) {
+          weightedAcc = anyWeighted ? max(weightedAcc, contrib) : contrib;
+        } else {
+          weightedAcc += contrib;
+        }
+        anyWeighted = true;
+      }
+    }
+
     if (u_renderMode == 0 && visible) {
       float attenR = t5.w;
       float atten = attenR > 0.0 ? 1.0 / (1.0 + pow(dist / attenR, 2.0)) : 1.0;
@@ -339,11 +400,52 @@ void main() {
         clamp(u_viewshedOutOfRangeColor.a, 0.0, 1.0)
       );
     }
+  } else if (u_renderMode == 3 || u_renderMode == 4) {
+    if (anyWeighted) {
+      if (weightedAcc < u_fieldThreshold) {
+        if (u_belowThresholdColor.a > 0.0) {
+          accumRgb = mix(
+            baseColor.rgb,
+            u_belowThresholdColor.rgb,
+            clamp(u_belowThresholdColor.a, 0.0, 1.0)
+          );
+        }
+      } else {
+        float span = max(u_fieldMax - u_fieldMin, 1e-6);
+        float norm = clamp((weightedAcc - u_fieldMin) / span, 0.0, 1.0);
+        vec3 heat = heatmapRamp(norm);
+        accumRgb = mix(baseColor.rgb, heat, 0.65);
+      }
+    } else if (anyOccluded && u_belowThresholdColor.a > 0.0) {
+      accumRgb = mix(
+        baseColor.rgb,
+        u_belowThresholdColor.rgb,
+        clamp(u_belowThresholdColor.a, 0.0, 1.0)
+      );
+    }
   }
 
   out_FragColor = vec4(accumRgb, baseColor.a);
 }
 `;
+
+/**
+ * Builds the deferred fragment shader with a compile-time loop bound matching
+ * `ScreenTileClusterer.maxSensorsPerTile` (clamped to `[1, 256]`).
+ *
+ * @param {number} [maxSensorsPerTile=64]
+ * @returns {string}
+ */
+export function buildDeferredFragmentShader(maxSensorsPerTile = 64) {
+  const cap = Math.max(
+    1,
+    Math.min(256, Math.floor(Number(maxSensorsPerTile) || 64)),
+  );
+  return SENSOR_DEFERRED_FRAG_GLSL.replace(
+    "__MAX_SENSORS_PER_TILE__",
+    String(cap),
+  );
+}
 
 /**
  * Passe `PostProcessStage` unique pour l'empreinte, le liseré, la heatmap et
@@ -415,8 +517,32 @@ export class SensorDeferredStage {
       options.viewshedOutOfRangeColor,
       [0.55, 0.55, 0.6, 0.0],
     );
+    this._falloffScale =
+      options.falloffScale === FALLOFF_SCALE.LOG
+        ? FALLOFF_SCALE.LOG
+        : FALLOFF_SCALE.POWER;
+    this._fieldMin = Number.isFinite(options.fieldMin)
+      ? Number(options.fieldMin)
+      : 0.0;
+    this._fieldMax = Number.isFinite(options.fieldMax)
+      ? Number(options.fieldMax)
+      : 1.0;
+    this._fieldThreshold = Number.isFinite(options.fieldThreshold)
+      ? Number(options.fieldThreshold)
+      : -1e30;
+    this._belowThresholdColor = this._toVec4(
+      options.belowThresholdColor,
+      [0.25, 0.25, 0.3, 0.0],
+    );
 
-    this._clusterer = new ScreenTileClusterer({ tileSize: options.tileSize });
+    const maxSensorsPerTile = Math.max(
+      1,
+      Math.min(256, Math.floor(Number(options.maxSensorsPerTile) || 64)),
+    );
+    this._clusterer = new ScreenTileClusterer({
+      tileSize: options.tileSize,
+      maxSensorsPerTile,
+    });
     this._cameraHi = new Cartesian3();
     this._cameraLo = new Cartesian3();
     this._viewportSize = new Cartesian2(1, 1);
@@ -480,7 +606,7 @@ export class SensorDeferredStage {
 
     this._stage = new PostProcessStage({
       name: options.name || "open_sensor_deferred_stage",
-      fragmentShader: SENSOR_DEFERRED_FRAG_GLSL,
+      fragmentShader: buildDeferredFragmentShader(maxSensorsPerTile),
       uniforms: {
         u_atlasTex: () => {
           ensureDummies();
@@ -516,6 +642,11 @@ export class SensorDeferredStage {
         u_viewshedVisibleColor: () => this._viewshedVisibleColor,
         u_viewshedOccludedColor: () => this._viewshedOccludedColor,
         u_viewshedOutOfRangeColor: () => this._viewshedOutOfRangeColor,
+        u_falloffScale: () => falloffScaleToInt(this._falloffScale),
+        u_fieldMin: () => this._fieldMin,
+        u_fieldMax: () => this._fieldMax,
+        u_fieldThreshold: () => this._fieldThreshold,
+        u_belowThresholdColor: () => this._belowThresholdColor,
       },
     });
     this._stage.enabled = false;
@@ -606,6 +737,62 @@ export class SensorDeferredStage {
       color,
       [0.9, 0.18, 0.18, 0.45],
       this._viewshedOccludedColor,
+    );
+    this._scene?.requestRender?.();
+  }
+
+  get falloffScale() {
+    return this._falloffScale;
+  }
+
+  set falloffScale(scale) {
+    this._falloffScale =
+      scale === FALLOFF_SCALE.LOG ? FALLOFF_SCALE.LOG : FALLOFF_SCALE.POWER;
+    this._scene?.requestRender?.();
+  }
+
+  get fieldMin() {
+    return this._fieldMin;
+  }
+
+  set fieldMin(val) {
+    if (Number.isFinite(val)) {
+      this._fieldMin = Number(val);
+      this._scene?.requestRender?.();
+    }
+  }
+
+  get fieldMax() {
+    return this._fieldMax;
+  }
+
+  set fieldMax(val) {
+    if (Number.isFinite(val)) {
+      this._fieldMax = Number(val);
+      this._scene?.requestRender?.();
+    }
+  }
+
+  get fieldThreshold() {
+    return this._fieldThreshold;
+  }
+
+  set fieldThreshold(val) {
+    if (Number.isFinite(val)) {
+      this._fieldThreshold = Number(val);
+      this._scene?.requestRender?.();
+    }
+  }
+
+  get belowThresholdColor() {
+    return this._belowThresholdColor;
+  }
+
+  set belowThresholdColor(color) {
+    this._belowThresholdColor = this._toVec4(
+      color,
+      [0.25, 0.25, 0.3, 0.0],
+      this._belowThresholdColor,
     );
     this._scene?.requestRender?.();
   }

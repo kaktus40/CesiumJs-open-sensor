@@ -125,6 +125,7 @@ await import("./Specs/V26Lot4PntsClockSpec.js");
 await import("./Specs/V26Lot5GizmoSpec.js");
 await import("./Specs/BacklogPmtilesGputilerSpec.js");
 await import("./Specs/BacklogLots567Spec.js");
+await import("./Specs/ZonesBlanchesTicketsSpec.js");
 
 for (const suite of suites) {
   currentTests = [];
