@@ -83,4 +83,10 @@ export {
 } from "./render/OpenViewshed.js";
 export { ViewshedGizmo } from "./render/ViewshedGizmo.js";
 export { OpenViewshedNetwork } from "./render/OpenViewshedNetwork.js";
+export {
+  OPEN_SENSOR_FIELD_CONTRACT_VERSION,
+  OPEN_SENSOR_FIELD_SAMPLE_GLSL,
+  OPEN_SENSOR_FIELD_SAMPLE_WGSL,
+  validateCustomFieldHook,
+} from "./render/FieldHookContract.js";
 export { FALLOFF_SCALE, RENDER_MODE } from "./render/SensorDeferredStage.js";

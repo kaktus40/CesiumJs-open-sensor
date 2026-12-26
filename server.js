@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildJsdoc } from "./scripts/build-jsdoc.mjs";
 
-const PORT = 5173;
+const PORT = Number(process.env.PORT) || 5173;
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const JSDOC_DIR = path.join(ROOT, "dist", "docs");
 

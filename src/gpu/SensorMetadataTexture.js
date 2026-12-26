@@ -38,6 +38,8 @@ export const METADATA_FLAG_SHOW = 1;
 export const METADATA_FLAG_SHOW_VOLUME = 2;
 export const METADATA_FLAG_SHOW_INTERSECTION = 4;
 export const METADATA_FLAG_OCTAHEDRAL = 8;
+export const METADATA_FLAG_GAIN_LUT = 16;
+export const METADATA_FLAG_GAIN_LUT_DB = 32;
 
 /**
  * Magasin compact de métadonnées senseurs synchronisable en `Cesium.Texture`
@@ -163,7 +165,9 @@ export class SensorMetadataTexture {
       (sensor.showIntersection ? METADATA_FLAG_SHOW_INTERSECTION : 0) |
       (sensor.projection === ATLAS_PROJECTION.OCTAHEDRAL
         ? METADATA_FLAG_OCTAHEDRAL
-        : 0);
+        : 0) |
+      (sensor.gainLut ? METADATA_FLAG_GAIN_LUT : 0) |
+      (sensor.gainLut?.mode === "db" ? METADATA_FLAG_GAIN_LUT_DB : 0);
 
     d[base + 24] = inv[2];
     d[base + 25] = inv[6];

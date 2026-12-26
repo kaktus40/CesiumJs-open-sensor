@@ -115,7 +115,7 @@ export class AsyncReadbackQueue {
     }
     const bucket = bySize.get(byteLength);
     if (bucket && bucket.length > 0) {
-      return bucket.pop();
+      return bucket.shift();
     }
     return device.createBuffer({
       size: byteLength,
@@ -228,7 +228,12 @@ export class AsyncReadbackQueue {
     }
     const bucket = bySize.get(byteLength);
     if (bucket && bucket.length > 0) {
-      return bucket.pop();
+      const reused = bucket.shift();
+      // Orphan the pooled PBO so ANGLE/Chromium resets its readback shadow copy.
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, reused);
+      gl.bufferData(gl.PIXEL_PACK_BUFFER, byteLength, gl.STREAM_READ);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      return reused;
     }
     const pbo = gl.createBuffer();
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo);

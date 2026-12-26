@@ -18,6 +18,7 @@
 
 import { getCesium } from "../cesium.js";
 import { ATLAS_ENCODING_GLSL } from "../gpu/AtlasEncoding.js";
+import { SAMPLE_GAIN_LUT_GLSL } from "../gpu/GainLutTexture.js";
 import { OCTAHEDRAL_GLSL } from "../gpu/OctahedralMapping.js";
 import { splitVec3 } from "../gpu/PrecisionRtcDf64.js";
 
@@ -26,6 +27,7 @@ in vec3 a_uvPart;
 
 uniform sampler2D u_atlasTex;
 uniform sampler2D u_metadataTex;
+uniform sampler2D u_gainLutTex;
 uniform vec3 u_cameraHi;
 uniform vec3 u_cameraLo;
 uniform float u_atlasTexelSize;
@@ -41,6 +43,7 @@ out float v_lobeGain;
 
 ${OCTAHEDRAL_GLSL}
 ${ATLAS_ENCODING_GLSL}
+${SAMPLE_GAIN_LUT_GLSL}
 
 void main() {
   int sIdx = gl_InstanceID;
@@ -218,6 +221,15 @@ void main() {
   } else {
     v_lobeGain = 1.0;
   }
+  if ((flags & 16) != 0) {
+    float azRad = atan(localDir.y, localDir.x);
+    float elRad = asin(clamp(localDir.z, -1.0, 1.0));
+    vec2 hv = sampleGainLutHV(sIdx, azRad, elRad);
+    float lutFactor = (flags & 32) != 0
+      ? clamp(pow(10.0, (hv.x + hv.y) * 0.1), 0.0, 1.0)
+      : clamp(hv.x * hv.y, 0.0, 1.0);
+    v_lobeGain *= lutFactor;
+  }
 
   vec3 pLocal = localDir * t;
 
@@ -371,6 +383,7 @@ export class InstancedSensorVolume {
 
     this._atlas = options.atlas;
     this._metadata = options.metadata;
+    this._gainLut = options.gainLut || null;
     this._getSensors =
       typeof options.getSensors === "function" ? options.getSensors : () => [];
     this._gridU = options.gridU || 128;
@@ -508,6 +521,9 @@ export class InstancedSensorVolume {
     const uniformMap = {
       u_atlasTex: () => this._atlas.getCesiumTexture(),
       u_metadataTex: () => this._metadata.getCesiumTexture(),
+      u_gainLutTex: () =>
+        this._gainLut?.getCesiumTexture?.() ||
+        this._metadata.getCesiumTexture(),
       u_cameraHi: () => this._cameraHi,
       u_cameraLo: () => this._cameraLo,
       u_atlasTexelSize: () => 1.0 / Math.max(1, this._atlas.size),

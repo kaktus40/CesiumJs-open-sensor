@@ -13,6 +13,7 @@
  */
 
 import { getCesium } from "../cesium.js";
+import { normalizeGainLut } from "../gpu/GainLutTexture.js";
 import { computeSensorVolumeFromAtlas } from "../queries/SensorVolumeCalculator.js";
 import { computeSensorBounds } from "./SensorBounds.js";
 import {
@@ -86,6 +87,7 @@ export class DetailedSensor {
    * @param {number} [options.falloffRefDist=1.0] Positive reference distance `r0` in meters for weighted field falloff.
    * @param {number} [options.occludedTransmission=0.0] Occluded transmission factor `[0..1]` (or additive log penalty when `falloffScale === "log"`); `0.0` means strict blocking.
    * @param {number} [options.angularFalloff=0.0] Smooth angular lobe roll-off exponent from beam center toward pattern edges (`0.0` = sharp `tex.inPattern` cutoff).
+   * @param {object} [options.gainLut] Optional continuous H/V angular gain LUT (`{horizontal, vertical, mode}`, `360`-sample `R32F` texture, identical across WebGPU, WebGL2, and CPU).
    * @param {"angular"|"octahedral"} [options.projection] Projection de page dans le Méga-Atlas (`"angular"` par défaut, `"octahedral"` pour 360° sans couture).
    */
   constructor(options = {}) {
@@ -172,6 +174,7 @@ export class DetailedSensor {
     this.angularFalloff = Number.isFinite(options.angularFalloff)
       ? Math.max(0.0, options.angularFalloff)
       : 0.0;
+    this.gainLut = normalizeGainLut(options.gainLut);
 
     this._version = 1;
     this._dirty = true;

@@ -18,8 +18,14 @@ import {
   getViewportDimensions,
 } from "../cesiumAdapter.js";
 import { ATLAS_ENCODING_GLSL } from "../gpu/AtlasEncoding.js";
+import { SAMPLE_GAIN_LUT_GLSL } from "../gpu/GainLutTexture.js";
 import { OCTAHEDRAL_GLSL } from "../gpu/OctahedralMapping.js";
 import { splitVec3 } from "../gpu/PrecisionRtcDf64.js";
+import {
+  DEFAULT_FIELD_EVALUATOR_GLSL,
+  OPEN_SENSOR_FIELD_SAMPLE_GLSL,
+  validateCustomFieldHook,
+} from "./FieldHookContract.js";
 import { ScreenTileClusterer } from "./ScreenTileClusterer.js";
 
 export const RENDER_MODE = Object.freeze({
@@ -70,6 +76,7 @@ uniform sampler2D u_metadataTex;
 uniform sampler2D u_tileMetaTex;
 uniform sampler2D u_tileIndicesTex;
 uniform sampler2D u_globeDepthTex;
+uniform sampler2D u_gainLutTex;
 
 uniform vec3 u_cameraHi;
 uniform vec3 u_cameraLo;
@@ -95,6 +102,8 @@ in vec2 v_textureCoordinates;
 
 ${OCTAHEDRAL_GLSL}
 ${ATLAS_ENCODING_GLSL}
+__OPEN_SENSOR_FIELD_CONTRACT__
+${SAMPLE_GAIN_LUT_GLSL}
 
 const float PI_VAL = 3.14159265358979323846;
 const float TWO_PI_VAL = 6.28318530717958647692;
@@ -335,22 +344,36 @@ void main() {
       float refDist = max(1e-3, t10.z);
       float occTrans = max(0.0, t10.w);
       if (visible || occTrans > 0.0) {
-        float safeDist = max(dist, 1e-3);
-        float contrib;
-        if (u_falloffScale == 1) {
-          float ratio = max(safeDist, refDist) / refDist;
-          contrib = w - expVal * (log(ratio) / 2.302585092994046);
-          if (angularFalloff > 0.0) {
-            contrib += 10.0 * angularFalloff * (log(max(lobeEdge, 1e-4)) / 2.302585092994046);
-          }
-          if (!visible) {
-            contrib -= occTrans;
-          }
-        } else {
-          float denom = 1.0 + pow(safeDist / refDist, expVal);
-          contrib = (w * lobeGain) / max(denom, 1e-6);
-          if (!visible) {
-            contrib *= clamp(occTrans, 0.0, 1.0);
+        OpenSensorFieldSample fieldSample;
+        fieldSample.dist = dist;
+        fieldSample.maxDist = maxDist;
+        fieldSample.localDir = localDir;
+        fieldSample.localUv = isOctahedral
+          ? vec2(
+              0.5 + 0.5 * (acos(clamp(localDir.z, -1.0, 1.0)) / 3.141592653589793),
+              0.5
+            )
+          : localUv;
+        fieldSample.azimuthRad = atan(localDir.y, localDir.x);
+        fieldSample.elevationRad = asin(clamp(localDir.z, -1.0, 1.0));
+        fieldSample.visible = visible;
+        fieldSample.occludedKind = tex.occludedKind;
+        fieldSample.occluderDist = tex.distance;
+        fieldSample.weight = w;
+        fieldSample.falloffExponent = expVal;
+        fieldSample.falloffRefDist = refDist;
+        fieldSample.occludedTransmission = occTrans;
+        fieldSample.angularFalloff = angularFalloff;
+        fieldSample.falloffScale = u_falloffScale;
+        float contrib = evaluateCustomField(fieldSample);
+        if ((flags & 16) != 0) {
+          vec2 hv = sampleGainLutHV(sIdx, fieldSample.azimuthRad, fieldSample.elevationRad);
+          if ((flags & 32) != 0) {
+            float dbSum = hv.x + hv.y;
+            contrib = (u_falloffScale == 1) ? (contrib + dbSum) : (contrib * pow(10.0, dbSum * 0.1));
+          } else {
+            float linProd = max(0.0, hv.x * hv.y);
+            contrib = (u_falloffScale == 1) ? (contrib + 10.0 * (log(max(linProd, 1e-6)) / 2.302585092994046)) : (contrib * linProd);
           }
         }
         if (u_renderMode == 3) {
@@ -454,15 +477,22 @@ void main() {
  * @param {number} [maxSensorsPerTile=64]
  * @returns {string}
  */
-export function buildDeferredFragmentShader(maxSensorsPerTile = 64) {
+export function buildDeferredFragmentShader(
+  maxSensorsPerTile = 64,
+  customField = null,
+) {
   const cap = Math.max(
     1,
     Math.min(256, Math.floor(Number(maxSensorsPerTile) || 64)),
   );
+  const validated = validateCustomFieldHook(customField);
+  const contractBlock = `${OPEN_SENSOR_FIELD_SAMPLE_GLSL}\n${
+    validated ? validated.glsl : DEFAULT_FIELD_EVALUATOR_GLSL
+  }`;
   return SENSOR_DEFERRED_FRAG_GLSL.replace(
     "__MAX_SENSORS_PER_TILE__",
     String(cap),
-  );
+  ).replace("__OPEN_SENSOR_FIELD_CONTRACT__", contractBlock);
 }
 
 /**
@@ -552,6 +582,8 @@ export class SensorDeferredStage {
       options.belowThresholdColor,
       [0.25, 0.25, 0.3, 0.0],
     );
+    this._customField = validateCustomFieldHook(options.customField);
+    this._gainLut = options.gainLut || null;
 
     const maxSensorsPerTile = Math.max(
       1,
@@ -624,7 +656,10 @@ export class SensorDeferredStage {
 
     this._stage = new PostProcessStage({
       name: options.name || "open_sensor_deferred_stage",
-      fragmentShader: buildDeferredFragmentShader(maxSensorsPerTile),
+      fragmentShader: buildDeferredFragmentShader(
+        maxSensorsPerTile,
+        this._customField,
+      ),
       uniforms: {
         u_atlasTex: () => {
           ensureDummies();
@@ -645,6 +680,10 @@ export class SensorDeferredStage {
         u_globeDepthTex: () => {
           ensureDummies();
           return getGlobeDepthTexture(this._scene) || this._dummyRgba8;
+        },
+        u_gainLutTex: () => {
+          ensureDummies();
+          return this._gainLut?.getCesiumTexture?.() || this._dummyRgba32f;
         },
         u_cameraHi: () => this._cameraHi,
         u_cameraLo: () => this._cameraLo,

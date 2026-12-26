@@ -14,6 +14,7 @@
  */
 
 import { getCesium } from "../cesium.js";
+import { normalizeGainLut } from "../gpu/GainLutTexture.js";
 import { DetailedSensor, SENSOR_TYPE } from "../core/DetailedSensor.js";
 import { SensorManager } from "../core/SensorManager.js";
 import { createSensorPattern } from "../core/SensorPattern.js";
@@ -159,6 +160,7 @@ function buildSensorFromSpec(spec, modelMatrix) {
     falloffRefDist: spec.falloffRefDist,
     occludedTransmission: spec.occludedTransmission,
     angularFalloff: spec.angularFalloff,
+    gainLut: spec.gainLut,
     show: spec.show,
     showVolume: spec.showVolume,
     showIntersection: spec.showIntersection,
@@ -795,6 +797,7 @@ export class DetailedSensorVisualizer {
         0.0,
       ),
       angularFalloff: readPropertyValue(graphics.angularFalloff, time, 0.0),
+      gainLut: readPropertyValue(graphics.gainLut, time, null),
       show:
         entity.isShowing !== false &&
         readPropertyValue(graphics.show, time, true) !== false,
@@ -899,6 +902,13 @@ export class DetailedSensorVisualizer {
     if (sensor.angularFalloff !== angFalloff) {
       sensor.angularFalloff = angFalloff;
       metadataDirty = true;
+    }
+    if (spec.gainLut !== undefined) {
+      const nextLut = normalizeGainLut(spec.gainLut);
+      if (Boolean(nextLut) !== Boolean(sensor.gainLut) || nextLut) {
+        sensor.gainLut = nextLut;
+        metadataDirty = true;
+      }
     }
     if (sensor.lod !== spec.lod) {
       sensor.lod = spec.lod;

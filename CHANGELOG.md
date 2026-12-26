@@ -2,6 +2,19 @@
 
 All notable changes to **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) are documented here.
 
+## [2.8.0] — 2026-12-26
+
+### Added
+
+- **Offscreen Regular-Grid Evaluator (`SensorManager.evaluateScalarFieldGrid`)**:
+  - Evaluates `weightedMax`, `weightedSum`, and `coverageCount` over any geographic `bounds` using WebGPU Compute, WebGL2 `RGBA32F` FBO (`AsyncReadbackQueue`), or CPU fallback, with `RTC`/`DF64` geodetic delta precision (`geodeticDeltaRtc`), bilinear terrain interpolation, version-cached atlas readback, isolated WebGL2 state save/restore, and cached shader pipelines/FBOs.
+- **Playwright WebGPU + WebGL2 Parity & Prototype E2E Suite (`tests/e2e/l9-webgpu-and-field-eval.spec.js`)**:
+  - Enabled WebGPU + WebGL2 in Chromium E2E (`tests/e2e/playwright.config.js`, configurable `PORT` in `server.js`) and added Lot L9 verifying WebGPU/WebGL2/CPU `evaluateScalarFieldGrid` parity at `45° N`, Cesium `Viewer` weighted+LUT rendering, `pylones.html` Eval Grid / Gain LUT, `catalog.html`, and `pmtiles-los.html`.
+- **Shared 1D/H+V Angular Gain LUT (`GainLutTexture` & `DetailedSensor.gainLut`)**:
+  - Lazy-allocated `360`-sample `R32F` texture (`linear` or `db` mode) with identical 2-tap linear interpolation across `SensorDeferredStage`, `InstancedSensorVolume`, `evaluateScalarFieldGrid()`, WebGPU, WebGL2, and CPU.
+- **Symmetric GLSL + WGSL `customField` Contract (`FieldHookContract.js`)**:
+  - Enforces providing both `glsl` and `wgsl` implementations of `evaluateCustomField(OpenSensorFieldSample)` (contract v1) so `backend: "auto"` stays identical across backends.
+
 ## [2.7.1] — 2026-12-25
 
 ### Added

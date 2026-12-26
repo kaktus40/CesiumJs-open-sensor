@@ -377,6 +377,36 @@ export class SensorVisibilityAtlas {
   }
 
   /**
+   * Assembles a full `size × size × 4` RGBA8 CPU mirror from allocated pages
+   * when `keepCpuMirror` is enabled, or returns `null` otherwise.
+   *
+   * @returns {Uint8Array|null}
+   */
+  getCpuMirrorBytes() {
+    if (!this._keepCpuMirror) {
+      return null;
+    }
+    const size = this.size;
+    const totalBytes = size * size * 4;
+    if (!this._fullCpuMirror || this._fullCpuMirror.byteLength !== totalBytes) {
+      this._fullCpuMirror = new Uint8Array(totalBytes);
+    }
+    this._fullCpuMirror.fill(0);
+    for (const page of this._pages.values()) {
+      if (!page.cpuMirror) continue;
+      for (let row = 0; row < page.height; row++) {
+        const srcOff = row * page.width * 4;
+        const dstOff = ((page.y + row) * size + page.x) * 4;
+        this._fullCpuMirror.set(
+          page.cpuMirror.subarray(srcOff, srcOff + page.width * 4),
+          dstOff,
+        );
+      }
+    }
+    return this._fullCpuMirror;
+  }
+
+  /**
    * Téléverse une source image/canvas (ex. `OffscreenCanvas` WebGPU) dans la
    * sous-région de la page via `gl.texSubImage2D` (chemin GPU-to-GPU).
    *

@@ -156,4 +156,58 @@ describe("Lot L7 — DetailedSensorVisualizer (in-place updates, multi-manager &
 
     viz.destroy();
   });
+
+  it("forwards and updates angularFalloff and gainLut in place", () => {
+    const { Cartesian3, ConstantPositionProperty, JulianDate } = getCesium();
+    const now = JulianDate.now();
+    const entity = {
+      id: "lut-entity",
+      isShowing: true,
+      position: new ConstantPositionProperty(
+        Cartesian3.fromDegrees(6.0, 45.0, 500),
+      ),
+      detailedSensor: new DetailedSensorGraphics({
+        id: "lut-sensor",
+        type: "conic",
+        outerHalfAngle: 0.4,
+        zMax: 5000,
+        angularFalloff: 1.5,
+        gainLut: {
+          horizontal: [1.0, 0.5],
+          vertical: [1.0, 0.5],
+          mode: "linear",
+        },
+      }),
+    };
+
+    const collection = createFakeEntityCollection([entity]);
+    const viz = new DetailedSensorVisualizer(null, collection, {
+      atlasSize: 512,
+    });
+    viz.update(now);
+
+    const sensor = viz.getSensorForEntity(entity);
+    assert.ok(sensor !== null);
+    assert.equal(sensor.angularFalloff, 1.5);
+    assert.ok(sensor.gainLut !== null);
+    assert.equal(sensor.gainLut.mode, "linear");
+
+    entity.detailedSensor.angularFalloff = 2.25;
+    entity.detailedSensor.gainLut = {
+      horizontal: [0, -3],
+      vertical: [0, -6],
+      mode: "db",
+    };
+    viz.update(now);
+
+    assert.equal(viz.createdSensorCount, 1);
+    assert.equal(sensor.angularFalloff, 2.25);
+    assert.equal(sensor.gainLut.mode, "db");
+
+    entity.detailedSensor.gainLut = null;
+    viz.update(now);
+    assert.equal(sensor.gainLut, null);
+
+    viz.destroy();
+  });
 });

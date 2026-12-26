@@ -15,6 +15,9 @@ import {
   LineOfSightAnalysis,
   OCCLUDED_BY_LABEL,
   OCCLUDED_KIND,
+  OPEN_SENSOR_FIELD_CONTRACT_VERSION,
+  OPEN_SENSOR_FIELD_SAMPLE_GLSL,
+  OPEN_SENSOR_FIELD_SAMPLE_WGSL,
   OccluderRegistry,
   OpenViewshed,
   OpenViewshedNetwork,
@@ -83,11 +86,19 @@ async function verifyPublicApiTypes(): Promise<{
     falloffRefDist: 100.0,
     occludedTransmission: 0.1,
     angularFalloff: 1.5,
+    gainLut: {
+      horizontal: [1.0, 0.5, 1.0],
+      vertical: [0.2, 1.0, 0.2],
+      mode: "linear",
+    },
   });
   void FALLOFF_SCALE.LOG;
   void RENDER_MODE.WEIGHTED_MAX;
   void RENDER_MODE.WEIGHTED_SUM;
   void OCCLUDED_BY_LABEL[OCCLUDED_KIND.TERRAIN];
+  void OPEN_SENSOR_FIELD_CONTRACT_VERSION;
+  void OPEN_SENSOR_FIELD_SAMPLE_GLSL;
+  void OPEN_SENSOR_FIELD_SAMPLE_WGSL;
   const sRect = DetailedSensor.rectangular({
     xHalfAngle: 0.3,
     yHalfAngle: 0.2,

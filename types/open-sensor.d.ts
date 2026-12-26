@@ -117,6 +117,7 @@ export interface CommonSensorOptions {
   falloffRefDist?: number;
   occludedTransmission?: number;
   angularFalloff?: number;
+  gainLut?: GainLutDescriptor | null;
   projection?: AtlasProjection;
   show?: boolean;
   showVolume?: boolean;
@@ -432,6 +433,7 @@ export interface SensorManagerOptions {
   fieldThreshold?: number;
   belowThresholdColor?: ColorLike | [number, number, number, number];
   maxSensorsPerTile?: number;
+  customField?: CustomFieldHook | null;
   maxPagesPerFrame?: number;
   show?: boolean;
   showVolumes?: boolean;
@@ -617,6 +619,77 @@ export declare const FALLOFF_SCALE: Readonly<{
   LOG: "log";
 }>;
 
+export interface GainLutDescriptor {
+  horizontal?: ArrayLike<number>;
+  vertical?: ArrayLike<number>;
+  mode?: "linear" | "db";
+}
+
+export interface NormalizedGainLut {
+  horizontal: Float32Array;
+  vertical: Float32Array;
+  mode: "linear" | "db";
+}
+
+export interface OpenSensorFieldSample {
+  dist: number;
+  maxDist: number;
+  localDir: [number, number, number];
+  localUv: [number, number];
+  azimuthRad: number;
+  elevationRad: number;
+  visible: boolean;
+  occludedKind: OccludedKind;
+  occluderDist: number;
+  weight: number;
+  falloffExponent: number;
+  falloffRefDist: number;
+  occludedTransmission: number;
+  angularFalloff: number;
+  falloffScale: 0 | 1;
+}
+
+export interface CustomFieldHook {
+  glsl: string;
+  wgsl: string;
+  cpu?: (sample: OpenSensorFieldSample) => number;
+}
+
+export interface ScalarFieldGridOptions {
+  bounds: RectangleLike;
+  units?: "degrees" | "radians";
+  width?: number;
+  height?: number;
+  heightAboveGroundM?: number;
+  mode?: "weightedMax" | "weightedSum" | "coverageCount";
+  falloffScale?: FalloffScale;
+  customField?: CustomFieldHook | null;
+  forceBackend?: GpuBackendLevel;
+  flushDirty?: boolean;
+  time?: unknown;
+  outValues?: Float32Array;
+}
+
+export interface ScalarFieldGridResult {
+  values: Float32Array;
+  width: number;
+  height: number;
+  bounds: RectangleLike;
+  mode: string;
+  coveredCount: number;
+  occludedCount: number;
+  outOfRangeCount: number;
+  backend: GpuBackendLevel;
+  durationMs: number;
+}
+
+export declare const OPEN_SENSOR_FIELD_CONTRACT_VERSION: number;
+export declare const OPEN_SENSOR_FIELD_SAMPLE_GLSL: string;
+export declare const OPEN_SENSOR_FIELD_SAMPLE_WGSL: string;
+export declare function validateCustomFieldHook(
+  customField?: CustomFieldHook | null,
+): CustomFieldHook | null;
+
 export declare const OCCLUDED_BY_LABEL: Readonly<
   Record<OccludedKind, OccludedByLabel | null>
 >;
@@ -660,6 +733,7 @@ export declare class DetailedSensor {
   falloffRefDist: number;
   occludedTransmission: number;
   angularFalloff: number;
+  gainLut: NormalizedGainLut | null;
   show: boolean;
   showVolume: boolean;
   showIntersection: boolean;
@@ -922,6 +996,9 @@ export declare class SensorManager {
     radius?: number;
   }): void;
   updateDirtyPages(options?: UpdateDirtyPagesOptions): Promise<number>;
+  evaluateScalarFieldGrid(
+    options: ScalarFieldGridOptions,
+  ): Promise<ScalarFieldGridResult>;
   queryVisibilityBatch(
     targets: VisibilityTarget[],
     options?: VisibilityBatchOptions,

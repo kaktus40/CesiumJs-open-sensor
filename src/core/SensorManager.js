@@ -15,6 +15,7 @@ import { getCesium } from "../cesium.js";
 import { getNativeTextureHandle, getWebGl2Context } from "../cesiumAdapter.js";
 import { AsyncReadbackQueue } from "../gpu/AsyncReadback.js";
 import { EntityOcclusionRunner } from "../gpu/EntityOcclusionRunner.js";
+import { GainLutTexture } from "../gpu/GainLutTexture.js";
 import {
   GPU_BACKEND_LEVEL,
   GpuDeviceManager,
@@ -38,8 +39,10 @@ import {
   GpuVisibilityQuery,
   OCCLUDED_BY_LABEL,
 } from "../queries/GpuVisibilityQuery.js";
+import { evaluateScalarFieldGridOnManager } from "../queries/ScalarFieldGrid.js";
 import { computeSensorVolumeFromAtlas } from "../queries/SensorVolumeCalculator.js";
 import { analyzeShadowZonesOnManager } from "../queries/ShadowZoneAnalyzer.js";
+import { validateCustomFieldHook } from "../render/FieldHookContract.js";
 import { InstancedSensorVolume } from "../render/InstancedSensorVolume.js";
 import {
   RENDER_MODE,
@@ -122,6 +125,9 @@ export class SensorManager {
       this._scene?.requestRender?.();
     };
     this._readback = new AsyncReadbackQueue({ requestRender });
+    this._gainLut = new GainLutTexture({
+      initialCapacity: options.initialCapacity,
+    });
 
     this._entityRunner = new EntityOcclusionRunner({
       atlas: this._atlas,
@@ -167,6 +173,7 @@ export class SensorManager {
     this._flushing = false;
     this._updateChain = Promise.resolve();
     this._destroyed = false;
+    this._customField = validateCustomFieldHook(options.customField);
 
     if (this._scene) {
       this._deferredStage = new SensorDeferredStage({
@@ -188,10 +195,13 @@ export class SensorManager {
         fieldThreshold: options.fieldThreshold,
         belowThresholdColor: options.belowThresholdColor,
         maxSensorsPerTile: options.maxSensorsPerTile,
+        customField: this._customField,
+        gainLut: this._gainLut,
       });
       this._instancedVolume = new InstancedSensorVolume({
         atlas: this._atlas,
         metadata: this._metadata,
+        gainLut: this._gainLut,
         getSensors: () => this._sensors,
         show: this._show && this._showVolumes,
       });
@@ -1054,8 +1064,10 @@ export class SensorManager {
       };
     }
     this._metadata.packAll(entries);
+    this._gainLut.packAll(this._sensors);
     if (this._context) {
       this._metadata.syncToCesiumContext(this._context);
+      this._gainLut.syncToCesiumContext(this._context);
     }
   }
 
@@ -1217,6 +1229,31 @@ export class SensorManager {
       terrainField: this._terrainField,
       ellipsoid: this._ellipsoidOcclusion,
     });
+  }
+
+  /**
+   * Evaluates a regular geographic scalar-field grid (`weightedMax`,
+   * `weightedSum`, or `coverageCount`) directly on GPU (WebGPU Compute or
+   * WebGL2 `RGBA32F` FBO) or CPU fallback, returning a `Float32Array` without
+   * coupling to the camera frustum.
+   *
+   * @param {object} options
+   * @param {{west: number, south: number, east: number, north: number}} options.bounds Grid bounds in degrees (or radians if `units: "radians"`).
+   * @param {number} [options.width=256] Grid width in cells.
+   * @param {number} [options.height=256] Grid height in cells.
+   * @param {number} [options.heightAboveGroundM=1.5] Height offset above terrain (m).
+   * @param {"weightedMax"|"weightedSum"|"coverageCount"} [options.mode="weightedMax"] Aggregation mode.
+   * @param {"power"|"log"} [options.falloffScale] Optional falloff scale override.
+   * @param {{glsl: string, wgsl: string, cpu: Function}} [options.customField] Optional symmetric GLSL+WGSL field hook.
+   * @param {"webgpu"|"webgl2"|"cpu"} [options.forceBackend] Optional backend override.
+   * @param {Float32Array} [options.outValues] Optional reusable output array of length `width * height`.
+   * @returns {Promise<{values: Float32Array, width: number, height: number, bounds: object, mode: string, coveredCount: number, occludedCount: number, outOfRangeCount: number, backend: string, durationMs: number}>}
+   */
+  async evaluateScalarFieldGrid(options = {}) {
+    if (this._destroyed) {
+      throw new Error("SensorManager is destroyed.");
+    }
+    return evaluateScalarFieldGridOnManager(this, options);
   }
 
   /**
@@ -1413,6 +1450,9 @@ export class SensorManager {
     this._tiles3d.destroy();
     this._terrainField?.destroy();
     this._registry.destroy();
+    this._gridEvalCache?.destroy?.();
+    this._gridEvalCache = null;
+    this._gainLut.destroy();
     this._metadata.destroy();
     this._atlas.destroy();
     this._readback.destroy();

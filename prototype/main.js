@@ -75,6 +75,22 @@ if (!Cesium) {
   const angularFalloffToggle = document.getElementById(
     "angular-falloff-toggle",
   );
+  const gainLutToggle = document.getElementById("gain-lut-toggle");
+  const evalGridBtn = document.getElementById("btn-eval-grid");
+
+  // Sample H/V gain LUT for conic beams (+Z boresight = +90 deg elevation):
+  // strong azimuthal lobes + roll-off away from boresight (+90 deg).
+  const sample3gppGainLut = {
+    horizontal: Array.from({ length: 360 }, (_, deg) => {
+      const rad = (deg * Math.PI) / 180;
+      return 0.1 + 0.9 * Math.pow(Math.cos(rad), 2);
+    }),
+    vertical: Array.from({ length: 181 }, (_, idx) => {
+      const el = idx - 90;
+      return Math.max(0.05, Math.exp(-0.5 * ((90 - el) / 18) ** 2));
+    }),
+    mode: "linear",
+  };
   const backendSelect = document.getElementById("backend-select");
   const pylonInput = document.getElementById("pylon-count");
   const regenerateBtn = document.getElementById("btn-regenerate");
@@ -435,6 +451,7 @@ if (!Cesium) {
               falloffRefDist: 15000.0,
               occludedTransmission: 0.0,
               angularFalloff: angularFalloffToggle?.checked ? 1.5 : 0.0,
+              gainLut: gainLutToggle?.checked ? sample3gppGainLut : null,
             })
           : new DetailedSensorGraphics({
               id: `sensor-${p.id}`,
@@ -453,6 +470,7 @@ if (!Cesium) {
               falloffRefDist: 15000.0,
               occludedTransmission: 0.0,
               angularFalloff: angularFalloffToggle?.checked ? 1.5 : 0.0,
+              gainLut: gainLutToggle?.checked ? sample3gppGainLut : null,
             });
 
       const entity = viewer.entities.add({
@@ -691,6 +709,40 @@ if (!Cesium) {
       }
       manager._syncMetadata?.();
       viewer.scene.requestRender();
+    });
+  }
+  if (gainLutToggle) {
+    gainLutToggle.addEventListener("change", () => {
+      const nextLut = gainLutToggle.checked ? sample3gppGainLut : null;
+      for (const entity of viewer.entities.values) {
+        if (entity.detailedSensor) {
+          entity.detailedSensor.gainLut = nextLut;
+        }
+      }
+      visualizer.update(JulianDate.now());
+      manager._syncMetadata?.();
+      viewer.scene.requestRender();
+    });
+  }
+  if (evalGridBtn) {
+    evalGridBtn.addEventListener("click", async () => {
+      const res = await manager.evaluateScalarFieldGrid({
+        bounds: { west: 5.7, south: 44.7, east: 6.7, north: 45.3 },
+        width: 128,
+        height: 128,
+        heightAboveGroundM: 2.0,
+        mode:
+          manager.renderMode === RENDER_MODE.WEIGHTED_SUM
+            ? RENDER_MODE.WEIGHTED_SUM
+            : RENDER_MODE.WEIGHTED_MAX,
+      });
+      const total = res.width * res.height;
+      const whitePct = ((1 - res.coveredCount / total) * 100).toFixed(1);
+      gpuLatencyEl.textContent = `grid ${res.durationMs.toFixed(2)} ms`;
+      queryResultsEl.innerHTML =
+        `<div class="result-title">Eval Grid 128x128 (${res.backend.toUpperCase()}) · ${res.durationMs.toFixed(2)} ms</div>` +
+        `<div>Covered: <strong>${res.coveredCount}/${total}</strong> · White-zone: <strong>${whitePct}%</strong></div>` +
+        `<div class="muted">Occluded: ${res.occludedCount} · Out of range: ${res.outOfRangeCount}</div>`;
     });
   }
   if (backendSelect) {

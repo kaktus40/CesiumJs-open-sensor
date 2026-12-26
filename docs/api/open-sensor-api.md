@@ -1,4 +1,4 @@
-# Référence API publique — `cesiumjs-open-sensor` v2.7.1 (`GPGPU-First`)
+# Référence API publique — `cesiumjs-open-sensor` v2.8.0 (`GPGPU-First`)
 
 Installation :
 
@@ -122,7 +122,37 @@ await manager.setBackend("webgl2");
 
 - `manager.add(sensor)` / `manager.remove(sensor)` / `manager.has(sensor)` / `manager.getSensors()` / `manager.count`.
 - `manager.show`, `manager.showVolumes`, `manager.showFootprints`, `manager.renderMode`, `manager.heatmapMax`, `manager.ellipsoidOcclusion`.
-- Weighted scalar field controls (`RENDER_MODE.WEIGHTED_MAX` / `RENDER_MODE.WEIGHTED_SUM`): `manager.falloffScale` (`FALLOFF_SCALE.POWER` | `FALLOFF_SCALE.LOG`), `manager.fieldMin`, `manager.fieldMax`, `manager.fieldThreshold`, `manager.belowThresholdColor`, paired with per-sensor `weight`, `falloffExponent`, `falloffRefDist`, `occludedTransmission` (`0.0` = strict blocking), and `angularFalloff` (`0.0` = sharp `tex.inPattern` cutoff, `> 0` = smooth lobe roll-off from beam center toward pattern edges).
+- Weighted scalar field controls (`RENDER_MODE.WEIGHTED_MAX` / `RENDER_MODE.WEIGHTED_SUM`): `manager.falloffScale` (`FALLOFF_SCALE.POWER` | `FALLOFF_SCALE.LOG`), `manager.fieldMin`, `manager.fieldMax`, `manager.fieldThreshold`, `manager.belowThresholdColor`, paired with per-sensor `weight`, `falloffExponent`, `falloffRefDist`, `occludedTransmission` (`0.0` = strict blocking), `angularFalloff` (`0.0` = sharp `tex.inPattern` cutoff, `> 0` = smooth lobe roll-off from beam center toward pattern edges), and **`gainLut`** (`{ horizontal, vertical, mode: "linear" | "db" }`, `360`-sample `R32F` H/V gain LUT for continuous 3GPP/antenna patterns without custom shaders).
+- **Offscreen grid evaluation (`manager.evaluateScalarFieldGrid`)**: evaluates `bounds` (`{ west, south, east, north }` degrees), `width`, `height`, `heightAboveGroundM`, and `mode` (`"weightedMax" | "weightedSum" | "coverageCount"`) on WebGPU Compute, WebGL2 `RGBA32F` FBO, or CPU fallback, returning `{ values: Float32Array, coveredCount, occludedCount, outOfRangeCount, backend, durationMs }`.
+- **Symmetric GLSL + WGSL `customField` hook (`OPEN_SENSOR_FIELD_CONTRACT_VERSION = 1`)**: when passing `customField` to `SensorManager` or `evaluateScalarFieldGrid()`, **both** `glsl` (`float evaluateCustomField(OpenSensorFieldSample s)`) and `wgsl` (`fn evaluateCustomField(s: OpenSensorFieldSample) -> f32`) are required (plus optional `cpu(s)`) to preserve `backend: "auto"` parity. `OpenSensorFieldSample` exposes `dist`, `maxDist`, `localDir`, `localUv`, `azimuthRad`, `elevationRad`, `visible`, `occludedKind`, `occluderDist`, `weight`, `falloffExponent`, `falloffRefDist`, `occludedTransmission`, `angularFalloff`, and `falloffScale`.
+
+```js
+// 1. Continuous 3GPP H/V gain LUT on any DetailedSensor / DetailedSensorGraphics
+const antenna = DetailedSensor.omni({
+  modelMatrix,
+  verticalHalfAngle: Math.PI * 0.45,
+  zMax: 15000,
+  weight: 43, // e.g. baseline EIRP in dBm when falloffScale === FALLOFF_SCALE.LOG
+  falloffExponent: 20,
+  falloffRefDist: 1000,
+  gainLut: {
+    horizontal: my360AzimuthDbArray,
+    vertical: my181ElevationDbArray,
+    mode: "db", // or "linear"
+  },
+});
+
+// 2. Offscreen GPU grid evaluation + Float32Array readback
+const grid = await manager.evaluateScalarFieldGrid({
+  bounds: { west: 5.7, south: 44.7, east: 6.7, north: 45.3 },
+  width: 256,
+  height: 256,
+  heightAboveGroundM: 1.5,
+  mode: RENDER_MODE.WEIGHTED_MAX,
+});
+const whiteZonePct = (1 - grid.coveredCount / (grid.width * grid.height)) * 100;
+```
+
 - `OCCLUDED_BY_LABEL[res.occludedKind[i]]`: maps each `OCCLUDED_KIND` value from `queryVisibilityBatch()` (`0..4`) to `null | "ellipsoid" | "entity" | "terrain" | "tiles3d"`.
 - `manager.getBackend()` → `"webgpu" | "webgl2" | "cpu"`.
 - `manager.getStats()` → `{ backend, sensorCount, dirtyPages, occluderCount, tiles3d, hasTerrain }`.

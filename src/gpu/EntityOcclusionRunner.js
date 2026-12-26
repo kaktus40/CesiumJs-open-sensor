@@ -276,9 +276,18 @@ export class EntityOcclusionRunner {
   }
 
   _ensureWebGpu(device) {
-    if (this._gpuPipeline) {
+    if (this._gpuDevice === device && this._gpuPipeline) {
       return;
     }
+    this._gpuParamsBuf?.destroy?.();
+    this._gpuNodesBuf?.destroy?.();
+    this._gpuPrimsBuf?.destroy?.();
+    this._gpuOutBuf?.destroy?.();
+    this._bridge?.destroy?.();
+    this._gpuOutBuf = null;
+    this._gpuOutSize = 0;
+    this._gpuDevice = device;
+
     const module = device.createShaderModule({ code: OCCLUSION_ENTITIES_WGSL });
     this._gpuPipeline = device.createComputePipeline({
       layout: "auto",
@@ -288,12 +297,10 @@ export class EntityOcclusionRunner {
       size: 13 * 16, // 13 vec4 = 208 octets
       usage: GPU_USAGE_UNIFORM | GPU_USAGE_COPY_DST,
     });
-    if (!this._bridge) {
-      this._bridge = new WebGpuToWebGl2Bridge({
-        device,
-        atlas: this._atlas,
-      });
-    }
+    this._bridge = new WebGpuToWebGl2Bridge({
+      device,
+      atlas: this._atlas,
+    });
     this._uploadLbvhWebGpu(device, this._lbvh);
   }
 

@@ -1,0 +1,420 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototypes", () => {
+  test("verifies WebGPU + WebGL2 browser capabilities and GpuDeviceManager WebGPU init", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    const caps = await page.evaluate(async () => {
+      const { GpuDeviceManager } = await import("/src/gpu/GpuDeviceManager.js");
+      const canvas = document.createElement("canvas");
+      const hasWebGl2 = !!canvas.getContext("webgl2");
+      const hasNavigatorGpu = !!navigator.gpu;
+      const adapter = hasNavigatorGpu
+        ? await navigator.gpu.requestAdapter()
+        : null;
+      const webgpuDevice = adapter ? await adapter.requestDevice() : null;
+      webgpuDevice?.destroy?.();
+
+      const gpuMgr = new GpuDeviceManager();
+      const info = await gpuMgr.init();
+      gpuMgr.destroy();
+
+      return {
+        hasWebGl2,
+        hasNavigatorGpu,
+        hasAdapter: !!adapter,
+        hasWebGpuDevice: !!webgpuDevice,
+        level: info.level,
+      };
+    });
+
+    expect(caps.hasWebGl2).toBe(true);
+    expect(caps.hasNavigatorGpu).toBe(true);
+    expect(caps.hasAdapter).toBe(true);
+    expect(caps.hasWebGpuDevice).toBe(true);
+    expect(["webgpu", "webgl2"]).toContain(caps.level);
+  });
+
+  test("executes evaluateScalarFieldGrid on WebGPU, WebGL2 and CPU with strict parity and zero WebGL errors", async ({
+    page,
+  }) => {
+    test.setTimeout(60000);
+    const errors = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error" && !msg.text().includes("404 (Not Found)")) {
+        errors.push(msg.text());
+      }
+    });
+
+    await page.goto("/");
+    await page.addScriptTag({
+      url: "/node_modules/cesium/Build/Cesium/Cesium.js",
+    });
+
+    const result = await page.evaluate(async () => {
+      window.CESIUM_BASE_URL = "/node_modules/cesium/Build/Cesium/";
+      const Cesium = window.Cesium;
+      const {
+        configureCesium,
+        DetailedSensor,
+        FALLOFF_SCALE,
+        RENDER_MODE,
+        SensorManager,
+      } = await import("/src/index.js");
+      configureCesium(Cesium);
+
+      const container = document.createElement("div");
+      container.style.width = "320px";
+      container.style.height = "240px";
+      document.body.appendChild(container);
+
+      const viewer = new Cesium.Viewer(container, {
+        animation: false,
+        timeline: false,
+        geocoder: false,
+        homeButton: false,
+        sceneModePicker: false,
+        baseLayerPicker: false,
+        navigationHelpButton: false,
+        infoBox: false,
+        selectionIndicator: false,
+        imageryProvider: false,
+      });
+
+      const mgr = new SensorManager(viewer.scene, {
+        ellipsoidOcclusion: false,
+      });
+      viewer.scene.render();
+      const gw = 32;
+      const gh = 32;
+      const heights = new Float32Array(gw * gh).fill(100.0);
+      for (let x = 0; x < gw; x++) {
+        heights[12 * gw + x] = 900.0;
+      }
+      const bounds = { west: 5.99, south: 45.0, east: 6.01, north: 45.02 };
+      mgr.attachHeightGrid({ heights, width: gw, height: gh, ...bounds });
+
+      const northRot = Cesium.Matrix3.fromRotationX(-Math.PI / 2);
+      const makeNorthFrame = (lon, lat, h) =>
+        Cesium.Matrix4.multiplyByMatrix3(
+          Cesium.Transforms.eastNorthUpToFixedFrame(
+            Cesium.Cartesian3.fromDegrees(lon, lat, h),
+          ),
+          northRot,
+          new Cesium.Matrix4(),
+        );
+
+      const s1 = DetailedSensor.conic({
+        id: "l9-s1",
+        modelMatrix: makeNorthFrame(6.0, 45.002, 200.0),
+        outerHalfAngle: Math.PI * 0.35,
+        zMax: 15000.0,
+        weight: 12.0,
+        falloffExponent: 2.0,
+        falloffRefDist: 1000.0,
+        angularFalloff: 0.5,
+        lod: 2,
+        gainLut: {
+          horizontal: new Float32Array(360).fill(0.8),
+          vertical: new Float32Array(181).fill(0.9),
+          mode: "linear",
+        },
+      });
+      const s2 = DetailedSensor.conic({
+        id: "l9-s2",
+        modelMatrix: makeNorthFrame(6.002, 45.003, 200.0),
+        outerHalfAngle: Math.PI * 0.35,
+        zMax: 15000.0,
+        weight: 8.0,
+        falloffExponent: 1.5,
+        falloffRefDist: 1000.0,
+        lod: 2,
+        gainLut: {
+          horizontal: new Float32Array(360).fill(-3.0),
+          vertical: new Float32Array(181).fill(-1.0),
+          mode: "db",
+        },
+      });
+      mgr.add(s1);
+      mgr.add(s2);
+
+      // Ensure dirty pages & GPU manager are initialized on WebGL2 (<1s), then
+      // attach SwiftShader WebGPU device if GpuDeviceManager skipped software
+      // WebGPU in headless CI so `forceBackend: "webgpu"` executes real WGSL.
+      await mgr.updateDirtyPages();
+      let extraWgpuDevice = null;
+      if (
+        mgr._gpuManager &&
+        !mgr._gpuManager.getWebGpuDevice() &&
+        navigator.gpu
+      ) {
+        const ad = await navigator.gpu.requestAdapter();
+        if (ad) {
+          extraWgpuDevice = await ad.requestDevice();
+          mgr._gpuManager.getWebGpuDevice = () => extraWgpuDevice;
+        }
+      }
+
+      const commonOpts = {
+        bounds,
+        width: 16,
+        height: 16,
+        heightAboveGroundM: 50.0,
+        mode: RENDER_MODE.WEIGHTED_MAX,
+        falloffScale: FALLOFF_SCALE.POWER,
+        flushDirty: false,
+      };
+
+      const resCpu = await mgr.evaluateScalarFieldGrid({
+        ...commonOpts,
+        forceBackend: "cpu",
+      });
+      const resGl2 = await mgr.evaluateScalarFieldGrid({
+        ...commonOpts,
+        forceBackend: "webgl2",
+      });
+      const resGpu = await mgr.evaluateScalarFieldGrid({
+        ...commonOpts,
+        forceBackend: "webgpu",
+      });
+
+      let maxDiffGl2Gpu = 0;
+      for (let i = 0; i < resCpu.values.length; i++) {
+        maxDiffGl2Gpu = Math.max(
+          maxDiffGl2Gpu,
+          Math.abs(resGl2.values[i] - resGpu.values[i]),
+        );
+      }
+
+      // Symmetric customField (glsl + wgsl + cpu) across WebGPU, WebGL2 & CPU
+      const customField = {
+        glsl: "float evaluateCustomField(OpenSensorFieldSample s) { return s.visible ? (s.weight / (1.0 + s.dist * 0.001)) : 0.0; }",
+        wgsl: "fn evaluateCustomField(s: OpenSensorFieldSample) -> f32 { if (s.visible) { return s.weight / (1.0 + s.dist * 0.001); } return 0.0; }",
+        cpu: (s) => (s.visible ? s.weight / (1.0 + s.dist * 0.001) : 0.0),
+      };
+      const customCpu = await mgr.evaluateScalarFieldGrid({
+        ...commonOpts,
+        mode: RENDER_MODE.WEIGHTED_SUM,
+        customField,
+        forceBackend: "cpu",
+      });
+      const customGl2 = await mgr.evaluateScalarFieldGrid({
+        ...commonOpts,
+        mode: RENDER_MODE.WEIGHTED_SUM,
+        customField,
+        forceBackend: "webgl2",
+      });
+      const customGpu = await mgr.evaluateScalarFieldGrid({
+        ...commonOpts,
+        mode: RENDER_MODE.WEIGHTED_SUM,
+        customField,
+        forceBackend: "webgpu",
+      });
+
+      let maxCustomDiffGl2Gpu = 0;
+      for (let i = 0; i < customCpu.values.length; i++) {
+        maxCustomDiffGl2Gpu = Math.max(
+          maxCustomDiffGl2Gpu,
+          Math.abs(customGl2.values[i] - customGpu.values[i]),
+        );
+      }
+
+      extraWgpuDevice?.destroy?.();
+      mgr.destroy();
+      viewer.destroy();
+      container.remove();
+
+      return {
+        backends: [resCpu.backend, resGl2.backend, resGpu.backend],
+        covered: [
+          resCpu.coveredCount,
+          resGl2.coveredCount,
+          resGpu.coveredCount,
+        ],
+        occluded: [
+          resCpu.occludedCount,
+          resGl2.occludedCount,
+          resGpu.occludedCount,
+        ],
+        maxDiffGl2Gpu,
+        maxCustomDiffGl2Gpu,
+        interiorCpu: resCpu.values[10 * 16 + 8],
+        interiorGl2: resGl2.values[10 * 16 + 8],
+        interiorGpu: resGpu.values[10 * 16 + 8],
+        customInteriorCpu: customCpu.values[12 * 16 + 8],
+        customInteriorGl2: customGl2.values[12 * 16 + 8],
+        customInteriorGpu: customGpu.values[12 * 16 + 8],
+      };
+    });
+
+    expect(errors).toEqual([]);
+    expect(result.backends).toEqual(["cpu", "webgl2", "webgpu"]);
+    expect(result.covered[0]).toBeGreaterThan(0);
+    expect(result.occluded[0]).toBeGreaterThan(0);
+    expect(result.covered[1]).toBeGreaterThan(0);
+    expect(result.covered[2]).toBe(result.covered[1]);
+    expect(result.occluded[2]).toBe(result.occluded[1]);
+    expect(Math.abs(result.covered[1] - result.covered[0])).toBeLessThanOrEqual(
+      10,
+    );
+    expect(result.maxDiffGl2Gpu).toBeLessThan(1e-3);
+    expect(result.maxCustomDiffGl2Gpu).toBeLessThan(1e-3);
+    expect(Math.abs(result.interiorGl2 - result.interiorCpu)).toBeLessThan(
+      0.05,
+    );
+    expect(Math.abs(result.interiorGpu - result.interiorCpu)).toBeLessThan(
+      0.05,
+    );
+    expect(
+      Math.abs(result.customInteriorGl2 - result.customInteriorCpu),
+    ).toBeLessThan(0.05);
+    expect(
+      Math.abs(result.customInteriorGpu - result.customInteriorCpu),
+    ).toBeLessThan(0.05);
+  });
+
+  test("renders WEIGHTED_MAX + LOG10 + gainLut + angularFalloff + customField in Cesium Viewer without shader errors", async ({
+    page,
+  }) => {
+    const errors = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "info") console.log(msg.text());
+      if (msg.type() === "error" && !msg.text().includes("404 (Not Found)")) {
+        errors.push(msg.text());
+      }
+    });
+
+    await page.goto("/");
+    await page.addScriptTag({
+      url: "/node_modules/cesium/Build/Cesium/Cesium.js",
+    });
+
+    const ok = await page.evaluate(async () => {
+      window.CESIUM_BASE_URL = "/node_modules/cesium/Build/Cesium/";
+      const Cesium = window.Cesium;
+      const {
+        configureCesium,
+        DetailedSensor,
+        FALLOFF_SCALE,
+        RENDER_MODE,
+        SensorManager,
+      } = await import("/src/index.js");
+      configureCesium(Cesium);
+
+      const container = document.createElement("div");
+      container.style.width = "320px";
+      container.style.height = "240px";
+      document.body.appendChild(container);
+
+      const viewer = new Cesium.Viewer(container, {
+        animation: false,
+        timeline: false,
+        geocoder: false,
+        homeButton: false,
+        sceneModePicker: false,
+        baseLayerPicker: false,
+        navigationHelpButton: false,
+        infoBox: false,
+        selectionIndicator: false,
+        imageryProvider: false,
+      });
+
+      const mgr = new SensorManager(viewer.scene, {
+        renderMode: RENDER_MODE.WEIGHTED_MAX,
+        falloffScale: FALLOFF_SCALE.LOG,
+        fieldThreshold: -85,
+        belowThresholdColor: new Cesium.Color(0.2, 0.2, 0.8, 0.35),
+        customField: {
+          glsl: "float evaluateCustomField(OpenSensorFieldSample s) { return s.weight - 10.0 * log(max(s.dist, 1.0)) / 2.302585; }",
+          wgsl: "fn evaluateCustomField(s: OpenSensorFieldSample) -> f32 { return s.weight - 10.0 * log(max(s.dist, 1.0)) / 2.302585; }",
+        },
+      });
+
+      const origin = Cesium.Cartesian3.fromDegrees(6.0, 45.0, 200.0);
+      mgr.add(
+        DetailedSensor.omni({
+          id: "viewer-lut",
+          modelMatrix: Cesium.Transforms.eastNorthUpToFixedFrame(origin),
+          verticalHalfAngle: 0.05,
+          zMax: 5000.0,
+          weight: -30.0,
+          angularFalloff: 1.0,
+          gainLut: {
+            horizontal: new Float32Array(360).fill(-2.0),
+            vertical: new Float32Array(181).fill(-1.0),
+            mode: "db",
+          },
+        }),
+      );
+
+      viewer.camera.lookAt(
+        origin,
+        new Cesium.HeadingPitchRange(0, -0.7, 3000.0),
+      );
+      for (let i = 0; i < 4; i++) {
+        viewer.scene.render();
+      }
+
+      const gl = viewer.scene.context._gl;
+      const glErr = gl ? gl.getError() : 0;
+
+      mgr.destroy();
+      viewer.destroy();
+      container.remove();
+      return { glErr };
+    });
+
+    expect(errors).toEqual([]);
+    expect(ok.glErr).toBe(0);
+  });
+
+  test("exercises Pylônes Gain LUT + Eval Grid 128x128 and verifies Catalog & PMTiles prototypes", async ({
+    page,
+  }) => {
+    test.setTimeout(60000);
+    const errors = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "info") console.log(msg.text());
+      if (msg.type() === "error" && !msg.text().includes("404 (Not Found)")) {
+        errors.push(msg.text());
+      }
+    });
+
+    await page.goto("/prototype/pylones.html?count=20");
+    await page.waitForSelector("#gain-lut-toggle", { timeout: 25000 });
+    await page.waitForSelector("#btn-eval-grid", { timeout: 25000 });
+
+    await page.locator("#gain-lut-toggle").scrollIntoViewIfNeeded();
+    await page.click("#gain-lut-toggle");
+    await page.locator("#btn-eval-grid").scrollIntoViewIfNeeded();
+    await page.click("#btn-eval-grid");
+    await page.waitForFunction(
+      () => {
+        const el = document.getElementById("query-results");
+        return (
+          el && el.textContent && el.textContent.includes("Eval Grid 128x128")
+        );
+      },
+      null,
+      { timeout: 20000 },
+    );
+
+    const gridText = await page.locator("#query-results").textContent();
+    expect(gridText).toContain("Eval Grid 128x128");
+
+    // Verify Catalog prototype loads cleanly
+    await page.goto("/prototype/catalog.html");
+    await page.waitForSelector("canvas", { timeout: 20000 });
+
+    // Verify PMTiles LOS prototype loads cleanly
+    await page.goto("/prototype/pmtiles-los.html");
+    await page.waitForSelector("canvas", { timeout: 20000 });
+
+    expect(errors).toEqual([]);
+  });
+});
