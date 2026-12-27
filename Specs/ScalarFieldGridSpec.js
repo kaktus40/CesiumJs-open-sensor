@@ -448,6 +448,14 @@ describe("ScalarFieldGrid & Symmetric GLSL/WGSL Custom Field Contract", function
       fieldNormalization: "log10",
     });
     expect(mgr.fieldNormalization).toBe("log10");
+    expect(mgr.fieldOpacity).toBeCloseTo(0.65, 6);
+    mgr.fieldOpacity = 1.5;
+    expect(mgr.fieldOpacity).toBe(1.0);
+    mgr.fieldOpacity = -0.25;
+    expect(mgr.fieldOpacity).toBe(0.0);
+    mgr.fieldOpacity = 0.4;
+    expect(mgr.fieldOpacity).toBeCloseTo(0.4, 6);
+    expect(buildDeferredFragmentShader().includes("u_fieldOpacity")).toBe(true);
 
     // 1. Flat terrain at 100 m + 30 m thick canopy attenuation layer
     const tW = 8;

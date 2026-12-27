@@ -1,4 +1,4 @@
-# Référence API publique — `cesiumjs-open-sensor` v2.8.1 (`GPGPU-First`)
+# Référence API publique — `cesiumjs-open-sensor` v2.8.2 (`GPGPU-First`)
 
 Installation :
 
@@ -106,6 +106,7 @@ const manager = new SensorManager(viewer.scene, {
   maxSensorsPerTile: 64, // configurable up to 256 for dense networks (sorted by descending weight)
   falloffScale: FALLOFF_SCALE.POWER, // "power" | "log" (for WEIGHTED_MAX / WEIGHTED_SUM)
   fieldNormalization: "linear", // "linear" | "log10"
+  fieldOpacity: 0.65, // [0.0, 1.0] overlay blend opacity for HEATMAP / WEIGHTED_MAX / WEIGHTED_SUM
   fieldMin: 0.0,
   fieldMax: 1.0,
   fieldThreshold: -1e30,
@@ -123,7 +124,7 @@ await manager.setBackend("webgl2");
 
 - `manager.add(sensor)` / `manager.remove(sensor)` / `manager.has(sensor)` / `manager.getSensors()` / `manager.count`.
 - `manager.show`, `manager.showVolumes`, `manager.showFootprints`, `manager.renderMode`, `manager.heatmapMax`, `manager.ellipsoidOcclusion`.
-- Weighted scalar field controls (`RENDER_MODE.WEIGHTED_MAX` / `RENDER_MODE.WEIGHTED_SUM`): `manager.falloffScale` (`FALLOFF_SCALE.POWER` | `FALLOFF_SCALE.LOG`), `manager.fieldNormalization` (`"linear"` | `"log10"`), `manager.fieldMin`, `manager.fieldMax`, `manager.fieldThreshold`, `manager.belowThresholdColor`, paired with per-sensor `weight`, `falloffExponent`, `falloffRefDist`, `occludedTransmission` (`0.0` = strict blocking), `angularFalloff` (`0.0` = sharp `tex.inPattern` cutoff, `> 0` = smooth lobe roll-off from beam center toward pattern edges), `mediaAttenuationPerMeter` (`0.0` default, m⁻¹ Beer-Lambert attenuation inside `attachAttenuationGrid()`), and **`gainLut`** (`{ horizontal, vertical, mode: "linear" | "db" }`, `360`-sample `R32F` H/V gain LUT for continuous 3GPP/antenna patterns without custom shaders).
+- Weighted scalar field controls (`RENDER_MODE.WEIGHTED_MAX` / `RENDER_MODE.WEIGHTED_SUM`): `manager.falloffScale` (`FALLOFF_SCALE.POWER` | `FALLOFF_SCALE.LOG`), `manager.fieldNormalization` (`"linear"` | `"log10"`), `manager.fieldOpacity` (`0.65` default, clamped `[0.0, 1.0]`, live-updated via `u_fieldOpacity` without shader recompilation), `manager.fieldMin`, `manager.fieldMax`, `manager.fieldThreshold`, `manager.belowThresholdColor`, paired with per-sensor `weight`, `falloffExponent`, `falloffRefDist`, `occludedTransmission` (`0.0` = strict blocking), `angularFalloff` (`0.0` = sharp `tex.inPattern` cutoff, `> 0` = smooth lobe roll-off from beam center toward pattern edges), `mediaAttenuationPerMeter` (`0.0` default, m⁻¹ Beer-Lambert attenuation inside `attachAttenuationGrid()`), and **`gainLut`** (`{ horizontal, vertical, mode: "linear" | "db" }`, `360`-sample `R32F` H/V gain LUT for continuous 3GPP/antenna patterns without custom shaders).
 - **Semi-transparent attenuation layer (`manager.attachAttenuationGrid(grid, options)` / `manager.detachAttenuationGrid()`)**: attaches a secondary delta-height grid (e.g. canopy/foliage thickness in meters above ground) without triggering hard occlusion in the Mega-Atlas.
 - **Offscreen grid evaluation (`manager.evaluateScalarFieldGrid`)**: evaluates `bounds` (`{ west, south, east, north }` degrees), `width`, `height`, `heightAboveGroundM`, and `mode` (`"weightedMax" | "weightedSum" | "coverageCount"`) on WebGPU Compute, WebGL2 `RGBA32F` FBO, or CPU fallback, returning `{ values: Float32Array, coveredCount, occludedCount, outOfRangeCount, backend, durationMs }`.
 - **Symmetric GLSL + WGSL `customField` hook (`OPEN_SENSOR_FIELD_CONTRACT_VERSION = 2`)**: when passing `customField` to `SensorManager` or `evaluateScalarFieldGrid()`, **both** `glsl` (`float evaluateCustomField(OpenSensorFieldSample s)`) and `wgsl` (`fn evaluateCustomField(s: OpenSensorFieldSample) -> f32`) are required (plus optional `cpu(s)`) to preserve `backend: "auto"` parity. `OpenSensorFieldSample` exposes `dist`, `maxDist`, `localDir`, `localUv`, `azimuthRad`, `elevationRad`, `visible`, `occludedKind`, `occluderDist`, `weight`, `falloffExponent`, `falloffRefDist`, `occludedTransmission`, `angularFalloff`, `mediaAttenuationPerMeter`, `falloffScale`, `shadowDepthM`, `grazingAngleRad`, `shadowClearanceM`, and `mediaPathLength`.

@@ -259,9 +259,10 @@ flowchart LR
     S -->|"mediaPathLength (m) through canopy"| C["Secondary Attenuation Layer (delta height above ground)"]
 ```
 
-3. **Why `fieldNormalization: "log10"` exists for `FALLOFF_SCALE.POWER`**:
+3. **Why `fieldNormalization: "log10"` and `fieldOpacity` exist (`SensorDeferredStage`)**:
    - Physical power fields (`1 / r²` or `1 / r⁴`) span **4 to 8 orders of magnitude** between a pylon's base and shadowed valleys. Linear normalization (`(acc - fieldMin) / (fieldMax - fieldMin)`) clips near-field peaks and crushes the entire shadowed zone near `0.0` (uniform blue).
    - Setting `fieldNormalization: "log10"` on `SensorManager` ([`SensorDeferredStage.js`](../src/render/SensorDeferredStage.js)) maps `log10(max(acc, 1e-12))` between `log10(fieldMin)` and `log10(fieldMax)`, keeping multi-decade gradients readable while still summing powers linearly in `RENDER_MODE.WEIGHTED_SUM`.
+   - Adjusting `manager.fieldOpacity` (clamped `[0.0, 1.0]`, default `0.65`) updates `uniform float u_fieldOpacity` immediately without recompiling shaders or rebuilding the atlas, letting users fade `HEATMAP`, `WEIGHTED_MAX`, and `WEIGHTED_SUM` overlays to inspect underlying terrain or 3D buildings.
 
 4. **Why `ScalarFieldGrid` converts `RTC` offsets via local `ENU` instead of global `ECEF` `atan2`**:
    - Converting global **ECEF** (**Earth-Centered, Earth-Fixed**) coordinates (`~6.37 × 10⁶ m`) back to geodetic `(lon, lat, h)` in 32-bit `Float32` via `rxy / cos(lat) - N` amplifies tiny `atan2` approximations (such as headless **SwiftShader**'s fast `atan2`) by `N * tan(lat) * dLat`, causing up to `400 m` height errors at `45° N`.

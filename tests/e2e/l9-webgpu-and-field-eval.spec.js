@@ -490,6 +490,7 @@ test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototy
         selectionIndicator: false,
         navigationHelpButton: false,
         creditContainer: document.createElement("div"),
+        contextOptions: { webgl: { preserveDrawingBuffer: true } },
       });
 
       const mgr = new OpenSensor.SensorManager(viewer.scene, {
@@ -579,6 +580,7 @@ test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototy
         fieldNormalization: "log10",
         fieldMin: 1e-4,
         fieldMax: 100.0,
+        showVolumes: false,
       });
       await vMgr.initializeGpu();
       vMgr.attachAttenuationGrid(
@@ -590,20 +592,53 @@ test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototy
         OpenSensor.DetailedSensor.omni({
           id: "viewer-log10",
           modelMatrix: Cesium.Transforms.eastNorthUpToFixedFrame(origin),
-          verticalHalfAngle: 0.1,
+          verticalHalfAngle: 1.4,
           zMax: 5000.0,
           weight: 50.0,
           mediaAttenuationPerMeter: 0.01,
         }),
       );
+      viewer.entities.add({
+        position: Cesium.Cartesian3.fromDegrees(6.01, 45.01, 0.0),
+        box: {
+          dimensions: new Cesium.Cartesian3(3000, 3000, 10),
+          material: Cesium.Color.DARKSLATEGRAY,
+        },
+      });
       viewer.camera.lookAt(
         origin,
         new Cesium.HeadingPitchRange(0, -0.7, 3000.0),
       );
-      for (let i = 0; i < 3; i++) {
+      for (let f = 0; f < 30; f++) {
+        viewer.dataSourceDisplay.update(viewer.clock.currentTime);
         viewer.scene.render();
+        if (viewer.scene.globe.tilesLoaded) break;
+        await new Promise((r) => setTimeout(r, 20));
       }
+      await vMgr.updateDirtyPages();
+      viewer.scene.render();
       const gl = viewer.scene.context._gl;
+      const readCanvasSum = () => {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        const buf = new Uint8Array(320 * 240 * 4);
+        gl.readPixels(0, 0, 320, 240, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+        return buf;
+      };
+      vMgr.fieldOpacity = 0.0;
+      viewer.scene.render();
+      const pxZero = readCanvasSum();
+      vMgr.fieldOpacity = 0.5;
+      viewer.scene.render();
+      vMgr.fieldOpacity = 1.0;
+      viewer.scene.render();
+      const pxFull = readCanvasSum();
+      let opacityDelta = 0;
+      for (let i = 0; i < pxZero.length; i += 4) {
+        opacityDelta +=
+          Math.abs(pxFull[i] - pxZero[i]) +
+          Math.abs(pxFull[i + 1] - pxZero[i + 1]) +
+          Math.abs(pxFull[i + 2] - pxZero[i + 2]);
+      }
       const glErr = gl ? gl.getError() : 0;
 
       vMgr.destroy();
@@ -622,6 +657,7 @@ test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototy
         gpuVisibleSample: resWebGpu.values.find((v) => v > 0 && v < 1000) || 0,
         gpuShadowSample: resWebGpu.values.find((v) => v > 1000) || 0,
         maxDiffGpuGl2,
+        opacityDelta,
         glErr,
       };
     });
@@ -635,6 +671,7 @@ test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototy
     expect(result.gpuVisibleSample).toBeGreaterThan(0);
     expect(result.gpuShadowSample).toBeGreaterThan(1000);
     expect(result.maxDiffGpuGl2).toBeLessThan(1.0);
+    expect(result.opacityDelta).toBeGreaterThan(0);
     expect(result.glErr).toBe(0);
   });
 });

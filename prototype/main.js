@@ -78,6 +78,8 @@ if (!Cesium) {
   const gainLutToggle = document.getElementById("gain-lut-toggle");
   const log10NormToggle = document.getElementById("log10-norm-toggle");
   const canopyAttenToggle = document.getElementById("canopy-atten-toggle");
+  const fieldOpacitySlider = document.getElementById("field-opacity-slider");
+  const fieldOpacityVal = document.getElementById("field-opacity-val");
   const evalGridBtn = document.getElementById("btn-eval-grid");
 
   // Sample H/V gain LUT for conic beams (+Z boresight = +90 deg elevation):
@@ -731,6 +733,16 @@ if (!Cesium) {
       const useLog10 = log10NormToggle.checked;
       manager.fieldNormalization = useLog10 ? "log10" : "linear";
       manager.fieldMin = useLog10 ? 1e-4 : 0.0;
+      viewer.scene.requestRender();
+    });
+  }
+  if (fieldOpacitySlider) {
+    fieldOpacitySlider.addEventListener("input", () => {
+      const pct = Number(fieldOpacitySlider.value);
+      manager.fieldOpacity = pct / 100;
+      if (fieldOpacityVal) {
+        fieldOpacityVal.textContent = `${pct}%`;
+      }
       viewer.scene.requestRender();
     });
   }

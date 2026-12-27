@@ -47,6 +47,7 @@ import { InstancedSensorVolume } from "../render/InstancedSensorVolume.js";
 import {
   RENDER_MODE,
   SensorDeferredStage,
+  normalizeFieldOpacity,
 } from "../render/SensorDeferredStage.js";
 import { OccluderRegistry } from "./OccluderRegistry.js";
 import { cylinderIntersectsSphere } from "./SensorBounds.js";
@@ -109,6 +110,7 @@ export class SensorManager {
       : 12;
     this._fieldNormalization =
       options.fieldNormalization === "log10" ? "log10" : "linear";
+    this._fieldOpacity = normalizeFieldOpacity(options.fieldOpacity);
     this._globeRemover = null;
     this._globeConfig = null;
 
@@ -197,6 +199,7 @@ export class SensorManager {
         viewshedOutOfRangeColor: options.viewshedOutOfRangeColor,
         falloffScale: options.falloffScale,
         fieldNormalization: this._fieldNormalization,
+        fieldOpacity: this._fieldOpacity,
         fieldMin: options.fieldMin,
         fieldMax: options.fieldMax,
         fieldThreshold: options.fieldThreshold,
@@ -307,6 +310,30 @@ export class SensorManager {
     this._fieldNormalization = norm;
     if (this._deferredStage) {
       this._deferredStage.fieldNormalization = norm;
+    }
+  }
+
+  /**
+   * Overlay blend opacity for `HEATMAP`, `WEIGHTED_MAX`, and `WEIGHTED_SUM` in `[0.0, 1.0]`.
+   *
+   * @returns {number}
+   */
+  get fieldOpacity() {
+    return this._deferredStage
+      ? this._deferredStage.fieldOpacity
+      : this._fieldOpacity;
+  }
+
+  /**
+   * Updates `fieldOpacity` on the active `SensorDeferredStage` with zero shader recompilation.
+   *
+   * @param {number} val
+   */
+  set fieldOpacity(val) {
+    const clamped = normalizeFieldOpacity(val);
+    this._fieldOpacity = clamped;
+    if (this._deferredStage) {
+      this._deferredStage.fieldOpacity = clamped;
     }
   }
 

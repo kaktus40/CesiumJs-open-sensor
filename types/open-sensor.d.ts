@@ -430,6 +430,7 @@ export interface SensorManagerOptions {
   heatmapMax?: number;
   falloffScale?: FalloffScale;
   fieldNormalization?: "linear" | "log10";
+  fieldOpacity?: number;
   fieldMin?: number;
   fieldMax?: number;
   fieldThreshold?: number;
@@ -906,6 +907,7 @@ export declare class SensorManager {
   heatmapMax: number;
   falloffScale: FalloffScale;
   fieldNormalization: "linear" | "log10";
+  fieldOpacity: number;
   fieldMin: number;
   fieldMax: number;
   fieldThreshold: number;

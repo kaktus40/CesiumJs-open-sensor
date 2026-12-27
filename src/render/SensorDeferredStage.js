@@ -94,6 +94,7 @@ uniform vec4 u_viewshedOccludedColor;
 uniform vec4 u_viewshedOutOfRangeColor;
 uniform int u_falloffScale;
 uniform int u_fieldNormalization;
+uniform float u_fieldOpacity;
 uniform float u_fieldMin;
 uniform float u_fieldMax;
 uniform float u_fieldThreshold;
@@ -563,10 +564,10 @@ void main() {
     }
   }
 
-  if (u_renderMode == 1 && coverageCount > 0) {
+  if (u_renderMode == 1 && coverageCount > 0 && u_fieldOpacity > 0.0) {
     float norm = float(coverageCount) / max(u_heatmapMax, 1.0);
     vec3 heat = heatmapRamp(norm);
-    accumRgb = mix(baseColor.rgb, heat, 0.65);
+    accumRgb = mix(baseColor.rgb, heat, clamp(u_fieldOpacity, 0.0, 1.0));
   } else if (u_renderMode == 2) {
     if (bestViewshedVis >= 0.0) {
       vec4 vsColor = mix(
@@ -603,8 +604,10 @@ void main() {
           float span = max(u_fieldMax - u_fieldMin, 1e-6);
           norm = clamp((weightedAcc - u_fieldMin) / span, 0.0, 1.0);
         }
-        vec3 heat = heatmapRamp(norm);
-        accumRgb = mix(baseColor.rgb, heat, 0.65);
+        if (u_fieldOpacity > 0.0) {
+          vec3 heat = heatmapRamp(norm);
+          accumRgb = mix(baseColor.rgb, heat, clamp(u_fieldOpacity, 0.0, 1.0));
+        }
       }
     } else if (anyOccluded && u_belowThresholdColor.a > 0.0) {
       accumRgb = mix(
@@ -645,6 +648,18 @@ export function buildDeferredFragmentShader(
     "__MAX_SENSORS_PER_TILE__",
     String(cap),
   ).replace("__OPEN_SENSOR_FIELD_CONTRACT__", contractBlock);
+}
+
+/**
+ * Normalizes and clamps `fieldOpacity` to `[0.0, 1.0]` (default `0.65`).
+ *
+ * @param {number} [value=0.65] Requested overlay blend opacity.
+ * @returns {number} Clamped opacity in `[0.0, 1.0]`.
+ */
+export function normalizeFieldOpacity(value) {
+  return Number.isFinite(value)
+    ? Math.max(0.0, Math.min(1.0, Number(value)))
+    : 0.65;
 }
 
 /**
@@ -723,6 +738,7 @@ export class SensorDeferredStage {
         : FALLOFF_SCALE.POWER;
     this._fieldNormalization =
       options.fieldNormalization === "log10" ? "log10" : "linear";
+    this._fieldOpacity = normalizeFieldOpacity(options.fieldOpacity);
     this._fieldMin = Number.isFinite(options.fieldMin)
       ? Number(options.fieldMin)
       : 0.0;
@@ -862,6 +878,7 @@ export class SensorDeferredStage {
         u_falloffScale: () => falloffScaleToInt(this._falloffScale),
         u_fieldNormalization: () =>
           this._fieldNormalization === "log10" ? 1 : 0,
+        u_fieldOpacity: () => this._fieldOpacity,
         u_fieldMin: () => this._fieldMin,
         u_fieldMax: () => this._fieldMax,
         u_fieldThreshold: () => this._fieldThreshold,
@@ -971,6 +988,25 @@ export class SensorDeferredStage {
 
   set fieldNormalization(mode) {
     this._fieldNormalization = mode === "log10" ? "log10" : "linear";
+    this._scene?.requestRender?.();
+  }
+
+  /**
+   * Overlay blend opacity for `HEATMAP`, `WEIGHTED_MAX`, and `WEIGHTED_SUM` in `[0.0, 1.0]`.
+   *
+   * @returns {number}
+   */
+  get fieldOpacity() {
+    return this._fieldOpacity;
+  }
+
+  /**
+   * Updates `u_fieldOpacity` immediately without recompiling shaders or rebuilding the atlas.
+   *
+   * @param {number} val
+   */
+  set fieldOpacity(val) {
+    this._fieldOpacity = normalizeFieldOpacity(val);
     this._scene?.requestRender?.();
   }
 

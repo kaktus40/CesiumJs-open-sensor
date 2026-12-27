@@ -103,6 +103,19 @@
         <label for="canopy-atten-toggle">Canopy Attenuation (120m)</label>
         <input id="canopy-atten-toggle" type="checkbox" />
       </div>
+      <div class="button-row">
+        <label for="field-opacity-slider"
+          >Field Opacity (<span id="field-opacity-val">65%</span>)</label
+        >
+        <input
+          id="field-opacity-slider"
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          value="65"
+        />
+      </div>
       <button id="btn-query">Requête GPU batch (cible centrale)</button>
       <button id="btn-eval-grid">Eval Grid 128x128 (GPU Readback)</button>
       <div class="button-row">

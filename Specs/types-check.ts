@@ -263,6 +263,7 @@ async function verifyPublicApiTypes(): Promise<{
   void manager.attachAttenuationGrid;
   void manager.detachAttenuationGrid;
   manager.fieldNormalization = "log10";
+  manager.fieldOpacity = 0.5;
   void manager.attachClipmapFromSampler;
   void manager.preload3dTilesInBounds;
   void clearLocalClipmapCache;

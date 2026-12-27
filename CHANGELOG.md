@@ -2,6 +2,13 @@
 
 All notable changes to **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) are documented here.
 
+## [2.8.2] — 2026-12-27
+
+### Added
+
+- **Configurable Scalar-Field / Heatmap Overlay Opacity (`fieldOpacity`)**:
+  - Added `fieldOpacity` (`0.65` default, clamped `[0.0, 1.0]`) on `SensorManager` and `SensorDeferredStage`, exposed as `uniform float u_fieldOpacity` for `RENDER_MODE.HEATMAP`, `WEIGHTED_MAX`, and `WEIGHTED_SUM` with zero shader recompilation or atlas rebuild, plus a live `Field Opacity` slider in `prototype/pylones.html`.
+
 ## [2.8.1] — 2026-12-27
 
 ### Added
