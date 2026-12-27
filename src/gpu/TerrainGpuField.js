@@ -435,6 +435,9 @@ export class TerrainGpuField {
     // Ressources GPU cachées par contexte
     this._gl = null;
     this._glTexture = null;
+    this._cesiumContext = null;
+    this._cesiumTexture = null;
+    this._cesiumDirty = true;
     this._gpuDevice = null;
     this._gpuPyramidBuf = null;
     this._gpuOffsetsBuf = null;
@@ -602,6 +605,7 @@ export class TerrainGpuField {
     this._flatPyramid = null;
     this._levelOffsets = null;
     this._glDirty = true;
+    this._cesiumDirty = true;
     this._gpuDirty = true;
   }
 
@@ -676,6 +680,93 @@ export class TerrainGpuField {
     this._glTexture = tex;
     this._glDirty = false;
     return tex;
+  }
+
+  /**
+   * Returns the Cesium `R32F` `Texture` handle if already synced.
+   *
+   * @returns {object|null}
+   */
+  getCesiumTexture() {
+    return this._cesiumTexture && !this._cesiumTexture.isDestroyed?.()
+      ? this._cesiumTexture
+      : null;
+  }
+
+  /**
+   * Lazily creates or updates a Cesium `R32F` `Texture` for `PostProcessStage`
+   * sampling (e.g. `SensorDeferredStage` `u_terrainTex` / `u_attenuationTex`).
+   *
+   * @param {object} context Cesium `Context`.
+   * @returns {object|null}
+   */
+  syncToCesiumContext(context) {
+    if (this._destroyed || !context) {
+      return null;
+    }
+    if (this._cesiumContext !== context) {
+      if (this._cesiumTexture && !this._cesiumTexture.isDestroyed?.()) {
+        this._cesiumTexture.destroy();
+      }
+      this._cesiumTexture = null;
+      this._cesiumContext = context;
+      this._cesiumDirty = true;
+    }
+    const lvl0 = this.levels?.[0];
+    if (!lvl0) {
+      return null;
+    }
+    const {
+      PixelDatatype,
+      PixelFormat,
+      Sampler,
+      Texture,
+      TextureMagnificationFilter,
+      TextureMinificationFilter,
+      TextureWrap,
+    } = getCesium();
+    if (
+      !this._cesiumTexture ||
+      this._cesiumTexture.isDestroyed?.() ||
+      this._cesiumTexture.width !== lvl0.width ||
+      this._cesiumTexture.height !== lvl0.height
+    ) {
+      if (this._cesiumTexture && !this._cesiumTexture.isDestroyed?.()) {
+        this._cesiumTexture.destroy();
+      }
+      this._cesiumTexture = new Texture({
+        context,
+        width: lvl0.width,
+        height: lvl0.height,
+        pixelFormat: PixelFormat.RED,
+        pixelDatatype: PixelDatatype.FLOAT,
+        flipY: false,
+        sampler: new Sampler({
+          wrapS: TextureWrap.CLAMP_TO_EDGE,
+          wrapT: TextureWrap.CLAMP_TO_EDGE,
+          minificationFilter: TextureMinificationFilter.NEAREST,
+          magnificationFilter: TextureMagnificationFilter.NEAREST,
+        }),
+        source: {
+          width: lvl0.width,
+          height: lvl0.height,
+          arrayBufferView: lvl0.data,
+        },
+      });
+      this._cesiumDirty = false;
+      return this._cesiumTexture;
+    }
+    if (this._cesiumDirty) {
+      this._cesiumTexture.copyFrom({
+        source: {
+          width: lvl0.width,
+          height: lvl0.height,
+          arrayBufferView: lvl0.data,
+        },
+      });
+      this._cesiumDirty = false;
+    }
+    return this._cesiumTexture;
   }
 
   /**
@@ -1024,10 +1115,15 @@ export class TerrainGpuField {
     if (this._gl && this._glTexture) {
       this._gl.deleteTexture(this._glTexture);
     }
+    if (this._cesiumTexture && !this._cesiumTexture.isDestroyed?.()) {
+      this._cesiumTexture.destroy();
+    }
     this._gpuPyramidBuf?.destroy?.();
     this._gpuOffsetsBuf?.destroy?.();
     this._gl = null;
     this._glTexture = null;
+    this._cesiumContext = null;
+    this._cesiumTexture = null;
     this._gpuDevice = null;
     this._gpuPyramidBuf = null;
     this._gpuOffsetsBuf = null;

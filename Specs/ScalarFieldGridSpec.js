@@ -29,7 +29,7 @@ import { buildDeferredFragmentShader } from "../src/render/SensorDeferredStage.j
 
 describe("ScalarFieldGrid & Symmetric GLSL/WGSL Custom Field Contract", function () {
   it("enforces symmetric GLSL + WGSL customField contract (rejects partial hooks)", function () {
-    expect(OPEN_SENSOR_FIELD_CONTRACT_VERSION).toBe(1);
+    expect(OPEN_SENSOR_FIELD_CONTRACT_VERSION).toBe(2);
     expect(
       OPEN_SENSOR_FIELD_SAMPLE_GLSL.includes("OpenSensorFieldSample"),
     ).toBe(true);
@@ -435,6 +435,97 @@ describe("ScalarFieldGrid & Symmetric GLSL/WGSL Custom Field Contract", function
     expect(threwMissingBounds).toBe(true);
 
     mgr.destroy();
+    mgr.destroy();
+  });
+
+  it("exposes contract v2 shadow geometry, attenuationGrid Beer-Lambert & fieldNormalization", async () => {
+    const { Cartesian3, Transforms } = getCesium();
+    expect(OPEN_SENSOR_FIELD_CONTRACT_VERSION).toBe(2);
+
+    const bounds = { west: 6.0, south: 45.0, east: 6.02, north: 45.02 };
+    const mgr = new SensorManager(null, {
+      ellipsoidOcclusion: false,
+      fieldNormalization: "log10",
+    });
+    expect(mgr.fieldNormalization).toBe("log10");
+
+    // 1. Flat terrain at 100 m + 30 m thick canopy attenuation layer
+    const tW = 8;
+    const tH = 8;
+    const terrainHeights = new Float32Array(tW * tH).fill(100.0);
+    // Add a 250 m ridge along the middle latitude row (row 3..4) to trigger shadow geometry
+    for (let x = 0; x < tW; x++) {
+      terrainHeights[3 * tW + x] = 350.0;
+      terrainHeights[4 * tW + x] = 350.0;
+    }
+    mgr.attachHeightGrid(
+      { ...bounds, width: tW, height: tH, heights: terrainHeights },
+      { units: "degrees" },
+    );
+
+    const attenHeights = new Float32Array(tW * tH).fill(30.0);
+    mgr.attachAttenuationGrid(
+      { ...bounds, width: tW, height: tH, heights: attenHeights },
+      { units: "degrees", steps: 10 },
+    );
+
+    const sensor = DetailedSensor.omni({
+      id: "canopy-ridge-sensor",
+      modelMatrix: Transforms.eastNorthUpToFixedFrame(
+        Cartesian3.fromDegrees(6.01, 45.003, 120.0),
+      ),
+      verticalHalfAngle: Math.PI * 0.45,
+      zMax: 15000.0,
+      weight: 100.0,
+      falloffExponent: 0.0,
+      occludedTransmission: 0.5,
+      mediaAttenuationPerMeter: 0.01,
+    });
+    mgr.add(sensor);
+
+    // Default POWER mode with Beer-Lambert attenuation
+    const resPower = await mgr.evaluateScalarFieldGrid({
+      bounds,
+      width: 6,
+      height: 6,
+      heightAboveGroundM: 5.0,
+      mode: RENDER_MODE.WEIGHTED_MAX,
+      falloffScale: FALLOFF_SCALE.POWER,
+    });
+    // Visible cell near sensor has positive value attenuated below 100.0 by canopy
+    const nearVisible = resPower.values[3 * 6 + 3];
+    expect(nearVisible).toBeGreaterThan(0.0);
+    expect(nearVisible).toBeLessThan(100.0);
+
+    // Custom hook inspecting mediaPathLength + shadow geometry directly (no double-counting)
+    const resCustom = await mgr.evaluateScalarFieldGrid({
+      bounds,
+      width: 6,
+      height: 6,
+      heightAboveGroundM: 5.0,
+      mode: RENDER_MODE.WEIGHTED_MAX,
+      customField: {
+        glsl: `float evaluateCustomField(OpenSensorFieldSample s) {
+          return s.visible ? s.mediaPathLength : (1000.0 + s.shadowClearanceM + s.grazingAngleRad * 100.0 + s.shadowDepthM);
+        }`,
+        wgsl: `fn evaluateCustomField(s: OpenSensorFieldSample) -> f32 {
+          return select(1000.0 + s.shadowClearanceM + s.grazingAngleRad * 100.0 + s.shadowDepthM, s.mediaPathLength, s.visible);
+        }`,
+        cpu: (s) =>
+          s.visible
+            ? s.mediaPathLength
+            : 1000.0 +
+              s.shadowClearanceM +
+              s.grazingAngleRad * 100.0 +
+              s.shadowDepthM,
+      },
+    });
+    // Visible cell near sensor has positive mediaPathLength
+    expect(resCustom.values[3 * 6 + 3]).toBeGreaterThan(0.0);
+    // Occluded cell north of ridge (row 0) has > 1000.0 (shadowDepthM + grazingAngleRad + shadowClearanceM > 0)
+    expect(resCustom.values[0 * 6 + 3]).toBeGreaterThan(1000.0);
+
+    mgr.detachAttenuationGrid();
     mgr.destroy();
   });
 });

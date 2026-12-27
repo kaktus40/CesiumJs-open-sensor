@@ -117,6 +117,7 @@ export interface CommonSensorOptions {
   falloffRefDist?: number;
   occludedTransmission?: number;
   angularFalloff?: number;
+  mediaAttenuationPerMeter?: number;
   gainLut?: GainLutDescriptor | null;
   projection?: AtlasProjection;
   show?: boolean;
@@ -428,6 +429,7 @@ export interface SensorManagerOptions {
   renderMode?: RenderMode;
   heatmapMax?: number;
   falloffScale?: FalloffScale;
+  fieldNormalization?: "linear" | "log10";
   fieldMin?: number;
   fieldMax?: number;
   fieldThreshold?: number;
@@ -646,7 +648,12 @@ export interface OpenSensorFieldSample {
   falloffRefDist: number;
   occludedTransmission: number;
   angularFalloff: number;
+  mediaAttenuationPerMeter: number;
   falloffScale: 0 | 1;
+  shadowDepthM: number;
+  grazingAngleRad: number;
+  shadowClearanceM: number;
+  mediaPathLength: number;
 }
 
 export interface CustomFieldHook {
@@ -733,6 +740,7 @@ export declare class DetailedSensor {
   falloffRefDist: number;
   occludedTransmission: number;
   angularFalloff: number;
+  mediaAttenuationPerMeter: number;
   gainLut: NormalizedGainLut | null;
   show: boolean;
   showVolume: boolean;
@@ -897,6 +905,7 @@ export declare class SensorManager {
   renderMode: RenderMode;
   heatmapMax: number;
   falloffScale: FalloffScale;
+  fieldNormalization: "linear" | "log10";
   fieldMin: number;
   fieldMax: number;
   fieldThreshold: number;
@@ -952,6 +961,11 @@ export declare class SensorManager {
     grid: HeightGridInput,
     options?: { units?: "degrees" | "radians" },
   ): () => void;
+  attachAttenuationGrid(
+    grid: HeightGridInput,
+    options?: { units?: "degrees" | "radians"; steps?: number },
+  ): () => void;
+  detachAttenuationGrid(): void;
   attachClipmapFromSampler(options: {
     sampleSensorClipmapGrid: (opts: unknown) => Promise<HeightGridInput>;
     provider: unknown;

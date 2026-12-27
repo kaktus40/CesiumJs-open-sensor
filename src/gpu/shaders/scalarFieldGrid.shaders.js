@@ -47,8 +47,12 @@ uniform sampler2D u_atlasTex;
 uniform sampler2D u_metadataTex;
 uniform sampler2D u_terrainTex;
 uniform sampler2D u_gainLutTex;
+uniform sampler2D u_attenuationTex;
 uniform int u_hasTerrain;
 uniform vec4 u_terrainRect;   // west, south, east, north (rad)
+uniform int u_hasAttenuation;
+uniform vec4 u_attenuationRect; // west, south, east, north (rad)
+uniform int u_attenuationSteps;
 uniform vec4 u_gridRect;      // west, south, east, north (rad)
 uniform float u_heightAboveGroundM;
 uniform int u_sensorCount;
@@ -102,6 +106,111 @@ vec3 geodeticDeltaRtc(float dLon, float dLat, float h) {
   );
 }
 
+float sampleFieldGridBilinear(sampler2D tex, vec4 rect, float lon, float lat) {
+  float tu = (lon - rect.x) / max(1e-9, rect.z - rect.x);
+  float tv = (lat - rect.y) / max(1e-9, rect.w - rect.y);
+  if (tu < 0.0 || tu > 1.0 || tv < 0.0 || tv > 1.0) {
+    return -1e20;
+  }
+  ivec2 tSize = textureSize(tex, 0);
+  vec2 fxy = vec2(tu * float(tSize.x) - 0.5, tv * float(tSize.y) - 0.5);
+  ivec2 i0 = clamp(ivec2(floor(fxy)), ivec2(0), tSize - ivec2(1));
+  ivec2 i1 = min(tSize - ivec2(1), i0 + ivec2(1));
+  vec2 frac = clamp(fxy - vec2(i0), vec2(0.0), vec2(1.0));
+  float h00 = texelFetch(tex, i0, 0).r;
+  float h10 = texelFetch(tex, ivec2(i1.x, i0.y), 0).r;
+  float h01 = texelFetch(tex, ivec2(i0.x, i1.y), 0).r;
+  float h11 = texelFetch(tex, i1, 0).r;
+  float wsum = 0.0;
+  float hsum = 0.0;
+  if (h00 > -1e15) { float w = (1.0 - frac.x) * (1.0 - frac.y); hsum += h00 * w; wsum += w; }
+  if (h10 > -1e15) { float w = frac.x * (1.0 - frac.y); hsum += h10 * w; wsum += w; }
+  if (h01 > -1e15) { float w = (1.0 - frac.x) * frac.y; hsum += h01 * w; wsum += w; }
+  if (h11 > -1e15) { float w = frac.x * frac.y; hsum += h11 * w; wsum += w; }
+  return (wsum > 1e-6) ? (hsum / wsum) : -1e20;
+}
+
+vec3 rtcRelToGeodetic(vec3 relRtc) {
+  float sinLat0 = u_rtcTrig.x;
+  float cosLat0 = u_rtcTrig.y;
+  float sinLon0 = u_rtcTrig.z;
+  float cosLon0 = u_rtcTrig.w;
+  float e2 = 0.0066943799901413165;
+  float n0 = u_rtcN0.x + u_rtcN0.y;
+  float m0 = n0 * (1.0 - e2) / (1.0 - e2 * sinLat0 * sinLat0);
+  float east = -sinLon0 * relRtc.x + cosLon0 * relRtc.y;
+  float north = -sinLat0 * cosLon0 * relRtc.x - sinLat0 * sinLon0 * relRtc.y + cosLat0 * relRtc.z;
+  float up = cosLat0 * cosLon0 * relRtc.x + cosLat0 * sinLon0 * relRtc.y + sinLat0 * relRtc.z;
+  float lon = u_rtcGeo.x + east / max(1.0, n0 * cosLat0);
+  float lat = u_rtcGeo.y + north / max(1.0, m0);
+  float h = up + 0.5 * (east * east + north * north) / max(1.0, n0);
+  return vec3(lon, lat, h);
+}
+
+float computeMediaPathLength(vec3 sensorRelRtc, vec3 dirWC, float dist) {
+  if (u_hasAttenuation == 0 || dist <= 1e-3) {
+    return 0.0;
+  }
+  int steps = clamp(u_attenuationSteps, 1, 32);
+  float stepLen = dist / float(steps);
+  float totalLen = 0.0;
+  for (int i = 0; i < 32; i++) {
+    if (i >= steps) break;
+    float t = (float(i) + 0.5) * stepLen;
+    vec3 geo = rtcRelToGeodetic(sensorRelRtc + dirWC * t);
+    float thick = sampleFieldGridBilinear(u_attenuationTex, u_attenuationRect, geo.x, geo.y);
+    if (thick > 0.0) {
+      float groundH = 0.0;
+      if (u_hasTerrain == 1) {
+        float gh = sampleFieldGridBilinear(u_terrainTex, u_terrainRect, geo.x, geo.y);
+        if (gh > -1e15) groundH = gh;
+      }
+      if (geo.z >= groundH - 0.5 && geo.z <= groundH + thick) {
+        totalLen += stepLen;
+      }
+    }
+  }
+  return totalLen;
+}
+
+vec2 computeShadowGrazing(vec4 t2, vec4 t3, bool isOct, vec3 localDir, float dist, float maxDist) {
+  float elev0 = asin(clamp(localDir.z, -1.0, 1.0));
+  float clk = atan(localDir.y, localDir.x);
+  float cosClk = cos(clk);
+  float sinClk = sin(clk);
+  vec2 pad = vec2(0.5 * u_atlasTexelSize);
+  float bias = max(0.75, dist * 0.0025);
+  float maxScan = 0.45;
+  for (int k = 1; k <= 16; k++) {
+    float dAng = (float(k) / 16.0) * maxScan;
+    float elev = elev0 + dAng;
+    if (elev >= 1.5707) {
+      return vec2(dAng, dist * tan(min(dAng, 1.4)));
+    }
+    vec2 lUv;
+    if (isOct) {
+      float ce = cos(elev);
+      vec3 probeDir = vec3(ce * cosClk, ce * sinClk, sin(elev));
+      lUv = oct_encode(probeDir);
+    } else {
+      float dClk = wrapAngleNear(clk, t3.x, t3.y);
+      if (elev > t3.z + t3.w) {
+        return vec2(dAng, dist * tan(min(dAng, 1.4)));
+      }
+      lUv = vec2(
+        t3.y > 1e-6 ? clamp(dClk / t3.y, 0.0, 1.0) : 0.5,
+        t3.w > 1e-6 ? clamp((elev - t3.z) / t3.w, 0.0, 1.0) : 0.5
+      );
+    }
+    vec2 aUv = clamp(t2.xy + lUv * t2.zw, t2.xy + pad, t2.xy + t2.zw - pad);
+    AtlasTexel sTex = decode_atlas_rgba8(texture(u_atlasTex, aUv), maxDist);
+    if (!sTex.valid || !sTex.inPattern || dist <= sTex.distance + bias) {
+      return vec2(dAng, dist * tan(min(dAng, 1.4)));
+    }
+  }
+  return vec2(maxScan, dist * tan(maxScan));
+}
+
 void main() {
   float dLon = (v_uv.x * 2.0 - 1.0) * u_rtcGeo.z;
   // Row 0 = north (v_uv.y = 0 in FBO flipY=false -> north-to-south)
@@ -111,27 +220,9 @@ void main() {
 
   float h = 0.0;
   if (u_hasTerrain == 1) {
-    float tu = (lon - u_terrainRect.x) / max(1e-9, u_terrainRect.z - u_terrainRect.x);
-    float tv = (lat - u_terrainRect.y) / max(1e-9, u_terrainRect.w - u_terrainRect.y);
-    if (tu >= 0.0 && tu <= 1.0 && tv >= 0.0 && tv <= 1.0) {
-      ivec2 tSize = textureSize(u_terrainTex, 0);
-      vec2 fxy = vec2(tu * float(tSize.x) - 0.5, tv * float(tSize.y) - 0.5);
-      ivec2 i0 = clamp(ivec2(floor(fxy)), ivec2(0), tSize - ivec2(1));
-      ivec2 i1 = min(tSize - ivec2(1), i0 + ivec2(1));
-      vec2 frac = clamp(fxy - vec2(i0), vec2(0.0), vec2(1.0));
-      float h00 = texelFetch(u_terrainTex, i0, 0).r;
-      float h10 = texelFetch(u_terrainTex, ivec2(i1.x, i0.y), 0).r;
-      float h01 = texelFetch(u_terrainTex, ivec2(i0.x, i1.y), 0).r;
-      float h11 = texelFetch(u_terrainTex, i1, 0).r;
-      float wsum = 0.0;
-      float hsum = 0.0;
-      if (h00 > -1e15) { float w = (1.0 - frac.x) * (1.0 - frac.y); hsum += h00 * w; wsum += w; }
-      if (h10 > -1e15) { float w = frac.x * (1.0 - frac.y); hsum += h10 * w; wsum += w; }
-      if (h01 > -1e15) { float w = (1.0 - frac.x) * frac.y; hsum += h01 * w; wsum += w; }
-      if (h11 > -1e15) { float w = frac.x * frac.y; hsum += h11 * w; wsum += w; }
-      if (wsum > 1e-6) {
-        h = hsum / wsum;
-      }
+    float gh = sampleFieldGridBilinear(u_terrainTex, u_terrainRect, lon, lat);
+    if (gh > -1e15) {
+      h = gh;
     }
   }
   vec3 targetRelRtc = geodeticDeltaRtc(dLon, dLat, h + u_heightAboveGroundM);
@@ -215,7 +306,23 @@ void main() {
       fs.falloffRefDist = max(1e-3, t10.z);
       fs.occludedTransmission = max(0.0, t10.w);
       fs.angularFalloff = max(0.0, t11.x);
+      fs.mediaAttenuationPerMeter = max(0.0, t11.y);
       fs.falloffScale = u_falloffScale;
+      fs.shadowDepthM = visible ? 0.0 : max(0.0, dist - tex.distance);
+      fs.grazingAngleRad = 0.0;
+      fs.shadowClearanceM = 0.0;
+      ${
+        customField
+          ? `if (!visible) {
+        vec2 gz = computeShadowGrazing(t2, t3, isOct, localDir, dist, maxDist);
+        fs.grazingAngleRad = gz.x;
+        fs.shadowClearanceM = gz.y;
+      }
+      fs.mediaPathLength = computeMediaPathLength(sensorRelRtc, relWC / dist, dist);`
+          : `fs.mediaPathLength = (u_hasAttenuation == 1 && fs.mediaAttenuationPerMeter > 0.0)
+        ? computeMediaPathLength(sensorRelRtc, relWC / dist, dist)
+        : 0.0;`
+      }
       float c = evaluateCustomField(fs);
       if ((flags & 16) != 0) {
         vec2 hv = sampleGainLutHV(sIdx, fs.azimuthRad, fs.elevationRad);
@@ -256,6 +363,8 @@ struct GridParams {
   rtcCenterLo: vec4<f32>,    // x, y, z, n0Lo
   rtcGeo: vec4<f32>,         // lon0, lat0, halfLonSpan, halfLatSpan
   rtcTrig: vec4<f32>,        // sinLat0, cosLat0, sinLon0, cosLon0
+  attenRect: vec4<f32>,      // west, south, east, north (rad)
+  attenDims: vec4<u32>,      // aw, ah, hasAtten, attenSteps
 };
 
 @group(0) @binding(0) var<uniform> params: GridParams;
@@ -264,6 +373,7 @@ struct GridParams {
 @group(0) @binding(3) var<storage, read> terrain_h: array<f32>;
 @group(0) @binding(4) var<storage, read_write> out_cells: array<vec2<f32>>;
 @group(0) @binding(5) var<storage, read> gain_lut: array<f32>;
+@group(0) @binding(6) var<storage, read> attenuation_h: array<f32>;
 
 ${contractBlock}
 
@@ -335,6 +445,154 @@ fn geodetic_delta_rtc(dLon: f32, dLat: f32, h: f32) -> vec3<f32> {
   );
 }
 
+fn sample_terrain_bilinear(lon: f32, lat: f32) -> f32 {
+  let tu = (lon - params.terrainRect.x) / max(1e-9, params.terrainRect.z - params.terrainRect.x);
+  let tv = (lat - params.terrainRect.y) / max(1e-9, params.terrainRect.w - params.terrainRect.y);
+  if (tu < 0.0 || tu > 1.0 || tv < 0.0 || tv > 1.0) {
+    return -1e20;
+  }
+  let tw = i32(params.terrainDims.x);
+  let th = i32(params.terrainDims.y);
+  let fx = tu * f32(tw) - 0.5;
+  let fy = tv * f32(th) - 0.5;
+  let x0 = clamp(i32(floor(fx)), 0, tw - 1);
+  let y0 = clamp(i32(floor(fy)), 0, th - 1);
+  let x1 = min(tw - 1, x0 + 1);
+  let y1 = min(th - 1, y0 + 1);
+  let tx = clamp(fx - f32(x0), 0.0, 1.0);
+  let ty = clamp(fy - f32(y0), 0.0, 1.0);
+  let h00 = terrain_h[u32(y0 * tw + x0)];
+  let h10 = terrain_h[u32(y0 * tw + x1)];
+  let h01 = terrain_h[u32(y1 * tw + x0)];
+  let h11 = terrain_h[u32(y1 * tw + x1)];
+  var wsum: f32 = 0.0;
+  var hsum: f32 = 0.0;
+  if (h00 > -1e15) { let ww = (1.0 - tx) * (1.0 - ty); hsum += h00 * ww; wsum += ww; }
+  if (h10 > -1e15) { let ww = tx * (1.0 - ty); hsum += h10 * ww; wsum += ww; }
+  if (h01 > -1e15) { let ww = (1.0 - tx) * ty; hsum += h01 * ww; wsum += ww; }
+  if (h11 > -1e15) { let ww = tx * ty; hsum += h11 * ww; wsum += ww; }
+  return select(-1e20, hsum / wsum, wsum > 1e-6);
+}
+
+fn sample_atten_bilinear(lon: f32, lat: f32) -> f32 {
+  let tu = (lon - params.attenRect.x) / max(1e-9, params.attenRect.z - params.attenRect.x);
+  let tv = (lat - params.attenRect.y) / max(1e-9, params.attenRect.w - params.attenRect.y);
+  if (tu < 0.0 || tu > 1.0 || tv < 0.0 || tv > 1.0) {
+    return -1e20;
+  }
+  let tw = i32(params.attenDims.x);
+  let th = i32(params.attenDims.y);
+  let fx = tu * f32(tw) - 0.5;
+  let fy = tv * f32(th) - 0.5;
+  let x0 = clamp(i32(floor(fx)), 0, tw - 1);
+  let y0 = clamp(i32(floor(fy)), 0, th - 1);
+  let x1 = min(tw - 1, x0 + 1);
+  let y1 = min(th - 1, y0 + 1);
+  let tx = clamp(fx - f32(x0), 0.0, 1.0);
+  let ty = clamp(fy - f32(y0), 0.0, 1.0);
+  let h00 = attenuation_h[u32(y0 * tw + x0)];
+  let h10 = attenuation_h[u32(y0 * tw + x1)];
+  let h01 = attenuation_h[u32(y1 * tw + x0)];
+  let h11 = attenuation_h[u32(y1 * tw + x1)];
+  var wsum: f32 = 0.0;
+  var hsum: f32 = 0.0;
+  if (h00 > -1e15) { let ww = (1.0 - tx) * (1.0 - ty); hsum += h00 * ww; wsum += ww; }
+  if (h10 > -1e15) { let ww = tx * (1.0 - ty); hsum += h10 * ww; wsum += ww; }
+  if (h01 > -1e15) { let ww = (1.0 - tx) * ty; hsum += h01 * ww; wsum += ww; }
+  if (h11 > -1e15) { let ww = tx * ty; hsum += h11 * ww; wsum += ww; }
+  return select(-1e20, hsum / wsum, wsum > 1e-6);
+}
+
+fn rtc_rel_to_geodetic(relRtc: vec3<f32>) -> vec3<f32> {
+  let sinLat0 = params.rtcTrig.x;
+  let cosLat0 = params.rtcTrig.y;
+  let sinLon0 = params.rtcTrig.z;
+  let cosLon0 = params.rtcTrig.w;
+  let e2 = 0.0066943799901413165;
+  let n0 = params.rtcCenterHi.w + params.rtcCenterLo.w;
+  let m0 = n0 * (1.0 - e2) / (1.0 - e2 * sinLat0 * sinLat0);
+  let east = -sinLon0 * relRtc.x + cosLon0 * relRtc.y;
+  let north = -sinLat0 * cosLon0 * relRtc.x - sinLat0 * sinLon0 * relRtc.y + cosLat0 * relRtc.z;
+  let up = cosLat0 * cosLon0 * relRtc.x + cosLat0 * sinLon0 * relRtc.y + sinLat0 * relRtc.z;
+  let lon = params.rtcGeo.x + east / max(1.0, n0 * cosLat0);
+  let lat = params.rtcGeo.y + north / max(1.0, m0);
+  let h = up + 0.5 * (east * east + north * north) / max(1.0, n0);
+  return vec3<f32>(lon, lat, h);
+}
+
+fn compute_media_path_length(sensorRelRtc: vec3<f32>, dirWC: vec3<f32>, dist: f32) -> f32 {
+  if (params.attenDims.z == 0u || dist <= 1e-3) {
+    return 0.0;
+  }
+  let steps = clamp(i32(params.attenDims.w), 1, 32);
+  let stepLen = dist / f32(steps);
+  var totalLen: f32 = 0.0;
+  for (var i: i32 = 0; i < 32; i++) {
+    if (i >= steps) { break; }
+    let t = (f32(i) + 0.5) * stepLen;
+    let geo = rtc_rel_to_geodetic(sensorRelRtc + dirWC * t);
+    let thick = sample_atten_bilinear(geo.x, geo.y);
+    if (thick > 0.0) {
+      var groundH: f32 = 0.0;
+      if (params.scalars.w > 0.5) {
+        let gh = sample_terrain_bilinear(geo.x, geo.y);
+        if (gh > -1e15) { groundH = gh; }
+      }
+      if (geo.z >= groundH - 0.5 && geo.z <= groundH + thick) {
+        totalLen += stepLen;
+      }
+    }
+  }
+  return totalLen;
+}
+
+fn compute_shadow_grazing(t2: vec4<f32>, t3: vec4<f32>, isOct: bool, localDir: vec3<f32>, dist: f32, maxDist: f32, atlasSize: i32) -> vec2<f32> {
+  let elev0 = asin(clamp(localDir.z, -1.0, 1.0));
+  let clk = atan2(localDir.y, localDir.x);
+  let cosClk = cos(clk);
+  let sinClk = sin(clk);
+  let bias = max(0.75, dist * 0.0025);
+  let maxScan = 0.45;
+  for (var k: i32 = 1; k <= 16; k++) {
+    let dAng = (f32(k) / 16.0) * maxScan;
+    let elev = elev0 + dAng;
+    if (elev >= 1.5707) {
+      return vec2<f32>(dAng, dist * tan(min(dAng, 1.4)));
+    }
+    var lUv: vec2<f32>;
+    if (isOct) {
+      let ce = cos(elev);
+      let probeDir = vec3<f32>(ce * cosClk, ce * sinClk, sin(elev));
+      lUv = oct_encode(probeDir);
+    } else {
+      let dClk = wrap_angle_near(clk, t3.x, t3.y);
+      if (elev > t3.z + t3.w) {
+        return vec2<f32>(dAng, dist * tan(min(dAng, 1.4)));
+      }
+      lUv = vec2<f32>(
+        select(0.5, clamp(dClk / t3.y, 0.0, 1.0), t3.y > 1e-6),
+        select(0.5, clamp((elev - t3.z) / t3.w, 0.0, 1.0), t3.w > 1e-6)
+      );
+    }
+    let au = clamp(i32(floor((t2.x + lUv.x * t2.z) * f32(atlasSize))), 0, atlasSize - 1);
+    let av = clamp(i32(floor((t2.y + lUv.y * t2.w) * f32(atlasSize))), 0, atlasSize - 1);
+    let packed = atlas_rgba8[u32(av * atlasSize + au)];
+    let r = packed & 0xFFu;
+    let g = (packed >> 8u) & 0xFFu;
+    let b = (packed >> 16u) & 0xFFu;
+    let a = (packed >> 24u) & 0xFFu;
+    if ((a & 0x80u) == 0u || (a & 0x40u) == 0u) {
+      return vec2<f32>(dAng, dist * tan(min(dAng, 1.4)));
+    }
+    let qDist = (r << 16u) | (g << 8u) | b;
+    let occDist = (f32(qDist) / 16777215.0) * maxDist;
+    if (dist <= occDist + bias) {
+      return vec2<f32>(dAng, dist * tan(min(dAng, 1.4)));
+    }
+  }
+  return vec2<f32>(maxScan, dist * tan(maxScan));
+}
+
 @compute @workgroup_size(8, 8, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let w = params.dims.x;
@@ -350,31 +608,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   var groundH: f32 = 0.0;
   if (params.scalars.w > 0.5) {
-    let tu = (lon - params.terrainRect.x) / max(1e-9, params.terrainRect.z - params.terrainRect.x);
-    let tv = (lat - params.terrainRect.y) / max(1e-9, params.terrainRect.w - params.terrainRect.y);
-    if (tu >= 0.0 && tu <= 1.0 && tv >= 0.0 && tv <= 1.0) {
-      let tw = i32(params.terrainDims.x);
-      let th = i32(params.terrainDims.y);
-      let fx = tu * f32(tw) - 0.5;
-      let fy = tv * f32(th) - 0.5;
-      let x0 = clamp(i32(floor(fx)), 0, tw - 1);
-      let y0 = clamp(i32(floor(fy)), 0, th - 1);
-      let x1 = min(tw - 1, x0 + 1);
-      let y1 = min(th - 1, y0 + 1);
-      let tx = clamp(fx - f32(x0), 0.0, 1.0);
-      let ty = clamp(fy - f32(y0), 0.0, 1.0);
-      let h00 = terrain_h[u32(y0 * tw + x0)];
-      let h10 = terrain_h[u32(y0 * tw + x1)];
-      let h01 = terrain_h[u32(y1 * tw + x0)];
-      let h11 = terrain_h[u32(y1 * tw + x1)];
-      var wsum: f32 = 0.0;
-      var hsum: f32 = 0.0;
-      if (h00 > -1e15) { let ww = (1.0 - tx) * (1.0 - ty); hsum += h00 * ww; wsum += ww; }
-      if (h10 > -1e15) { let ww = tx * (1.0 - ty); hsum += h10 * ww; wsum += ww; }
-      if (h01 > -1e15) { let ww = (1.0 - tx) * ty; hsum += h01 * ww; wsum += ww; }
-      if (h11 > -1e15) { let ww = tx * ty; hsum += h11 * ww; wsum += ww; }
-      if (wsum > 1e-6) { groundH = hsum / wsum; }
-    }
+    let gh = sample_terrain_bilinear(lon, lat);
+    if (gh > -1e15) { groundH = gh; }
   }
   let targetRelRtc = geodetic_delta_rtc(dLon, dLat, groundH + params.scalars.x);
 
@@ -468,7 +703,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       fs.falloffRefDist = max(1e-3, t10.z);
       fs.occludedTransmission = max(0.0, t10.w);
       fs.angularFalloff = max(0.0, t11.x);
+      fs.mediaAttenuationPerMeter = max(0.0, t11.y);
       fs.falloffScale = falloffScale;
+      fs.shadowDepthM = select(max(0.0, dist - occDist), 0.0, visible);
+      fs.grazingAngleRad = 0.0;
+      fs.shadowClearanceM = 0.0;
+      ${
+        customField
+          ? `if (!visible) {
+        let gz = compute_shadow_grazing(t2, t3, isOct, localDir, dist, maxDist, atlasSize);
+        fs.grazingAngleRad = gz.x;
+        fs.shadowClearanceM = gz.y;
+      }
+      fs.mediaPathLength = compute_media_path_length(sensorRelRtc, relWC / dist, dist);`
+          : `fs.mediaPathLength = select(
+        0.0,
+        compute_media_path_length(sensorRelRtc, relWC / dist, dist),
+        params.attenDims.z != 0u && fs.mediaAttenuationPerMeter > 0.0
+      );`
+      }
       var c = evaluateCustomField(fs);
       if ((flags & 16u) != 0u) {
         let hv = sample_gain_lut_hv(sIdx, fs.azimuthRad, fs.elevationRad);

@@ -76,6 +76,8 @@ if (!Cesium) {
     "angular-falloff-toggle",
   );
   const gainLutToggle = document.getElementById("gain-lut-toggle");
+  const log10NormToggle = document.getElementById("log10-norm-toggle");
+  const canopyAttenToggle = document.getElementById("canopy-atten-toggle");
   const evalGridBtn = document.getElementById("btn-eval-grid");
 
   // Sample H/V gain LUT for conic beams (+Z boresight = +90 deg elevation):
@@ -720,6 +722,89 @@ if (!Cesium) {
         }
       }
       visualizer.update(JulianDate.now());
+      manager._syncMetadata?.();
+      viewer.scene.requestRender();
+    });
+  }
+  if (log10NormToggle) {
+    log10NormToggle.addEventListener("change", () => {
+      const useLog10 = log10NormToggle.checked;
+      manager.fieldNormalization = useLog10 ? "log10" : "linear";
+      manager.fieldMin = useLog10 ? 1e-4 : 0.0;
+      viewer.scene.requestRender();
+    });
+  }
+  let canopyVisualEntity = null;
+  if (canopyAttenToggle) {
+    canopyAttenToggle.addEventListener("change", () => {
+      const enabled = canopyAttenToggle.checked;
+      const attenVal = enabled ? 0.04 : 0.0;
+      const canopyRect = {
+        west: 6.08,
+        south: 44.96,
+        east: 6.26,
+        north: 45.06,
+      };
+      if (enabled) {
+        const w = 32;
+        const h = 32;
+        const heights = new Float32Array(w * h).fill(120.0);
+        manager.attachAttenuationGrid(
+          {
+            ...canopyRect,
+            width: w,
+            height: h,
+            heights,
+          },
+          { units: "degrees", steps: 12 },
+        );
+        if (!canopyVisualEntity) {
+          canopyVisualEntity = viewer.entities.add({
+            name: "Canopy Attenuation Zone (25 m)",
+            rectangle: {
+              coordinates: Cesium.Rectangle.fromDegrees(
+                canopyRect.west,
+                canopyRect.south,
+                canopyRect.east,
+                canopyRect.north,
+              ),
+              material: Cesium.Color.LIMEGREEN.withAlpha(0.22),
+              classificationType: Cesium.ClassificationType.TERRAIN,
+            },
+            polyline: {
+              positions: Cesium.Cartesian3.fromDegreesArray([
+                canopyRect.west,
+                canopyRect.south,
+                canopyRect.east,
+                canopyRect.south,
+                canopyRect.east,
+                canopyRect.north,
+                canopyRect.west,
+                canopyRect.north,
+                canopyRect.west,
+                canopyRect.south,
+              ]),
+              width: 2,
+              material: Cesium.Color.LIME.withAlpha(0.9),
+              clampToGround: true,
+            },
+          });
+        }
+      } else {
+        manager.detachAttenuationGrid();
+        if (canopyVisualEntity) {
+          viewer.entities.remove(canopyVisualEntity);
+          canopyVisualEntity = null;
+        }
+      }
+      for (const entity of viewer.entities.values) {
+        if (entity.detailedSensor) {
+          entity.detailedSensor.mediaAttenuationPerMeter = attenVal;
+        }
+      }
+      for (const s of manager.getSensors()) {
+        s.mediaAttenuationPerMeter = attenVal;
+      }
       manager._syncMetadata?.();
       viewer.scene.requestRender();
     });

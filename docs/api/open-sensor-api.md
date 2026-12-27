@@ -1,4 +1,4 @@
-# Référence API publique — `cesiumjs-open-sensor` v2.8.0 (`GPGPU-First`)
+# Référence API publique — `cesiumjs-open-sensor` v2.8.1 (`GPGPU-First`)
 
 Installation :
 
@@ -105,6 +105,7 @@ const manager = new SensorManager(viewer.scene, {
   heatmapMax: 5,
   maxSensorsPerTile: 64, // configurable up to 256 for dense networks (sorted by descending weight)
   falloffScale: FALLOFF_SCALE.POWER, // "power" | "log" (for WEIGHTED_MAX / WEIGHTED_SUM)
+  fieldNormalization: "linear", // "linear" | "log10"
   fieldMin: 0.0,
   fieldMax: 1.0,
   fieldThreshold: -1e30,
@@ -122,9 +123,10 @@ await manager.setBackend("webgl2");
 
 - `manager.add(sensor)` / `manager.remove(sensor)` / `manager.has(sensor)` / `manager.getSensors()` / `manager.count`.
 - `manager.show`, `manager.showVolumes`, `manager.showFootprints`, `manager.renderMode`, `manager.heatmapMax`, `manager.ellipsoidOcclusion`.
-- Weighted scalar field controls (`RENDER_MODE.WEIGHTED_MAX` / `RENDER_MODE.WEIGHTED_SUM`): `manager.falloffScale` (`FALLOFF_SCALE.POWER` | `FALLOFF_SCALE.LOG`), `manager.fieldMin`, `manager.fieldMax`, `manager.fieldThreshold`, `manager.belowThresholdColor`, paired with per-sensor `weight`, `falloffExponent`, `falloffRefDist`, `occludedTransmission` (`0.0` = strict blocking), `angularFalloff` (`0.0` = sharp `tex.inPattern` cutoff, `> 0` = smooth lobe roll-off from beam center toward pattern edges), and **`gainLut`** (`{ horizontal, vertical, mode: "linear" | "db" }`, `360`-sample `R32F` H/V gain LUT for continuous 3GPP/antenna patterns without custom shaders).
+- Weighted scalar field controls (`RENDER_MODE.WEIGHTED_MAX` / `RENDER_MODE.WEIGHTED_SUM`): `manager.falloffScale` (`FALLOFF_SCALE.POWER` | `FALLOFF_SCALE.LOG`), `manager.fieldNormalization` (`"linear"` | `"log10"`), `manager.fieldMin`, `manager.fieldMax`, `manager.fieldThreshold`, `manager.belowThresholdColor`, paired with per-sensor `weight`, `falloffExponent`, `falloffRefDist`, `occludedTransmission` (`0.0` = strict blocking), `angularFalloff` (`0.0` = sharp `tex.inPattern` cutoff, `> 0` = smooth lobe roll-off from beam center toward pattern edges), `mediaAttenuationPerMeter` (`0.0` default, m⁻¹ Beer-Lambert attenuation inside `attachAttenuationGrid()`), and **`gainLut`** (`{ horizontal, vertical, mode: "linear" | "db" }`, `360`-sample `R32F` H/V gain LUT for continuous 3GPP/antenna patterns without custom shaders).
+- **Semi-transparent attenuation layer (`manager.attachAttenuationGrid(grid, options)` / `manager.detachAttenuationGrid()`)**: attaches a secondary delta-height grid (e.g. canopy/foliage thickness in meters above ground) without triggering hard occlusion in the Mega-Atlas.
 - **Offscreen grid evaluation (`manager.evaluateScalarFieldGrid`)**: evaluates `bounds` (`{ west, south, east, north }` degrees), `width`, `height`, `heightAboveGroundM`, and `mode` (`"weightedMax" | "weightedSum" | "coverageCount"`) on WebGPU Compute, WebGL2 `RGBA32F` FBO, or CPU fallback, returning `{ values: Float32Array, coveredCount, occludedCount, outOfRangeCount, backend, durationMs }`.
-- **Symmetric GLSL + WGSL `customField` hook (`OPEN_SENSOR_FIELD_CONTRACT_VERSION = 1`)**: when passing `customField` to `SensorManager` or `evaluateScalarFieldGrid()`, **both** `glsl` (`float evaluateCustomField(OpenSensorFieldSample s)`) and `wgsl` (`fn evaluateCustomField(s: OpenSensorFieldSample) -> f32`) are required (plus optional `cpu(s)`) to preserve `backend: "auto"` parity. `OpenSensorFieldSample` exposes `dist`, `maxDist`, `localDir`, `localUv`, `azimuthRad`, `elevationRad`, `visible`, `occludedKind`, `occluderDist`, `weight`, `falloffExponent`, `falloffRefDist`, `occludedTransmission`, `angularFalloff`, and `falloffScale`.
+- **Symmetric GLSL + WGSL `customField` hook (`OPEN_SENSOR_FIELD_CONTRACT_VERSION = 2`)**: when passing `customField` to `SensorManager` or `evaluateScalarFieldGrid()`, **both** `glsl` (`float evaluateCustomField(OpenSensorFieldSample s)`) and `wgsl` (`fn evaluateCustomField(s: OpenSensorFieldSample) -> f32`) are required (plus optional `cpu(s)`) to preserve `backend: "auto"` parity. `OpenSensorFieldSample` exposes `dist`, `maxDist`, `localDir`, `localUv`, `azimuthRad`, `elevationRad`, `visible`, `occludedKind`, `occluderDist`, `weight`, `falloffExponent`, `falloffRefDist`, `occludedTransmission`, `angularFalloff`, `mediaAttenuationPerMeter`, `falloffScale`, `shadowDepthM`, `grazingAngleRad`, `shadowClearanceM`, and `mediaPathLength`.
 
 ```js
 // 1. Continuous 3GPP H/V gain LUT on any DetailedSensor / DetailedSensorGraphics
@@ -151,6 +153,43 @@ const grid = await manager.evaluateScalarFieldGrid({
   mode: RENDER_MODE.WEIGHTED_MAX,
 });
 const whiteZonePct = (1 - grid.coveredCount / (grid.width * grid.height)) * 100;
+
+// 3. Semi-transparent canopy/foliage layer + log10 normalization + Contract v2 customField
+manager.fieldNormalization = "log10";
+manager.fieldMin = 1e-4;
+manager.fieldMax = 100.0;
+manager.attachAttenuationGrid(
+  {
+    west: 6.08,
+    south: 44.96,
+    east: 6.26,
+    north: 45.06,
+    width: 32,
+    height: 32,
+    heights: new Float32Array(32 * 32).fill(25.0), // 25 m canopy above ground
+  },
+  { units: "degrees", steps: 12 },
+);
+antenna.mediaAttenuationPerMeter = 0.015; // used by DEFAULT_FIELD_EVALUATOR (Beer-Lambert)
+
+// Optional symmetric GLSL + WGSL customField using Contract v2 shadow & media fields:
+manager.customField = {
+  glsl: `float evaluateCustomField(OpenSensorFieldSample s) {
+    float p = s.weight * pow(s.falloffRefDist / max(s.dist, s.falloffRefDist), s.falloffExponent);
+    if (!s.visible) {
+      // Smooth diffraction-like roll-off using shadowClearanceM & grazingAngleRad
+      p *= exp(-0.08 * s.shadowClearanceM) * max(s.occludedTransmission, 0.01);
+    }
+    return p * exp(-0.02 * s.mediaPathLength);
+  }`,
+  wgsl: `fn evaluateCustomField(s: OpenSensorFieldSample) -> f32 {
+    var p = s.weight * pow(s.falloffRefDist / max(s.dist, s.falloffRefDist), s.falloffExponent);
+    if (!s.visible) {
+      p *= exp(-0.08 * s.shadowClearanceM) * max(s.occludedTransmission, 0.01);
+    }
+    return p * exp(-0.02 * s.mediaPathLength);
+  }`,
+};
 ```
 
 - `OCCLUDED_BY_LABEL[res.occludedKind[i]]`: maps each `OCCLUDED_KIND` value from `queryVisibilityBatch()` (`0..4`) to `null | "ellipsoid" | "entity" | "terrain" | "tiles3d"`.

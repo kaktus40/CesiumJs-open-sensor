@@ -2,6 +2,15 @@
 
 All notable changes to **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) are documented here.
 
+## [2.8.1] — 2026-12-27
+
+### Added
+
+- **Shadow Geometry & Semi-Transparent Media Layer (`OPEN_SENSOR_FIELD_CONTRACT_VERSION = 2`)**:
+  - Extended `OpenSensorFieldSample` across `SensorDeferredStage` (GLSL), `ScalarFieldGrid` (WebGL2 GLSL, WebGPU WGSL, and CPU) with `shadowDepthM`, `grazingAngleRad`, `shadowClearanceM`, `mediaPathLength`, and `mediaAttenuationPerMeter`.
+  - Added `SensorManager.attachAttenuationGrid(grid, options)` / `detachAttenuationGrid()` (secondary delta-height `TerrainGpuField` with `syncToCesiumContext()`) and `mediaAttenuationPerMeter` (`0.0` default, m⁻¹ Beer-Lambert attenuation in `DEFAULT_FIELD_EVALUATOR`, bypassed when `customField` is provided) on `DetailedSensor`, `DetailedSensorGraphics`, `DetailedSensorVisualizer`, and CZML.
+  - Added `fieldNormalization: "linear" | "log10"` on `SensorManager` and `SensorDeferredStage` for multi-decade `FALLOFF_SCALE.POWER` fields, plus interactive toggles in `prototype/pylones.html`.
+
 ## [2.8.0] — 2026-12-26
 
 ### Added

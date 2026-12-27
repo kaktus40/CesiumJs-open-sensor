@@ -86,6 +86,7 @@ async function verifyPublicApiTypes(): Promise<{
     falloffRefDist: 100.0,
     occludedTransmission: 0.1,
     angularFalloff: 1.5,
+    mediaAttenuationPerMeter: 0.02,
     gainLut: {
       horizontal: [1.0, 0.5, 1.0],
       vertical: [0.2, 1.0, 0.2],
@@ -259,6 +260,9 @@ async function verifyPublicApiTypes(): Promise<{
   void clipRect.west;
   void bakeTerrainFromHeightGrid;
   void manager.attachHeightGrid;
+  void manager.attachAttenuationGrid;
+  void manager.detachAttenuationGrid;
+  manager.fieldNormalization = "log10";
   void manager.attachClipmapFromSampler;
   void manager.preload3dTilesInBounds;
   void clearLocalClipmapCache;

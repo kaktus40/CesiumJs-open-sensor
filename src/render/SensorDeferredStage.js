@@ -93,10 +93,18 @@ uniform vec4 u_viewshedVisibleColor;
 uniform vec4 u_viewshedOccludedColor;
 uniform vec4 u_viewshedOutOfRangeColor;
 uniform int u_falloffScale;
+uniform int u_fieldNormalization;
 uniform float u_fieldMin;
 uniform float u_fieldMax;
 uniform float u_fieldThreshold;
 uniform vec4 u_belowThresholdColor;
+uniform sampler2D u_terrainTex;
+uniform int u_hasTerrain;
+uniform vec4 u_terrainRect;
+uniform sampler2D u_attenuationTex;
+uniform int u_hasAttenuation;
+uniform vec4 u_attenuationRect;
+uniform int u_attenuationSteps;
 
 in vec2 v_textureCoordinates;
 
@@ -119,6 +127,111 @@ float wrapAngleNear(float a, float minA, float spanA) {
     d -= TWO_PI_VAL;
   }
   return d;
+}
+
+float sampleFieldGridBilinear(sampler2D gridTex, vec4 rect, float lon, float lat) {
+  float tu = (lon - rect.x) / max(1e-9, rect.z - rect.x);
+  float tv = (lat - rect.y) / max(1e-9, rect.w - rect.y);
+  if (tu < 0.0 || tu > 1.0 || tv < 0.0 || tv > 1.0) {
+    return -1e20;
+  }
+  ivec2 tSize = textureSize(gridTex, 0);
+  vec2 fxy = vec2(tu * float(tSize.x) - 0.5, tv * float(tSize.y) - 0.5);
+  ivec2 i0 = clamp(ivec2(floor(fxy)), ivec2(0), tSize - ivec2(1));
+  ivec2 i1 = min(tSize - ivec2(1), i0 + ivec2(1));
+  vec2 frac = clamp(fxy - vec2(i0), vec2(0.0), vec2(1.0));
+  float h00 = texelFetch(gridTex, i0, 0).r;
+  float h10 = texelFetch(gridTex, ivec2(i1.x, i0.y), 0).r;
+  float h01 = texelFetch(gridTex, ivec2(i0.x, i1.y), 0).r;
+  float h11 = texelFetch(gridTex, i1, 0).r;
+  float wsum = 0.0;
+  float hsum = 0.0;
+  if (h00 > -1e15) { float w = (1.0 - frac.x) * (1.0 - frac.y); hsum += h00 * w; wsum += w; }
+  if (h10 > -1e15) { float w = frac.x * (1.0 - frac.y); hsum += h10 * w; wsum += w; }
+  if (h01 > -1e15) { float w = (1.0 - frac.x) * frac.y; hsum += h01 * w; wsum += w; }
+  if (h11 > -1e15) { float w = frac.x * frac.y; hsum += h11 * w; wsum += w; }
+  return (wsum > 1e-6) ? (hsum / wsum) : -1e20;
+}
+
+vec3 ecefToGeodeticApprox(vec3 p) {
+  float a = 6378137.0;
+  float b = 6356752.314245179;
+  float e2 = 0.0066943799901413165;
+  float ep2 = 0.006739496742276434;
+  float rxy = length(p.xy);
+  float lon = atan(p.y, p.x);
+  float theta = atan(p.z * a, max(rxy, 1e-6) * b);
+  float st = sin(theta);
+  float ct = cos(theta);
+  float lat = atan(p.z + ep2 * b * st * st * st, rxy - e2 * a * ct * ct * ct);
+  float sinLat = sin(lat);
+  float cosLat = cos(lat);
+  float h = rxy * cosLat + p.z * sinLat - a * sqrt(1.0 - e2 * sinLat * sinLat);
+  return vec3(lon, lat, h);
+}
+
+float computeMediaPathLength(vec3 originWC, vec3 dirWC, float dist) {
+  if (u_hasAttenuation == 0 || dist <= 1e-3) {
+    return 0.0;
+  }
+  int steps = clamp(u_attenuationSteps, 1, 32);
+  float stepLen = dist / float(steps);
+  float totalLen = 0.0;
+  for (int i = 0; i < 32; i++) {
+    if (i >= steps) break;
+    float t = (float(i) + 0.5) * stepLen;
+    vec3 geo = ecefToGeodeticApprox(originWC + dirWC * t);
+    float thick = sampleFieldGridBilinear(u_attenuationTex, u_attenuationRect, geo.x, geo.y);
+    if (thick > 0.0) {
+      float groundH = 0.0;
+      if (u_hasTerrain == 1) {
+        float gh = sampleFieldGridBilinear(u_terrainTex, u_terrainRect, geo.x, geo.y);
+        if (gh > -1e15) groundH = gh;
+      }
+      if (geo.z >= groundH - 0.5 && geo.z <= groundH + thick) {
+        totalLen += stepLen;
+      }
+    }
+  }
+  return totalLen;
+}
+
+vec2 computeShadowGrazing(vec4 t2, vec4 t3, bool isOct, vec3 localDir, float dist, float maxDist) {
+  float elev0 = asin(clamp(localDir.z, -1.0, 1.0));
+  float clk = atan(localDir.y, localDir.x);
+  float cosClk = cos(clk);
+  float sinClk = sin(clk);
+  vec2 pad = vec2(0.5 * u_atlasTexelSize);
+  float bias = max(0.75, dist * 0.0025);
+  float maxScan = 0.45;
+  for (int k = 1; k <= 16; k++) {
+    float dAng = (float(k) / 16.0) * maxScan;
+    float elev = elev0 + dAng;
+    if (elev >= 1.5707) {
+      return vec2(dAng, dist * tan(min(dAng, 1.4)));
+    }
+    vec2 lUv;
+    if (isOct) {
+      float ce = cos(elev);
+      vec3 probeDir = vec3(ce * cosClk, ce * sinClk, sin(elev));
+      lUv = oct_encode(probeDir);
+    } else {
+      float dClk = wrapAngleNear(clk, t3.x, t3.y);
+      if (elev > t3.z + t3.w) {
+        return vec2(dAng, dist * tan(min(dAng, 1.4)));
+      }
+      lUv = vec2(
+        t3.y > 1e-6 ? clamp(dClk / t3.y, 0.0, 1.0) : 0.5,
+        t3.w > 1e-6 ? clamp((elev - t3.z) / t3.w, 0.0, 1.0) : 0.5
+      );
+    }
+    vec2 aUv = clamp(t2.xy + lUv * t2.zw, t2.xy + pad, t2.xy + t2.zw - pad);
+    AtlasTexel sTex = decode_atlas_rgba8(texture(u_atlasTex, aUv), maxDist);
+    if (!sTex.valid || !sTex.inPattern || dist <= sTex.distance + bias) {
+      return vec2(dAng, dist * tan(min(dAng, 1.4)));
+    }
+  }
+  return vec2(maxScan, dist * tan(maxScan));
 }
 
 int fetchClusterSensorIndex(int slot) {
@@ -323,11 +436,13 @@ void main() {
     }
 
     float angularFalloff = 0.0;
+    float mediaAttenPerMeter = 0.0;
     float lobeEdge = 1.0;
     float lobeGain = 1.0;
     if (u_renderMode == 0 || u_renderMode == 3 || u_renderMode == 4) {
-      vec4 t11 = texelFetch(u_metadataTex, ivec2(11, sIdx), 0); // angularFalloff
+      vec4 t11 = texelFetch(u_metadataTex, ivec2(11, sIdx), 0); // angularFalloff, mediaAttenuationPerMeter
       angularFalloff = max(0.0, t11.x);
+      mediaAttenPerMeter = max(0.0, t11.y);
       if (angularFalloff > 0.0) {
         float radialNorm = isOctahedral
           ? clamp(acos(clamp(localDir.z, -1.0, 1.0)) / 3.141592653589793, 0.0, 1.0)
@@ -364,7 +479,33 @@ void main() {
         fieldSample.falloffRefDist = refDist;
         fieldSample.occludedTransmission = occTrans;
         fieldSample.angularFalloff = angularFalloff;
+        fieldSample.mediaAttenuationPerMeter = mediaAttenPerMeter;
         fieldSample.falloffScale = u_falloffScale;
+        fieldSample.shadowDepthM = visible ? 0.0 : max(0.0, dist - tex.distance);
+        fieldSample.grazingAngleRad = 0.0;
+        fieldSample.shadowClearanceM = 0.0;
+        #ifdef OPEN_SENSOR_HAS_CUSTOM_FIELD
+        if (!visible) {
+          vec2 gz = computeShadowGrazing(t2, t3, isOctahedral, localDir, dist, maxDist);
+          fieldSample.grazingAngleRad = gz.x;
+          fieldSample.shadowClearanceM = gz.y;
+        }
+        if (u_hasAttenuation == 1) {
+          vec3 originWC = t0.xyz + t1.xyz;
+          vec3 worldDir = relWC / dist;
+          fieldSample.mediaPathLength = computeMediaPathLength(originWC, worldDir, dist);
+        } else {
+          fieldSample.mediaPathLength = 0.0;
+        }
+        #else
+        if (u_hasAttenuation == 1 && mediaAttenPerMeter > 0.0) {
+          vec3 originWC = t0.xyz + t1.xyz;
+          vec3 worldDir = relWC / dist;
+          fieldSample.mediaPathLength = computeMediaPathLength(originWC, worldDir, dist);
+        } else {
+          fieldSample.mediaPathLength = 0.0;
+        }
+        #endif
         float contrib = evaluateCustomField(fieldSample);
         if ((flags & 16) != 0) {
           vec2 hv = sampleGainLutHV(sIdx, fieldSample.azimuthRad, fieldSample.elevationRad);
@@ -452,8 +593,16 @@ void main() {
           );
         }
       } else {
-        float span = max(u_fieldMax - u_fieldMin, 1e-6);
-        float norm = clamp((weightedAcc - u_fieldMin) / span, 0.0, 1.0);
+        float norm;
+        if (u_fieldNormalization == 1) {
+          float lMin = log(max(u_fieldMin, 1e-12)) / 2.302585092994046;
+          float lMax = log(max(u_fieldMax, 1e-12)) / 2.302585092994046;
+          float lVal = log(max(weightedAcc, 1e-12)) / 2.302585092994046;
+          norm = clamp((lVal - lMin) / max(lMax - lMin, 1e-6), 0.0, 1.0);
+        } else {
+          float span = max(u_fieldMax - u_fieldMin, 1e-6);
+          norm = clamp((weightedAcc - u_fieldMin) / span, 0.0, 1.0);
+        }
         vec3 heat = heatmapRamp(norm);
         accumRgb = mix(baseColor.rgb, heat, 0.65);
       }
@@ -486,7 +635,10 @@ export function buildDeferredFragmentShader(
     Math.min(256, Math.floor(Number(maxSensorsPerTile) || 64)),
   );
   const validated = validateCustomFieldHook(customField);
-  const contractBlock = `${OPEN_SENSOR_FIELD_SAMPLE_GLSL}\n${
+  const customDefine = validated
+    ? "#define OPEN_SENSOR_HAS_CUSTOM_FIELD 1\n"
+    : "";
+  const contractBlock = `${customDefine}${OPEN_SENSOR_FIELD_SAMPLE_GLSL}\n${
     validated ? validated.glsl : DEFAULT_FIELD_EVALUATOR_GLSL
   }`;
   return SENSOR_DEFERRED_FRAG_GLSL.replace(
@@ -569,6 +721,8 @@ export class SensorDeferredStage {
       options.falloffScale === FALLOFF_SCALE.LOG
         ? FALLOFF_SCALE.LOG
         : FALLOFF_SCALE.POWER;
+    this._fieldNormalization =
+      options.fieldNormalization === "log10" ? "log10" : "linear";
     this._fieldMin = Number.isFinite(options.fieldMin)
       ? Number(options.fieldMin)
       : 0.0;
@@ -584,6 +738,12 @@ export class SensorDeferredStage {
     );
     this._customField = validateCustomFieldHook(options.customField);
     this._gainLut = options.gainLut || null;
+    this._getTerrainField = options.getTerrainField || (() => null);
+    this._getAttenuationField = options.getAttenuationField || (() => null);
+    this._getAttenuationSteps = options.getAttenuationSteps || (() => 12);
+    this._dummyRect = { x: 0, y: 0, z: 0, w: 0 };
+    this._terrainRectUniform = { x: 0, y: 0, z: 0, w: 0 };
+    this._attenRectUniform = { x: 0, y: 0, z: 0, w: 0 };
 
     const maxSensorsPerTile = Math.max(
       1,
@@ -700,10 +860,59 @@ export class SensorDeferredStage {
         u_viewshedOccludedColor: () => this._viewshedOccludedColor,
         u_viewshedOutOfRangeColor: () => this._viewshedOutOfRangeColor,
         u_falloffScale: () => falloffScaleToInt(this._falloffScale),
+        u_fieldNormalization: () =>
+          this._fieldNormalization === "log10" ? 1 : 0,
         u_fieldMin: () => this._fieldMin,
         u_fieldMax: () => this._fieldMax,
         u_fieldThreshold: () => this._fieldThreshold,
         u_belowThresholdColor: () => this._belowThresholdColor,
+        u_terrainTex: () => {
+          ensureDummies();
+          const tf = this._getTerrainField();
+          return (
+            (tf && tf.sampledCount > 0 ? tf.getCesiumTexture?.() : null) ||
+            this._dummyRgba32f
+          );
+        },
+        u_hasTerrain: () => {
+          const tf = this._getTerrainField();
+          return tf && tf.sampledCount > 0 && tf.getCesiumTexture?.() ? 1 : 0;
+        },
+        u_terrainRect: () => {
+          const tf = this._getTerrainField();
+          if (tf && tf.sampledCount > 0 && tf.rectangle) {
+            this._terrainRectUniform.x = tf.rectangle.west;
+            this._terrainRectUniform.y = tf.rectangle.south;
+            this._terrainRectUniform.z = tf.rectangle.east;
+            this._terrainRectUniform.w = tf.rectangle.north;
+            return this._terrainRectUniform;
+          }
+          return this._dummyRect;
+        },
+        u_attenuationTex: () => {
+          ensureDummies();
+          const af = this._getAttenuationField();
+          return (
+            (af && af.sampledCount > 0 ? af.getCesiumTexture?.() : null) ||
+            this._dummyRgba32f
+          );
+        },
+        u_hasAttenuation: () => {
+          const af = this._getAttenuationField();
+          return af && af.sampledCount > 0 && af.getCesiumTexture?.() ? 1 : 0;
+        },
+        u_attenuationRect: () => {
+          const af = this._getAttenuationField();
+          if (af && af.sampledCount > 0 && af.rectangle) {
+            this._attenRectUniform.x = af.rectangle.west;
+            this._attenRectUniform.y = af.rectangle.south;
+            this._attenRectUniform.z = af.rectangle.east;
+            this._attenRectUniform.w = af.rectangle.north;
+            return this._attenRectUniform;
+          }
+          return this._dummyRect;
+        },
+        u_attenuationSteps: () => this._getAttenuationSteps(),
       },
     });
     this._stage.enabled = false;
@@ -754,6 +963,15 @@ export class SensorDeferredStage {
 
   get pcfEnabled() {
     return this._pcfEnabled;
+  }
+
+  get fieldNormalization() {
+    return this._fieldNormalization;
+  }
+
+  set fieldNormalization(mode) {
+    this._fieldNormalization = mode === "log10" ? "log10" : "linear";
+    this._scene?.requestRender?.();
   }
 
   set pcfEnabled(val) {
@@ -934,6 +1152,14 @@ export class SensorDeferredStage {
     const cam = scene.camera;
 
     this._metadata.syncToCesiumContext(ctx);
+    const tf = this._getTerrainField();
+    if (tf && tf.sampledCount > 0) {
+      tf.syncToCesiumContext?.(ctx);
+    }
+    const af = this._getAttenuationField();
+    if (af && af.sampledCount > 0) {
+      af.syncToCesiumContext?.(ctx);
+    }
     const stats = this._clusterer.cluster(sensors, {
       viewMatrix: cam.viewMatrix,
       projectionMatrix: cam.frustum.projectionMatrix,

@@ -14,7 +14,7 @@
  * Current version of the `OpenSensorFieldSample` shader struct contract.
  * @type {number}
  */
-export const OPEN_SENSOR_FIELD_CONTRACT_VERSION = 1;
+export const OPEN_SENSOR_FIELD_CONTRACT_VERSION = 2;
 
 /**
  * GLSL ES 3.00 struct passed to `float evaluateCustomField(OpenSensorFieldSample s)`.
@@ -35,7 +35,12 @@ struct OpenSensorFieldSample {
   float falloffRefDist;        // Sensor falloffRefDist in meters (Texel 10 .z)
   float occludedTransmission;  // Sensor occludedTransmission (Texel 10 .w)
   float angularFalloff;        // Sensor angularFalloff (Texel 11 .x)
+  float mediaAttenuationPerMeter; // Beer-Lambert media attenuation (m^-1, Texel 11 .y)
   int falloffScale;            // 0 = power law, 1 = log10 scale
+  float shadowDepthM;          // Penetration depth behind first occluder (m, 0 if visible)
+  float grazingAngleRad;       // Angle from target ray up to horizon crest (rad, 0 if visible)
+  float shadowClearanceM;      // Vertical drop below grazing horizon ray at dist (m, 0 if visible)
+  float mediaPathLength;       // Traversed thickness through secondary attenuationGrid (m)
 };
 `;
 
@@ -58,7 +63,12 @@ struct OpenSensorFieldSample {
   falloffRefDist: f32,         // Sensor falloffRefDist in meters (Texel 10 .z)
   occludedTransmission: f32,   // Sensor occludedTransmission (Texel 10 .w)
   angularFalloff: f32,         // Sensor angularFalloff (Texel 11 .x)
+  mediaAttenuationPerMeter: f32, // Beer-Lambert media attenuation (m^-1, Texel 11 .y)
   falloffScale: i32,           // 0 = power law, 1 = log10 scale
+  shadowDepthM: f32,           // Penetration depth behind first occluder (m, 0 if visible)
+  grazingAngleRad: f32,        // Angle from target ray up to horizon crest (rad, 0 if visible)
+  shadowClearanceM: f32,       // Vertical drop below grazing horizon ray at dist (m, 0 if visible)
+  mediaPathLength: f32,        // Traversed thickness through secondary attenuationGrid (m)
 };
 `;
 
@@ -87,12 +97,18 @@ float evaluateCustomField(OpenSensorFieldSample s) {
     if (!s.visible) {
       c -= max(0.0, s.occludedTransmission);
     }
+    if (s.mediaAttenuationPerMeter > 0.0 && s.mediaPathLength > 0.0) {
+      c -= 4.342944819032518 * s.mediaAttenuationPerMeter * s.mediaPathLength;
+    }
     return c;
   }
   float denom = 1.0 + pow(safeDist / refDist, expVal);
   float c = (s.weight * lobeGain) / max(denom, 1e-6);
   if (!s.visible) {
     c *= clamp(s.occludedTransmission, 0.0, 1.0);
+  }
+  if (s.mediaAttenuationPerMeter > 0.0 && s.mediaPathLength > 0.0) {
+    c *= exp(-s.mediaAttenuationPerMeter * s.mediaPathLength);
   }
   return c;
 }
@@ -122,12 +138,18 @@ fn evaluateCustomField(s: OpenSensorFieldSample) -> f32 {
     if (!s.visible) {
       c -= max(0.0, s.occludedTransmission);
     }
+    if (s.mediaAttenuationPerMeter > 0.0 && s.mediaPathLength > 0.0) {
+      c -= 4.342944819032518 * s.mediaAttenuationPerMeter * s.mediaPathLength;
+    }
     return c;
   }
   let denom = 1.0 + pow(safeDist / refDist, expVal);
   var c = (s.weight * lobeGain) / max(denom, 1e-6);
   if (!s.visible) {
     c *= clamp(s.occludedTransmission, 0.0, 1.0);
+  }
+  if (s.mediaAttenuationPerMeter > 0.0 && s.mediaPathLength > 0.0) {
+    c *= exp(-s.mediaAttenuationPerMeter * s.mediaPathLength);
   }
   return c;
 }
@@ -205,12 +227,18 @@ export function evaluateDefaultFieldCpu(s) {
     if (!s.visible) {
       c -= Math.max(0.0, s.occludedTransmission);
     }
+    if (s.mediaAttenuationPerMeter > 0.0 && s.mediaPathLength > 0.0) {
+      c -= 4.342944819032518 * s.mediaAttenuationPerMeter * s.mediaPathLength;
+    }
     return c;
   }
   const denom = 1.0 + Math.pow(safeDist / refDist, expVal);
   let c = (s.weight * lobeGain) / Math.max(denom, 1e-6);
   if (!s.visible) {
     c *= Math.max(0.0, Math.min(1.0, s.occludedTransmission));
+  }
+  if (s.mediaAttenuationPerMeter > 0.0 && s.mediaPathLength > 0.0) {
+    c *= Math.exp(-s.mediaAttenuationPerMeter * s.mediaPathLength);
   }
   return c;
 }

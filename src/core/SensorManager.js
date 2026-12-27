@@ -103,6 +103,12 @@ export class SensorManager {
     this._registry = new OccluderRegistry();
     this._tiles3d = new Tiles3DOcclusionGpu({ registry: this._registry });
     this._terrainField = null;
+    this._attenuationField = null;
+    this._attenuationSteps = Number.isFinite(options.attenuationSteps)
+      ? Math.max(1, Math.min(64, Math.floor(options.attenuationSteps)))
+      : 12;
+    this._fieldNormalization =
+      options.fieldNormalization === "log10" ? "log10" : "linear";
     this._globeRemover = null;
     this._globeConfig = null;
 
@@ -190,6 +196,7 @@ export class SensorManager {
         viewshedOccludedColor: options.viewshedOccludedColor,
         viewshedOutOfRangeColor: options.viewshedOutOfRangeColor,
         falloffScale: options.falloffScale,
+        fieldNormalization: this._fieldNormalization,
         fieldMin: options.fieldMin,
         fieldMax: options.fieldMax,
         fieldThreshold: options.fieldThreshold,
@@ -197,6 +204,9 @@ export class SensorManager {
         maxSensorsPerTile: options.maxSensorsPerTile,
         customField: this._customField,
         gainLut: this._gainLut,
+        getTerrainField: () => this._terrainField,
+        getAttenuationField: () => this._attenuationField,
+        getAttenuationSteps: () => this._attenuationSteps,
       });
       this._instancedVolume = new InstancedSensorVolume({
         atlas: this._atlas,
@@ -270,6 +280,34 @@ export class SensorManager {
 
   get terrainField() {
     return this._terrainField;
+  }
+
+  get attenuationField() {
+    return this._attenuationField;
+  }
+
+  get attenuationSteps() {
+    return this._attenuationSteps;
+  }
+
+  set attenuationSteps(val) {
+    if (Number.isFinite(val)) {
+      this._attenuationSteps = Math.max(1, Math.min(64, Math.floor(val)));
+    }
+  }
+
+  get fieldNormalization() {
+    return this._deferredStage
+      ? this._deferredStage.fieldNormalization
+      : this._fieldNormalization;
+  }
+
+  set fieldNormalization(mode) {
+    const norm = mode === "log10" ? "log10" : "linear";
+    this._fieldNormalization = norm;
+    if (this._deferredStage) {
+      this._deferredStage.fieldNormalization = norm;
+    }
   }
 
   get count() {
@@ -867,6 +905,55 @@ export class SensorManager {
     };
   }
 
+  /**
+   * Attaches an optional secondary semi-transparent height/thickness grid
+   * (e.g. canopy/foliage height above ground in meters) used to compute
+   * `s.mediaPathLength` in `OpenSensorFieldSample` without triggering hard
+   * occlusion in the Mega-Atlas.
+   *
+   * @param {object} grid `{ heights, width, height, west, south, east, north }`
+   * @param {object} [options]
+   * @returns {Function} Detach callback.
+   */
+  attachAttenuationGrid(grid, options = {}) {
+    if (this._destroyed) {
+      return () => {};
+    }
+    const next = bakeTerrainFromHeightGrid(grid, options);
+    if (
+      options.reuseExisting !== false &&
+      this._attenuationField &&
+      this._attenuationField.width === next.width &&
+      this._attenuationField.height === next.height
+    ) {
+      this._attenuationField.updateHeightsInPlace(
+        next.levels[0].data,
+        next.rectangle,
+        next.sampledCount,
+      );
+      next.destroy();
+      this._scene?.requestRender?.();
+      return () => this.detachAttenuationGrid();
+    }
+    if (this._attenuationField && this._attenuationField !== next) {
+      this._attenuationField.destroy();
+    }
+    this._attenuationField = next;
+    this._scene?.requestRender?.();
+    return () => this.detachAttenuationGrid();
+  }
+
+  /**
+   * Detaches and destroys the secondary semi-transparent attenuation grid.
+   */
+  detachAttenuationGrid() {
+    if (this._attenuationField) {
+      this._attenuationField.destroy();
+      this._attenuationField = null;
+      this._scene?.requestRender?.();
+    }
+  }
+
   attachTileset(tileset, options = {}) {
     return this._tiles3d.attachTileset(tileset, options);
   }
@@ -1449,6 +1536,8 @@ export class SensorManager {
     this._terrainRunner.destroy();
     this._tiles3d.destroy();
     this._terrainField?.destroy();
+    this._attenuationField?.destroy();
+    this._attenuationField = null;
     this._registry.destroy();
     this._gridEvalCache?.destroy?.();
     this._gridEvalCache = null;

@@ -1,6 +1,6 @@
-# Documentation `cesiumjs-open-sensor` v2.8.0 (`CesiumJs-open-sensor`)
+# Documentation `cesiumjs-open-sensor` v2.8.1 (`CesiumJs-open-sensor`)
 
-Ce dépôt implémente **`cesiumjs-open-sensor` v2.8.0** en architecture
+Ce dépôt implémente **`cesiumjs-open-sensor` v2.8.1** en architecture
 **GPGPU-First**, compatible avec **CesiumJS `1.147.0`** (WebGL2) en scène 3D
 uniquement.
 
@@ -18,11 +18,11 @@ L'historique initial `cesium-sensors` est conservé sous le tag git **`legacy`**
 
 ## Qualification v2.x
 
-- **Tests unitaires Node (`npm test`)** : **93 / 93** verts + contrôle
+- **Tests unitaires Node (`npm test`)** : **104 / 104** verts + contrôle
   d'injection Cesium (`injected` & `fallback`).
-- **Tests E2E Playwright WebGL2/Cesium (`npm run test:e2e`)** : **19 / 19**
-  verts couvrant `L0` à `L8` (dont le bundle ESM `dist/open-sensor.js`,
-  `analyzeShadowZones()`, les 3 prototypes V2, `/api/`, `/snippets.html`, le
+- **Tests E2E Playwright WebGPU+WebGL2/Cesium (`npm run test:e2e`)** : **26 / 26**
+  verts couvrant `L0` à `L9` (dont WebGPU Compute vs WebGL2 vs CPU, le bundle ESM `dist/open-sensor.js`,
+  `analyzeShadowZones()`, les prototypes V2, `/api/`, `/snippets.html`, le
   relief réel des Alpes et les 3D Tiles locaux).
 - **Documentation JSDoc (`npm run docs`)** : générée sans erreur dans
   `dist/docs/` et servie localement sur `/api/`.

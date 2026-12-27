@@ -105,6 +105,199 @@ function wrapAngleNearCpu(a, minA, spanA) {
   return d;
 }
 
+const WGS84_B = 6356752.314245179;
+const WGS84_EP2 = 0.006739496742276434;
+
+function ecefToGeodeticApproxCpu(x, y, z) {
+  const rxy = Math.hypot(x, y);
+  const lon = Math.atan2(y, x);
+  const theta = Math.atan2(z * WGS84_A, Math.max(rxy, 1e-6) * WGS84_B);
+  const st = Math.sin(theta);
+  const ct = Math.cos(theta);
+  const lat = Math.atan2(
+    z + WGS84_EP2 * WGS84_B * st * st * st,
+    rxy - WGS84_E2 * WGS84_A * ct * ct * ct,
+  );
+  const sinLat = Math.sin(lat);
+  const cosLat = Math.cos(lat);
+  const h =
+    rxy * cosLat +
+    z * sinLat -
+    WGS84_A * Math.sqrt(1.0 - WGS84_E2 * sinLat * sinLat);
+  return { lon, lat, h };
+}
+
+function sampleFieldHeightGeoCpu(field, lon, lat) {
+  if (!field || field.sampledCount <= 0) return -1e20;
+  const tu = (lon - field.rectangle.west) / Math.max(1e-9, field.lonSpan);
+  const tv = (lat - field.rectangle.south) / Math.max(1e-9, field.latSpan);
+  if (tu < 0.0 || tu > 1.0 || tv < 0.0 || tv > 1.0) return -1e20;
+  return field.sampleHeightUv(tu, tv);
+}
+
+function computeMediaPathLengthCpu(
+  origin,
+  dirX,
+  dirY,
+  dirZ,
+  dist,
+  attenField,
+  terrainField,
+  attenSteps,
+) {
+  if (!attenField || attenField.sampledCount <= 0 || dist <= 1e-3) {
+    return 0.0;
+  }
+  const steps = Math.max(1, Math.min(32, Math.floor(attenSteps || 12)));
+  const stepLen = dist / steps;
+  let totalLen = 0.0;
+  for (let i = 0; i < steps; i++) {
+    const t = (i + 0.5) * stepLen;
+    const geo = ecefToGeodeticApproxCpu(
+      origin.x + dirX * t,
+      origin.y + dirY * t,
+      origin.z + dirZ * t,
+    );
+    const thick = sampleFieldHeightGeoCpu(attenField, geo.lon, geo.lat);
+    if (thick > 0.0) {
+      let groundH = 0.0;
+      if (terrainField && terrainField.sampledCount > 0) {
+        const gh = sampleFieldHeightGeoCpu(terrainField, geo.lon, geo.lat);
+        if (gh > TERRAIN_UNKNOWN_THRESHOLD) groundH = gh;
+      }
+      if (geo.h >= groundH - 0.5 && geo.h <= groundH + thick) {
+        totalLen += stepLen;
+      }
+    }
+  }
+  return totalLen;
+}
+
+function octEncodeCpu(x, y, z) {
+  const sum = Math.abs(x) + Math.abs(y) + Math.abs(z);
+  let ox = x / Math.max(sum, 1e-12);
+  let oy = y / Math.max(sum, 1e-12);
+  if (z < 0.0) {
+    const sx = ox >= 0.0 ? 1.0 : -1.0;
+    const sy = oy >= 0.0 ? 1.0 : -1.0;
+    const nx = (1.0 - Math.abs(oy)) * sx;
+    const ny = (1.0 - Math.abs(ox)) * sy;
+    ox = nx;
+    oy = ny;
+  }
+  return [ox * 0.5 + 0.5, oy * 0.5 + 0.5];
+}
+
+function computeShadowGrazingCpu(
+  sensor,
+  page,
+  ldx,
+  ldy,
+  ldz,
+  dist,
+  terrainField,
+  lbvh,
+  registry,
+  ellipsoid,
+) {
+  const elev0 = Math.asin(Math.max(-1.0, Math.min(1.0, ldz)));
+  const clk = Math.atan2(ldy, ldx);
+  const cosClk = Math.cos(clk);
+  const sinClk = Math.sin(clk);
+  const isOct = sensor.projection === ATLAS_PROJECTION.OCTAHEDRAL;
+  const bias = Math.max(0.75, dist * 0.0025);
+  const maxScan = 0.45;
+  const cpuMirror = page?.cpuMirror;
+  const pageSize = page?.size || 0;
+  const m = !cpuMirror ? sensor.modelMatrix : null;
+
+  for (let k = 1; k <= 16; k++) {
+    const dAng = (k / 16.0) * maxScan;
+    const elev = elev0 + dAng;
+    if (elev >= 1.5707) {
+      return [dAng, dist * Math.tan(Math.min(dAng, 1.4))];
+    }
+    if (
+      !isOct &&
+      elev > sensor.pattern.elevationMin + sensor.pattern.elevationSpan
+    ) {
+      return [dAng, dist * Math.tan(Math.min(dAng, 1.4))];
+    }
+    const ce = Math.cos(elev);
+    const px = ce * cosClk;
+    const py = ce * sinClk;
+    const pz = Math.sin(elev);
+
+    if (cpuMirror && pageSize > 0) {
+      let lUv;
+      if (isOct) {
+        lUv = octEncodeCpu(px, py, pz);
+      } else {
+        const dClk = wrapAngleNearCpu(
+          clk,
+          sensor.pattern.clockMin,
+          sensor.pattern.clockSpan,
+        );
+        lUv = [
+          sensor.pattern.clockSpan > 1e-6
+            ? Math.max(0.0, Math.min(1.0, dClk / sensor.pattern.clockSpan))
+            : 0.5,
+          sensor.pattern.elevationSpan > 1e-6
+            ? Math.max(
+                0.0,
+                Math.min(
+                  1.0,
+                  (elev - sensor.pattern.elevationMin) /
+                    sensor.pattern.elevationSpan,
+                ),
+              )
+            : 0.5,
+        ];
+      }
+      const ix = Math.max(
+        0,
+        Math.min(pageSize - 1, Math.floor(lUv[0] * pageSize)),
+      );
+      const iy = Math.max(
+        0,
+        Math.min(pageSize - 1, Math.floor(lUv[1] * pageSize)),
+      );
+      const off = (iy * pageSize + ix) * 4;
+      const a = cpuMirror[off + 3];
+      if ((a & 0x80) === 0 || (a & 0x40) === 0) {
+        return [dAng, dist * Math.tan(Math.min(dAng, 1.4))];
+      }
+      const qDist =
+        (cpuMirror[off] << 16) | (cpuMirror[off + 1] << 8) | cpuMirror[off + 2];
+      const occDist = (qDist / 16777215.0) * sensor.zMax;
+      if (dist <= occDist + bias) {
+        return [dAng, dist * Math.tan(Math.min(dAng, 1.4))];
+      }
+    } else if (m) {
+      const wx = m[0] * px + m[4] * py + m[8] * pz;
+      const wy = m[1] * px + m[5] * py + m[9] * pz;
+      const wz = m[2] * px + m[6] * py + m[10] * pz;
+      const probeTarget = {
+        x: sensor.origin.x + wx * dist,
+        y: sensor.origin.y + wy * dist,
+        z: sensor.origin.z + wz * dist,
+      };
+      const probeRes = evaluateSensorTargetCpu(sensor, probeTarget, {
+        page,
+        lbvh,
+        terrainField,
+        registry,
+        ellipsoid,
+        includeOccludedVolume: false,
+      });
+      if (!probeRes.occluded) {
+        return [dAng, dist * Math.tan(Math.min(dAng, 1.4))];
+      }
+    }
+  }
+  return [maxScan, dist * Math.tan(maxScan)];
+}
+
 /**
  * Evaluates a regular geographic grid over `options.bounds` across `sensors`.
  *
@@ -263,6 +456,7 @@ function ensureGridCache(manager) {
     manager._gridEvalCache = {
       gl: null,
       glProgs: new Map(),
+      glUniforms: new Map(),
       glFbo: null,
       glOutTex: null,
       glDummyTex: null,
@@ -278,6 +472,12 @@ function ensureGridCache(manager) {
       gpuAtlasStamp: null,
       gpuTerrainBuf: null,
       gpuTerrainSize: 0,
+      gpuTerrainRef: null,
+      gpuTerrainVersion: -1,
+      gpuAttenBuf: null,
+      gpuAttenSize: 0,
+      gpuAttenRef: null,
+      gpuAttenVersion: -1,
       gpuLutBuf: null,
       gpuLutSize: 0,
       gpuOutBuf: null,
@@ -287,6 +487,7 @@ function ensureGridCache(manager) {
         this.gpuMetaBuf?.destroy?.();
         this.gpuAtlasBuf?.destroy?.();
         this.gpuTerrainBuf?.destroy?.();
+        this.gpuAttenBuf?.destroy?.();
         this.gpuLutBuf?.destroy?.();
         this.gpuOutBuf?.destroy?.();
         this.gpuParamsBuf = null;
@@ -297,6 +498,12 @@ function ensureGridCache(manager) {
         this.gpuAtlasStamp = null;
         this.gpuTerrainBuf = null;
         this.gpuTerrainSize = 0;
+        this.gpuTerrainRef = null;
+        this.gpuTerrainVersion = -1;
+        this.gpuAttenBuf = null;
+        this.gpuAttenSize = 0;
+        this.gpuAttenRef = null;
+        this.gpuAttenVersion = -1;
         this.gpuLutBuf = null;
         this.gpuLutSize = 0;
         this.gpuOutBuf = null;
@@ -313,6 +520,7 @@ function ensureGridCache(manager) {
         }
         this.destroyGpuBuffers();
         this.glProgs.clear();
+        this.glUniforms.clear();
         this.gpuPipelines.clear();
         this.gl = null;
         this.glFbo = null;
@@ -412,13 +620,19 @@ async function runGridWebGpu(
 
   const rtc = computeGridRtcParams(boundsRad);
   if (!cache.gpuParamsBuf) {
-    cache.gpuParamsBuf = device.createBuffer({ size: 144, usage: UNIFORM });
+    cache.gpuParamsBuf = device.createBuffer({ size: 176, usage: UNIFORM });
   }
   const paramsBuf = cache.gpuParamsBuf;
-  const f32 = new Float32Array(36);
+  const f32 = new Float32Array(44);
   const u32 = new Uint32Array(f32.buffer);
   const tf = manager._terrainField;
   const hasT = tf && tf.sampledCount > 0;
+  const af = manager._attenuationField;
+  const hasA = af && af.sampledCount > 0;
+  const attenSteps = Math.max(
+    1,
+    Math.min(32, Math.floor(manager._attenuationSteps || 12)),
+  );
   f32.set(
     [boundsRad.west, boundsRad.south, boundsRad.east, boundsRad.north],
     0,
@@ -444,6 +658,21 @@ async function runGridWebGpu(
   f32.set([...rtc.centerLo, rtc.n0Lo], 24);
   f32.set([rtc.lon0, rtc.lat0, rtc.halfLonSpan, rtc.halfLatSpan], 28);
   f32.set([rtc.sinLat0, rtc.cosLat0, rtc.sinLon0, rtc.cosLon0], 32);
+  if (hasA) {
+    f32.set(
+      [
+        af.rectangle.west,
+        af.rectangle.south,
+        af.rectangle.east,
+        af.rectangle.north,
+      ],
+      36,
+    );
+  }
+  u32.set(
+    [hasA ? af.width : 1, hasA ? af.height : 1, hasA ? 1 : 0, attenSteps],
+    40,
+  );
   device.queue.writeBuffer(paramsBuf, 0, f32);
 
   const metaSlice = manager._metadata
@@ -476,13 +705,22 @@ async function runGridWebGpu(
 
   const tData = hasT ? tf.levels[0].data : EMPTY_TERRAIN_DATA;
   const tSize = Math.max(4, tData.byteLength);
+  const tVer = hasT ? tf.version || 0 : -1;
   if (!cache.gpuTerrainBuf || cache.gpuTerrainSize !== tSize) {
     cache.gpuTerrainBuf?.destroy?.();
     cache.gpuTerrainBuf = device.createBuffer({ size: tSize, usage: STORAGE });
     cache.gpuTerrainSize = tSize;
+    cache.gpuTerrainRef = null;
   }
   const tBuf = cache.gpuTerrainBuf;
-  device.queue.writeBuffer(tBuf, 0, tData);
+  if (
+    cache.gpuTerrainRef !== (hasT ? tf : null) ||
+    cache.gpuTerrainVersion !== tVer
+  ) {
+    device.queue.writeBuffer(tBuf, 0, tData);
+    cache.gpuTerrainRef = hasT ? tf : null;
+    cache.gpuTerrainVersion = tVer;
+  }
 
   const outBytesLen = width * height * 8;
   if (!cache.gpuOutBuf || cache.gpuOutSize !== outBytesLen) {
@@ -508,6 +746,25 @@ async function runGridWebGpu(
   const lutBuf = cache.gpuLutBuf;
   device.queue.writeBuffer(lutBuf, 0, lutData);
 
+  const aData = hasA ? af.levels[0].data : EMPTY_TERRAIN_DATA;
+  const aSize = Math.max(4, aData.byteLength);
+  const aVer = hasA ? af.version || 0 : -1;
+  if (!cache.gpuAttenBuf || cache.gpuAttenSize !== aSize) {
+    cache.gpuAttenBuf?.destroy?.();
+    cache.gpuAttenBuf = device.createBuffer({ size: aSize, usage: STORAGE });
+    cache.gpuAttenSize = aSize;
+    cache.gpuAttenRef = null;
+  }
+  const attenBuf = cache.gpuAttenBuf;
+  if (
+    cache.gpuAttenRef !== (hasA ? af : null) ||
+    cache.gpuAttenVersion !== aVer
+  ) {
+    device.queue.writeBuffer(attenBuf, 0, aData);
+    cache.gpuAttenRef = hasA ? af : null;
+    cache.gpuAttenVersion = aVer;
+  }
+
   const bg = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
     entries: [
@@ -517,6 +774,7 @@ async function runGridWebGpu(
       { binding: 3, resource: { buffer: tBuf } },
       { binding: 4, resource: { buffer: outBuf } },
       { binding: 5, resource: { buffer: lutBuf } },
+      { binding: 6, resource: { buffer: attenBuf } },
     ],
   });
 
@@ -674,6 +932,13 @@ async function runGridWebGl2(
   const tf = manager._terrainField;
   const hasT = tf && tf.sampledCount > 0;
   const tTex = hasT ? tf.syncWebGl2(gl) : cache.glDummyTex;
+  const af = manager._attenuationField;
+  const hasA = af && af.sampledCount > 0;
+  const aTex = hasA ? af.syncWebGl2(gl) : cache.glDummyTex;
+  const attenSteps = Math.max(
+    1,
+    Math.min(32, Math.floor(manager._attenuationSteps || 12)),
+  );
   const lutTex =
     getNativeTextureHandle(manager._gainLut?.getCesiumTexture?.()) ||
     cache.glDummyTex;
@@ -697,78 +962,110 @@ async function runGridWebGl2(
   gl.colorMask(true, true, true, true);
   gl.viewport(0, 0, width, height);
   gl.useProgram(prog);
+  let uLocs = cache.glUniforms.get(prog);
+  if (!uLocs) {
+    uLocs = {
+      u_atlasTex: gl.getUniformLocation(prog, "u_atlasTex"),
+      u_metadataTex: gl.getUniformLocation(prog, "u_metadataTex"),
+      u_terrainTex: gl.getUniformLocation(prog, "u_terrainTex"),
+      u_gainLutTex: gl.getUniformLocation(prog, "u_gainLutTex"),
+      u_attenuationTex: gl.getUniformLocation(prog, "u_attenuationTex"),
+      u_hasTerrain: gl.getUniformLocation(prog, "u_hasTerrain"),
+      u_terrainRect: gl.getUniformLocation(prog, "u_terrainRect"),
+      u_hasAttenuation: gl.getUniformLocation(prog, "u_hasAttenuation"),
+      u_attenuationSteps: gl.getUniformLocation(prog, "u_attenuationSteps"),
+      u_attenuationRect: gl.getUniformLocation(prog, "u_attenuationRect"),
+      u_gridRect: gl.getUniformLocation(prog, "u_gridRect"),
+      u_heightAboveGroundM: gl.getUniformLocation(prog, "u_heightAboveGroundM"),
+      u_sensorCount: gl.getUniformLocation(prog, "u_sensorCount"),
+      u_mode: gl.getUniformLocation(prog, "u_mode"),
+      u_falloffScale: gl.getUniformLocation(prog, "u_falloffScale"),
+      u_atlasTexelSize: gl.getUniformLocation(prog, "u_atlasTexelSize"),
+      u_rtcCenterHi: gl.getUniformLocation(prog, "u_rtcCenterHi"),
+      u_rtcCenterLo: gl.getUniformLocation(prog, "u_rtcCenterLo"),
+      u_rtcGeo: gl.getUniformLocation(prog, "u_rtcGeo"),
+      u_rtcTrig: gl.getUniformLocation(prog, "u_rtcTrig"),
+      u_rtcN0: gl.getUniformLocation(prog, "u_rtcN0"),
+    };
+    cache.glUniforms.set(prog, uLocs);
+  }
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, atlasTex);
-  gl.uniform1i(gl.getUniformLocation(prog, "u_atlasTex"), 0);
+  gl.uniform1i(uLocs.u_atlasTex, 0);
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D, metaTex);
-  gl.uniform1i(gl.getUniformLocation(prog, "u_metadataTex"), 1);
+  gl.uniform1i(uLocs.u_metadataTex, 1);
   gl.activeTexture(gl.TEXTURE2);
   gl.bindTexture(gl.TEXTURE_2D, tTex);
-  gl.uniform1i(gl.getUniformLocation(prog, "u_terrainTex"), 2);
+  gl.uniform1i(uLocs.u_terrainTex, 2);
   gl.activeTexture(gl.TEXTURE3);
   gl.bindTexture(gl.TEXTURE_2D, lutTex);
-  gl.uniform1i(gl.getUniformLocation(prog, "u_gainLutTex"), 3);
+  gl.uniform1i(uLocs.u_gainLutTex, 3);
+  gl.activeTexture(gl.TEXTURE4);
+  gl.bindTexture(gl.TEXTURE_2D, aTex);
+  gl.uniform1i(uLocs.u_attenuationTex, 4);
 
-  gl.uniform1i(gl.getUniformLocation(prog, "u_hasTerrain"), hasT ? 1 : 0);
+  gl.uniform1i(uLocs.u_hasTerrain, hasT ? 1 : 0);
   if (hasT) {
     gl.uniform4f(
-      gl.getUniformLocation(prog, "u_terrainRect"),
+      uLocs.u_terrainRect,
       tf.rectangle.west,
       tf.rectangle.south,
       tf.rectangle.east,
       tf.rectangle.north,
     );
   }
+  gl.uniform1i(uLocs.u_hasAttenuation, hasA ? 1 : 0);
+  gl.uniform1i(uLocs.u_attenuationSteps, attenSteps);
+  if (hasA) {
+    gl.uniform4f(
+      uLocs.u_attenuationRect,
+      af.rectangle.west,
+      af.rectangle.south,
+      af.rectangle.east,
+      af.rectangle.north,
+    );
+  }
   gl.uniform4f(
-    gl.getUniformLocation(prog, "u_gridRect"),
+    uLocs.u_gridRect,
     boundsRad.west,
     boundsRad.south,
     boundsRad.east,
     boundsRad.north,
   );
-  gl.uniform1f(
-    gl.getUniformLocation(prog, "u_heightAboveGroundM"),
-    heightAboveGroundM,
-  );
-  gl.uniform1i(
-    gl.getUniformLocation(prog, "u_sensorCount"),
-    manager._sensors.length,
-  );
-  gl.uniform1i(gl.getUniformLocation(prog, "u_mode"), modeInt);
-  gl.uniform1i(gl.getUniformLocation(prog, "u_falloffScale"), falloffScaleInt);
-  gl.uniform1f(
-    gl.getUniformLocation(prog, "u_atlasTexelSize"),
-    1.0 / Math.max(1, manager._atlas.size),
-  );
+  gl.uniform1f(uLocs.u_heightAboveGroundM, heightAboveGroundM);
+  gl.uniform1i(uLocs.u_sensorCount, manager._sensors.length);
+  gl.uniform1i(uLocs.u_mode, modeInt);
+  gl.uniform1i(uLocs.u_falloffScale, falloffScaleInt);
+  gl.uniform1f(uLocs.u_atlasTexelSize, 1.0 / Math.max(1, manager._atlas.size));
   const rtc = computeGridRtcParams(boundsRad);
   gl.uniform3f(
-    gl.getUniformLocation(prog, "u_rtcCenterHi"),
+    uLocs.u_rtcCenterHi,
     rtc.centerHi[0],
     rtc.centerHi[1],
     rtc.centerHi[2],
   );
   gl.uniform3f(
-    gl.getUniformLocation(prog, "u_rtcCenterLo"),
+    uLocs.u_rtcCenterLo,
     rtc.centerLo[0],
     rtc.centerLo[1],
     rtc.centerLo[2],
   );
   gl.uniform4f(
-    gl.getUniformLocation(prog, "u_rtcGeo"),
+    uLocs.u_rtcGeo,
     rtc.lon0,
     rtc.lat0,
     rtc.halfLonSpan,
     rtc.halfLatSpan,
   );
   gl.uniform4f(
-    gl.getUniformLocation(prog, "u_rtcTrig"),
+    uLocs.u_rtcTrig,
     rtc.sinLat0,
     rtc.cosLat0,
     rtc.sinLon0,
     rtc.cosLon0,
   );
-  gl.uniform2f(gl.getUniformLocation(prog, "u_rtcN0"), rtc.n0Hi, rtc.n0Lo);
+  gl.uniform2f(uLocs.u_rtcN0, rtc.n0Hi, rtc.n0Lo);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
   const expectedLen = width * height * 4;
@@ -947,6 +1244,47 @@ function runGridCpu(
           ];
         }
 
+        const occluderDist = Number.isFinite(evalRes.hitDistance)
+          ? evalRes.hitDistance
+          : sensor.zMax;
+        const shadowDepthM = visible ? 0.0 : Math.max(0.0, dist - occluderDist);
+        const mediaAttenPerMeter = Number.isFinite(
+          sensor.mediaAttenuationPerMeter,
+        )
+          ? Math.max(0.0, sensor.mediaAttenuationPerMeter)
+          : 0.0;
+        let grazingAngleRad = 0.0;
+        let shadowClearanceM = 0.0;
+        if (customField && !visible) {
+          const gz = computeShadowGrazingCpu(
+            sensor,
+            page,
+            ldx,
+            ldy,
+            ldz,
+            dist,
+            terrainField,
+            manager._lbvh,
+            manager._registry,
+            manager._ellipsoidOcclusion,
+          );
+          grazingAngleRad = gz[0];
+          shadowClearanceM = gz[1];
+        }
+        const mediaPathLength =
+          customField || mediaAttenPerMeter > 0.0
+            ? computeMediaPathLengthCpu(
+                sensor.origin,
+                dx * invD,
+                dy * invD,
+                dz * invD,
+                dist,
+                manager._attenuationField,
+                terrainField,
+                manager._attenuationSteps,
+              )
+            : 0.0;
+
         let c = evalFn({
           dist,
           maxDist: sensor.zMax,
@@ -956,9 +1294,7 @@ function runGridCpu(
           elevationRad: Math.asin(Math.max(-1.0, Math.min(1.0, ldz))),
           visible,
           occludedKind: evalRes.occludedKind,
-          occluderDist: Number.isFinite(evalRes.hitDistance)
-            ? evalRes.hitDistance
-            : sensor.zMax,
+          occluderDist,
           weight: Number.isFinite(sensor.weight) ? sensor.weight : 1.0,
           falloffExponent: Number.isFinite(sensor.falloffExponent)
             ? Math.max(0.0, sensor.falloffExponent)
@@ -972,7 +1308,16 @@ function runGridCpu(
           angularFalloff: Number.isFinite(sensor.angularFalloff)
             ? Math.max(0.0, sensor.angularFalloff)
             : 0.0,
+          mediaAttenuationPerMeter: Number.isFinite(
+            sensor.mediaAttenuationPerMeter,
+          )
+            ? Math.max(0.0, sensor.mediaAttenuationPerMeter)
+            : 0.0,
           falloffScale: falloffScaleInt,
+          shadowDepthM,
+          grazingAngleRad,
+          shadowClearanceM,
+          mediaPathLength,
         });
         if (sensor.gainLut) {
           const azRad = Math.atan2(ldy, ldx);

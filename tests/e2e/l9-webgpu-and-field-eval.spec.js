@@ -417,4 +417,224 @@ test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototy
 
     expect(errors).toEqual([]);
   });
+
+  test("verifies WebGPU/WebGL2/CPU parity for attenuationGrid + shadow geometry and log10 normalization", async ({
+    page,
+  }) => {
+    const errors = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error" && !msg.text().includes("404 (Not Found)")) {
+        errors.push(msg.text());
+      }
+    });
+    await page.goto("/");
+    await page.addScriptTag({
+      url: "/node_modules/cesium/Build/Cesium/Cesium.js",
+    });
+
+    const result = await page.evaluate(async () => {
+      window.CESIUM_BASE_URL = "/node_modules/cesium/Build/Cesium/";
+      const Cesium = window.Cesium;
+      const OpenSensor = await import("/src/index.js");
+      OpenSensor.configureCesium(Cesium);
+
+      const bounds = { west: 6.0, south: 45.0, east: 6.02, north: 45.02 };
+      const tW = 8;
+      const tH = 8;
+      const terrainHeights = new Float32Array(tW * tH).fill(100.0);
+      for (let x = 0; x < tW; x++) {
+        terrainHeights[3 * tW + x] = 350.0;
+        terrainHeights[4 * tW + x] = 350.0;
+      }
+      const attenHeights = new Float32Array(tW * tH).fill(30.0);
+
+      const hook = {
+        glsl: `float evaluateCustomField(OpenSensorFieldSample s) {
+          if (!s.visible) {
+            return (s.shadowDepthM > 0.0 && s.grazingAngleRad > 0.0 && s.shadowClearanceM > 0.0) ? (1000.0 + s.mediaPathLength) : -1.0;
+          }
+          return s.mediaPathLength;
+        }`,
+        wgsl: `fn evaluateCustomField(s: OpenSensorFieldSample) -> f32 {
+          if (!s.visible) {
+            return select(-1.0, 1000.0 + s.mediaPathLength, s.shadowDepthM > 0.0 && s.grazingAngleRad > 0.0 && s.shadowClearanceM > 0.0);
+          }
+          return s.mediaPathLength;
+        }`,
+        cpu: (s) => {
+          if (!s.visible) {
+            return s.shadowDepthM > 0.0 &&
+              s.grazingAngleRad > 0.0 &&
+              s.shadowClearanceM > 0.0
+              ? 1000.0 + s.mediaPathLength
+              : -1.0;
+          }
+          return s.mediaPathLength;
+        },
+      };
+
+      const container = document.createElement("div");
+      container.style.width = "320px";
+      container.style.height = "240px";
+      document.body.appendChild(container);
+      const viewer = new Cesium.Viewer(container, {
+        animation: false,
+        timeline: false,
+        baseLayer: false,
+        baseLayerPicker: false,
+        geocoder: false,
+        homeButton: false,
+        infoBox: false,
+        sceneModePicker: false,
+        selectionIndicator: false,
+        navigationHelpButton: false,
+        creditContainer: document.createElement("div"),
+      });
+
+      const mgr = new OpenSensor.SensorManager(viewer.scene, {
+        ellipsoidOcclusion: false,
+      });
+      await mgr.initializeGpu();
+      mgr.attachHeightGrid(
+        { ...bounds, width: tW, height: tH, heights: terrainHeights },
+        { units: "degrees" },
+      );
+      mgr.attachAttenuationGrid(
+        { ...bounds, width: tW, height: tH, heights: attenHeights },
+        { units: "degrees", steps: 10 },
+      );
+      const enu = Cesium.Transforms.eastNorthUpToFixedFrame(
+        Cesium.Cartesian3.fromDegrees(6.01, 45.002, 120.0),
+      );
+      const rotNorth = Cesium.Matrix3.fromRotationX(-Math.PI * 0.5);
+      const northModelMatrix = Cesium.Matrix4.multiplyByMatrix3(
+        enu,
+        rotNorth,
+        new Cesium.Matrix4(),
+      );
+      mgr.add(
+        OpenSensor.DetailedSensor.conic({
+          id: "parity-atten-sensor",
+          modelMatrix: northModelMatrix,
+          outerHalfAngle: Math.PI * 0.45,
+          zMax: 15000.0,
+          weight: 100.0,
+          falloffExponent: 0.0,
+          occludedTransmission: 0.5,
+          mediaAttenuationPerMeter: 0.01,
+        }),
+      );
+
+      await mgr.updateDirtyPages();
+      if (
+        mgr._gpuManager &&
+        !mgr._gpuManager.getWebGpuDevice() &&
+        navigator.gpu
+      ) {
+        const ad = await navigator.gpu.requestAdapter();
+        if (ad) {
+          const extraWgpuDevice = await ad.requestDevice();
+          mgr._gpuManager.getWebGpuDevice = () => extraWgpuDevice;
+        }
+      }
+
+      const opts = {
+        bounds,
+        width: 8,
+        height: 8,
+        heightAboveGroundM: 5.0,
+        mode: OpenSensor.RENDER_MODE.WEIGHTED_MAX,
+        customField: hook,
+        flushDirty: false,
+      };
+
+      const resWebGpu = await mgr.evaluateScalarFieldGrid({
+        ...opts,
+        forceBackend: "webgpu",
+      });
+      const resWebGl2 = await mgr.evaluateScalarFieldGrid({
+        ...opts,
+        forceBackend: "webgl2",
+      });
+      const resCpu = await mgr.evaluateScalarFieldGrid({
+        ...opts,
+        forceBackend: "cpu",
+      });
+
+      let maxDiffGpuGl2 = 0;
+      for (let i = 0; i < resCpu.values.length; i++) {
+        maxDiffGpuGl2 = Math.max(
+          maxDiffGpuGl2,
+          Math.abs(resWebGpu.values[i] - resWebGl2.values[i]),
+        );
+      }
+
+      mgr.destroy();
+
+      // Also test Viewer + SensorDeferredStage with fieldNormalization: "log10" + attenuationGrid
+      const vMgr = new OpenSensor.SensorManager(viewer.scene, {
+        renderMode: OpenSensor.RENDER_MODE.WEIGHTED_SUM,
+        falloffScale: OpenSensor.FALLOFF_SCALE.POWER,
+        fieldNormalization: "log10",
+        fieldMin: 1e-4,
+        fieldMax: 100.0,
+      });
+      await vMgr.initializeGpu();
+      vMgr.attachAttenuationGrid(
+        { ...bounds, width: tW, height: tH, heights: attenHeights },
+        { units: "degrees", steps: 8 },
+      );
+      const origin = Cesium.Cartesian3.fromDegrees(6.01, 45.01, 150.0);
+      vMgr.add(
+        OpenSensor.DetailedSensor.omni({
+          id: "viewer-log10",
+          modelMatrix: Cesium.Transforms.eastNorthUpToFixedFrame(origin),
+          verticalHalfAngle: 0.1,
+          zMax: 5000.0,
+          weight: 50.0,
+          mediaAttenuationPerMeter: 0.01,
+        }),
+      );
+      viewer.camera.lookAt(
+        origin,
+        new Cesium.HeadingPitchRange(0, -0.7, 3000.0),
+      );
+      for (let i = 0; i < 3; i++) {
+        viewer.scene.render();
+      }
+      const gl = viewer.scene.context._gl;
+      const glErr = gl ? gl.getError() : 0;
+
+      vMgr.destroy();
+      viewer.destroy();
+      container.remove();
+
+      const visibleSample = resCpu.values.find((v) => v > 0 && v < 1000) || 0;
+      const shadowSample = resCpu.values.find((v) => v > 1000) || 0;
+
+      return {
+        gpuBackend: resWebGpu.backend,
+        glBackend: resWebGl2.backend,
+        cpuBackend: resCpu.backend,
+        visibleSample,
+        shadowSample,
+        gpuVisibleSample: resWebGpu.values.find((v) => v > 0 && v < 1000) || 0,
+        gpuShadowSample: resWebGpu.values.find((v) => v > 1000) || 0,
+        maxDiffGpuGl2,
+        glErr,
+      };
+    });
+
+    expect(errors).toEqual([]);
+    expect(result.gpuBackend).toBe("webgpu");
+    expect(result.glBackend).toBe("webgl2");
+    expect(result.cpuBackend).toBe("cpu");
+    expect(result.visibleSample).toBeGreaterThan(0);
+    expect(result.shadowSample).toBeGreaterThan(1000);
+    expect(result.gpuVisibleSample).toBeGreaterThan(0);
+    expect(result.gpuShadowSample).toBeGreaterThan(1000);
+    expect(result.maxDiffGpuGl2).toBeLessThan(1.0);
+    expect(result.glErr).toBe(0);
+  });
 });

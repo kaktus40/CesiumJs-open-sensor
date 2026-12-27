@@ -87,6 +87,7 @@ export class DetailedSensor {
    * @param {number} [options.falloffRefDist=1.0] Positive reference distance `r0` in meters for weighted field falloff.
    * @param {number} [options.occludedTransmission=0.0] Occluded transmission factor `[0..1]` (or additive log penalty when `falloffScale === "log"`); `0.0` means strict blocking.
    * @param {number} [options.angularFalloff=0.0] Smooth angular lobe roll-off exponent from beam center toward pattern edges (`0.0` = sharp `tex.inPattern` cutoff).
+   * @param {number} [options.mediaAttenuationPerMeter=0.0] Optional Beer-Lambert attenuation coefficient (`m^-1`) applied in `DEFAULT_FIELD_EVALUATOR` when an `attenuationGrid` is attached (`0.0` = disabled).
    * @param {object} [options.gainLut] Optional continuous H/V angular gain LUT (`{horizontal, vertical, mode}`, `360`-sample `R32F` texture, identical across WebGPU, WebGL2, and CPU).
    * @param {"angular"|"octahedral"} [options.projection] Projection de page dans le Méga-Atlas (`"angular"` par défaut, `"octahedral"` pour 360° sans couture).
    */
@@ -173,6 +174,11 @@ export class DetailedSensor {
       : 0.0;
     this.angularFalloff = Number.isFinite(options.angularFalloff)
       ? Math.max(0.0, options.angularFalloff)
+      : 0.0;
+    this.mediaAttenuationPerMeter = Number.isFinite(
+      options.mediaAttenuationPerMeter,
+    )
+      ? Math.max(0.0, options.mediaAttenuationPerMeter)
       : 0.0;
     this.gainLut = normalizeGainLut(options.gainLut);
 
