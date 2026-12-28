@@ -645,6 +645,52 @@ test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototy
           Math.abs(pxFull[i + 1] - pxZero[i + 1]) +
           Math.abs(pxFull[i + 2] - pxZero[i + 2]);
       }
+
+      // Verify PCF shadow smoothing across rectangular, parabolic, torus & omni in all modes
+      const mmOrigin = Cesium.Transforms.eastNorthUpToFixedFrame(origin);
+      vMgr.add(
+        OpenSensor.DetailedSensor.rectangular({
+          id: "pcf-rect",
+          modelMatrix: mmOrigin,
+          xHalfAngle: 0.6,
+          yHalfAngle: 0.4,
+          zMax: 4000.0,
+          weight: 30.0,
+        }),
+      );
+      vMgr.add(
+        OpenSensor.DetailedSensor.parabolic({
+          id: "pcf-para",
+          modelMatrix: mmOrigin,
+          beamHalfAngle: 0.25,
+          zMax: 4000.0,
+          weight: 30.0,
+        }),
+      );
+      vMgr.add(
+        OpenSensor.DetailedSensor.torus({
+          id: "pcf-torus",
+          modelMatrix: mmOrigin,
+          verticalHalfAngle: 0.35,
+          zMax: 4000.0,
+          weight: 30.0,
+        }),
+      );
+      await vMgr.updateDirtyPages();
+      vMgr.pcfEnabled = true;
+      vMgr.pcfRadius = 1.5;
+      for (const mode of [
+        OpenSensor.RENDER_MODE.WEIGHTED_SUM,
+        OpenSensor.RENDER_MODE.WEIGHTED_MAX,
+        OpenSensor.RENDER_MODE.HEATMAP,
+        OpenSensor.RENDER_MODE.FOOTPRINT,
+      ]) {
+        vMgr.renderMode = mode;
+        viewer.scene.render();
+      }
+      vMgr.falloffScale = OpenSensor.FALLOFF_SCALE.LOG;
+      vMgr.renderMode = OpenSensor.RENDER_MODE.WEIGHTED_SUM;
+      viewer.scene.render();
       const glErr = gl ? gl.getError() : 0;
 
       const resExclGpu = await (async () => {

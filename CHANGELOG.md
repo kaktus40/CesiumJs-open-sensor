@@ -2,6 +2,15 @@
 
 All notable changes to **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) are documented here.
 
+## [2.8.4] — 2026-12-28
+
+### Added
+
+- **PCF Shadow Smoothing Across All Deferred Render Modes (`SensorDeferredStage`)**:
+  - Extended 4-tap PCF (`pcfEnabled`, `pcfRadius`) from `VIEWSHED` to `WEIGHTED_MAX`, `WEIGHTED_SUM`, `HEATMAP` (fractional `coverageSum`), and `FOOTPRINT` (alpha modulation) across all angular and octahedral sensor types (`rectangular`, `parabolic`, `torus`, `omni`, etc.).
+  - Added physically accurate linear-power interpolation (`10^(dB/10)`) along PCF penumbra borders when `falloffScale === FALLOFF_SCALE.LOG`, avoiding `0 dBm` boundary spikes when `occludedTransmission === 0`.
+  - Updated `prototype/pylones.html` PCF toggle label to **`PCF Shadow Smoothing`**.
+
 ## [2.8.3] — 2026-12-28
 
 ### Added

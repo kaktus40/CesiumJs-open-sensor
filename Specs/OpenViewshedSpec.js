@@ -85,5 +85,14 @@ describe("OpenViewshed & PCF Viewshed Stage", () => {
     expect(
       SENSOR_DEFERRED_FRAG_GLSL.includes("u_viewshedOutOfRangeColor"),
     ).toBe(true);
+    expect(SENSOR_DEFERRED_FRAG_GLSL.includes("evalSampleContribution")).toBe(
+      true,
+    );
+    expect(SENSOR_DEFERRED_FRAG_GLSL.includes("coverageSum += visFactor")).toBe(
+      true,
+    );
+    expect(SENSOR_DEFERRED_FRAG_GLSL.includes("lobeGain * visFactor")).toBe(
+      true,
+    );
   });
 });

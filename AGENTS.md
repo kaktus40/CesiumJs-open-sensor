@@ -82,3 +82,20 @@ Run and verify (0 errors, 0 failing tests) before every commit or release:
     - Run `npm pack --dry-run` and inspect the packaged contents.
     - Run `npm run prepublishOnly` (which runs preflight, lint, typecheck, test, and build).
 11. Never run `git push` or `npm publish` without an explicit request from the user.
+
+---
+
+## 7. Mandatory Two-Pass Self-Critique, Optimization & Documentation Gate
+
+Every non-trivial feature, bugfix, or ticket **MUST** undergo **at least two full review-and-validation passes** before presenting final validation or preparing a release:
+
+1. **Pass 1 (Implementation + Initial Tests + Initial Docs)**:
+   - Implement the feature/fix following modularity (`< 600` lines/file target), SoC, CesiumJS isolation, and WebGPU/WebGL2/CPU parity.
+   - Update user documentation (`README.md`, `docs/api/`) and zero-prerequisite developer documentation (`docs/developer-guide.md`, expanding every acronym and adding diagrams) alongside the code so documentation stays aligned from the first pass.
+   - Add unit tests (`Specs/`) and Playwright E2E non-regression tests (`tests/e2e/`) covering both default (`OFF`) and new (`ON`) paths.
+   - Run `npm run prepublishOnly` and `npm run test:e2e`.
+2. **Pass 2 (Systematic Self-Critique, Bug Hunt, Optimization & Documentation Alignment)**:
+   - Re-read the full diff critically to hunt for edge-case bugs (e.g., default uniform values like `fieldMin = 0` in `LOG` dB mode, normalized `R8` texel scaling `1/255`, GPU early-out conditions, VRAM/buffer reuse, zero duplication).
+   - Apply all identified fixes, performance optimizations, and modular refactors.
+   - Re-align and enrich all documentation (`README.md`, `docs/api/`, `docs/developer-guide.md`, `CHANGELOG.md`) in English so every optimization, edge case, acronym, and diagram reflects the final code for zero-prerequisite developers.
+   - Re-run the full verification gate (`npx prettier --check .`, `npm run prepublishOnly`, `npm run docs:pages`, `npm run test:e2e`) **after the final edit** and confirm 0 errors/0 failures before presenting the summary and visual test notebook.

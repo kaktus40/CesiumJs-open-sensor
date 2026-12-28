@@ -271,6 +271,46 @@ vec3 heatmapRamp(float t) {
   return mix(c2, c3, (x - 0.666) * 3.0);
 }
 
+float applyGainLutContribution(int sIdx, int flags, float azRad, float elRad, float contrib) {
+  if ((flags & 16) == 0) {
+    return contrib;
+  }
+  vec2 hv = sampleGainLutHV(sIdx, azRad, elRad);
+  if ((flags & 32) != 0) {
+    float dbSum = hv.x + hv.y;
+    return (u_falloffScale == 1) ? (contrib + dbSum) : (contrib * pow(10.0, dbSum * 0.1));
+  }
+  float linProd = max(0.0, hv.x * hv.y);
+  return (u_falloffScale == 1)
+    ? (contrib + 10.0 * (log(max(linProd, 1e-6)) / 2.302585092994046))
+    : (contrib * linProd);
+}
+
+float evalSampleContribution(
+  OpenSensorFieldSample fs,
+  int sIdx,
+  int flags,
+  bool isVisible,
+  float occluderDist,
+  vec4 t2,
+  vec4 t3,
+  bool isOctahedral
+) {
+  fs.visible = isVisible;
+  fs.shadowDepthM = isVisible ? 0.0 : max(0.0, fs.dist - occluderDist);
+  fs.grazingAngleRad = 0.0;
+  fs.shadowClearanceM = 0.0;
+  #ifdef OPEN_SENSOR_HAS_CUSTOM_FIELD
+  if (!isVisible) {
+    vec2 gz = computeShadowGrazing(t2, t3, isOctahedral, fs.localDir, fs.dist, fs.maxDist);
+    fs.grazingAngleRad = gz.x;
+    fs.shadowClearanceM = gz.y;
+  }
+  #endif
+  float c = evaluateCustomField(fs);
+  return applyGainLutContribution(sIdx, flags, fs.azimuthRad, fs.elevationRad, c);
+}
+
 void main() {
   vec4 baseColor = texture(colorTexture, v_textureCoordinates);
   if (
@@ -318,7 +358,7 @@ void main() {
   }
 
   vec3 accumRgb = baseColor.rgb;
-  int coverageCount = 0;
+  float coverageSum = 0.0;
   bool anyVisible = false;
   bool anyOccluded = false;
   bool anyOutOfRange = false;
@@ -413,26 +453,26 @@ void main() {
     // Geometric anti-acne tolerance on hit surfaces
     float bias = max(0.75, dist * 0.0025);
     bool visible = dist <= tex.distance + bias;
+    float visFactor = visible ? 1.0 : 0.0;
+    if (u_pcfEnabled == 1) {
+      float visSum = visFactor;
+      float weightSum = 1.0;
+      vec2 pcfStep = vec2(u_atlasTexelSize * max(0.5, u_pcfRadius));
+      visSum += samplePcfTap(atlasUv, vec2(-pcfStep.x, -pcfStep.y), pageMin, pageMax, maxDist, dist, bias, weightSum);
+      visSum += samplePcfTap(atlasUv, vec2(pcfStep.x, -pcfStep.y), pageMin, pageMax, maxDist, dist, bias, weightSum);
+      visSum += samplePcfTap(atlasUv, vec2(-pcfStep.x, pcfStep.y), pageMin, pageMax, maxDist, dist, bias, weightSum);
+      visSum += samplePcfTap(atlasUv, vec2(pcfStep.x, pcfStep.y), pageMin, pageMax, maxDist, dist, bias, weightSum);
+      visFactor = visSum / weightSum;
+    }
 
-    if (visible) {
-      coverageCount++;
+    if (visFactor > 0.001) {
+      coverageSum += visFactor;
       anyVisible = true;
     } else {
       anyOccluded = true;
     }
 
     if (u_renderMode == 2) {
-      float visFactor = visible ? 1.0 : 0.0;
-      if (u_pcfEnabled == 1) {
-        float visSum = visFactor;
-        float weightSum = 1.0;
-        vec2 pcfStep = vec2(u_atlasTexelSize * max(0.5, u_pcfRadius));
-        visSum += samplePcfTap(atlasUv, vec2(-pcfStep.x, -pcfStep.y), pageMin, pageMax, maxDist, dist, bias, weightSum);
-        visSum += samplePcfTap(atlasUv, vec2(pcfStep.x, -pcfStep.y), pageMin, pageMax, maxDist, dist, bias, weightSum);
-        visSum += samplePcfTap(atlasUv, vec2(-pcfStep.x, pcfStep.y), pageMin, pageMax, maxDist, dist, bias, weightSum);
-        visSum += samplePcfTap(atlasUv, vec2(pcfStep.x, pcfStep.y), pageMin, pageMax, maxDist, dist, bias, weightSum);
-        visFactor = visSum / weightSum;
-      }
       bestViewshedVis = max(bestViewshedVis, visFactor);
     }
 
@@ -463,7 +503,7 @@ void main() {
       float expVal = max(0.0, t10.y);
       float refDist = max(1e-3, t10.z);
       float occTrans = max(0.0, t10.w);
-      if (visible || occTrans > 0.0) {
+      if (visFactor > 0.001 || occTrans > 0.0) {
         OpenSensorFieldSample fieldSample;
         fieldSample.dist = dist;
         fieldSample.maxDist = maxDist;
@@ -489,15 +529,10 @@ void main() {
         fieldSample.userData2 = userData2;
         fieldSample.fieldParams = u_fieldParams;
         fieldSample.falloffScale = u_falloffScale;
-        fieldSample.shadowDepthM = visible ? 0.0 : max(0.0, dist - tex.distance);
+        fieldSample.shadowDepthM = 0.0;
         fieldSample.grazingAngleRad = 0.0;
         fieldSample.shadowClearanceM = 0.0;
         #ifdef OPEN_SENSOR_HAS_CUSTOM_FIELD
-        if (!visible) {
-          vec2 gz = computeShadowGrazing(t2, t3, isOctahedral, localDir, dist, maxDist);
-          fieldSample.grazingAngleRad = gz.x;
-          fieldSample.shadowClearanceM = gz.y;
-        }
         if (u_hasAttenuation == 1) {
           vec3 originWC = t0.xyz + t1.xyz;
           vec3 worldDir = relWC / dist;
@@ -514,15 +549,26 @@ void main() {
           fieldSample.mediaPathLength = 0.0;
         }
         #endif
-        float contrib = evaluateCustomField(fieldSample);
-        if ((flags & 16) != 0) {
-          vec2 hv = sampleGainLutHV(sIdx, fieldSample.azimuthRad, fieldSample.elevationRad);
-          if ((flags & 32) != 0) {
-            float dbSum = hv.x + hv.y;
-            contrib = (u_falloffScale == 1) ? (contrib + dbSum) : (contrib * pow(10.0, dbSum * 0.1));
+        float contrib;
+        if (visFactor >= 0.999) {
+          contrib = evalSampleContribution(fieldSample, sIdx, flags, true, tex.distance, t2, t3, isOctahedral);
+        } else if (visFactor <= 0.001) {
+          contrib = evalSampleContribution(fieldSample, sIdx, flags, false, tex.distance, t2, t3, isOctahedral);
+        } else {
+          float contribLit = evalSampleContribution(fieldSample, sIdx, flags, true, tex.distance, t2, t3, isOctahedral);
+          if (occTrans > 0.0) {
+            float contribShadow = evalSampleContribution(fieldSample, sIdx, flags, false, tex.distance, t2, t3, isOctahedral);
+            if (u_falloffScale == 1) {
+              float pLit = pow(10.0, clamp(contribLit, -300.0, 300.0) * 0.1);
+              float pShd = pow(10.0, clamp(contribShadow, -300.0, 300.0) * 0.1);
+              contrib = 10.0 * (log(max(mix(pShd, pLit, visFactor), 1e-30)) / 2.302585092994046);
+            } else {
+              contrib = mix(contribShadow, contribLit, visFactor);
+            }
           } else {
-            float linProd = max(0.0, hv.x * hv.y);
-            contrib = (u_falloffScale == 1) ? (contrib + 10.0 * (log(max(linProd, 1e-6)) / 2.302585092994046)) : (contrib * linProd);
+            contrib = (u_falloffScale == 1)
+              ? (contribLit + 10.0 * (log(max(visFactor, 1e-4)) / 2.302585092994046))
+              : (contribLit * visFactor);
           }
         }
         if (u_renderMode == 3) {
@@ -534,13 +580,13 @@ void main() {
       }
     }
 
-    if (u_renderMode == 0 && visible) {
+    if (u_renderMode == 0 && visFactor > 0.001) {
       float attenR = t5.w;
       float atten = attenR > 0.0 ? 1.0 / (1.0 + pow(dist / attenR, 2.0)) : 1.0;
-      float alpha = clamp(t7.a * atten * lobeGain, 0.0, 0.95);
+      float alpha = clamp(t7.a * atten * lobeGain * visFactor, 0.0, 0.95);
       accumRgb = mix(accumRgb, t7.rgb, alpha);
 
-      if (showIntersection && t8.w > 0.0) {
+      if (showIntersection && t8.w > 0.0 && visFactor >= 0.5) {
         float wPx = max(1.0, t8.w);
         float dDist = max(fwidth(dist), 0.25);
         bool nearFar = (!isOctahedral && (zMax - localP.z) <= max(fwidth(localP.z) * wPx, 0.5))
@@ -571,8 +617,8 @@ void main() {
     }
   }
 
-  if (u_renderMode == 1 && coverageCount > 0 && u_fieldOpacity > 0.0) {
-    float norm = float(coverageCount) / max(u_heatmapMax, 1.0);
+  if (u_renderMode == 1 && coverageSum > 0.001 && u_fieldOpacity > 0.0) {
+    float norm = coverageSum / max(u_heatmapMax, 1.0);
     vec3 heat = heatmapRamp(norm);
     accumRgb = mix(baseColor.rgb, heat, clamp(u_fieldOpacity, 0.0, 1.0));
   } else if (u_renderMode == 2) {
