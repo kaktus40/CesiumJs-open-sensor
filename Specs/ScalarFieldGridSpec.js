@@ -25,7 +25,10 @@ import {
   buildGridFragGlsl,
 } from "../src/gpu/shaders/scalarFieldGrid.shaders.js";
 import { evaluateDefaultFieldCpu } from "../src/render/FieldHookContract.js";
-import { buildDeferredFragmentShader } from "../src/render/SensorDeferredStage.js";
+import {
+  bakeColorRampBytes,
+  buildDeferredFragmentShader,
+} from "../src/render/SensorDeferredStage.js";
 
 describe("ScalarFieldGrid & Symmetric GLSL/WGSL Custom Field Contract", function () {
   it("enforces symmetric GLSL + WGSL customField contract (rejects partial hooks)", function () {
@@ -534,6 +537,118 @@ describe("ScalarFieldGrid & Symmetric GLSL/WGSL Custom Field Contract", function
     expect(resCustom.values[0 * 6 + 3]).toBeGreaterThan(1000.0);
 
     mgr.detachAttenuationGrid();
+    mgr.destroy();
+  });
+
+  it("supports userData, userData2, fieldParams, colorRamp, excludeSensorIds & polygon mask", async () => {
+    const { Cartesian3, Transforms } = getCesium();
+    const bounds = { west: 6.0, south: 45.0, east: 6.02, north: 45.02 };
+    const mgr = new SensorManager(null, {
+      ellipsoidOcclusion: false,
+      fieldParams: [2.0, 3.0, 0.5, 1.0],
+    });
+    expect(JSON.stringify(mgr.fieldParams)).toBe(
+      JSON.stringify([2.0, 3.0, 0.5, 1.0]),
+    );
+    expect(mgr.colorRampInterpolation).toBe("linear");
+    mgr.colorRampInterpolation = "nearest";
+    expect(mgr.colorRampInterpolation).toBe("nearest");
+
+    // bakeColorRampBytes interpolates RGBA8 stops cleanly
+    const rampBytes = bakeColorRampBytes([
+      { stop: 0.0, color: [0.0, 0.0, 1.0, 1.0] },
+      { stop: 1.0, color: [1.0, 0.0, 0.0, 1.0] },
+    ]);
+    expect(rampBytes.length).toBe(256 * 4);
+    expect(rampBytes[0]).toBe(0);
+    expect(rampBytes[2]).toBe(255);
+    expect(rampBytes[255 * 4]).toBe(255);
+    expect(rampBytes[255 * 4 + 2]).toBe(0);
+    expect(bakeColorRampBytes(null)).toBe(null);
+
+    const s1 = DetailedSensor.omni({
+      id: "emitter-a",
+      modelMatrix: Transforms.eastNorthUpToFixedFrame(
+        Cartesian3.fromDegrees(6.01, 45.01, 150.0),
+      ),
+      verticalHalfAngle: Math.PI * 0.45,
+      zMax: 15000.0,
+      userData: 7.0,
+      userData2: 11.0,
+    });
+    const s2 = DetailedSensor.omni({
+      id: "emitter-b",
+      modelMatrix: Transforms.eastNorthUpToFixedFrame(
+        Cartesian3.fromDegrees(6.01, 45.01, 150.0),
+      ),
+      verticalHalfAngle: Math.PI * 0.45,
+      zMax: 15000.0,
+      userData: 100.0,
+      userData2: 200.0,
+    });
+    mgr.add(s1);
+    mgr.add(s2);
+
+    // Mutate runtime userData + fieldParams
+    s1.userData = 9.0;
+    mgr.fieldParams = [4.0, 5.0, 0.0, 0.0];
+
+    const hook = {
+      glsl: `float evaluateCustomField(OpenSensorFieldSample s) {
+        return s.userData + s.userData2 + s.fieldParams.x + s.fieldParams.y;
+      }`,
+      wgsl: `fn evaluateCustomField(s: OpenSensorFieldSample) -> f32 {
+        return s.userData + s.userData2 + s.fieldParams.x + s.fieldParams.y;
+      }`,
+      cpu: (s) =>
+        s.userData + s.userData2 + s.fieldParams[0] + s.fieldParams[1],
+    };
+
+    // Exclude emitter-b -> only emitter-a contributes: 9 + 11 + 4 + 5 = 29
+    const resExcl = await mgr.evaluateScalarFieldGrid({
+      bounds,
+      width: 6,
+      height: 6,
+      heightAboveGroundM: 150.0,
+      mode: RENDER_MODE.WEIGHTED_SUM,
+      customField: hook,
+      excludeSensorIds: ["emitter-b"],
+    });
+    const maxExcl = Math.max(...resExcl.values);
+    expect(maxExcl).toBeCloseTo(29.0, 3);
+
+    // Polygon mask covering only the NE quadrant ([6.01, 6.02] x [45.01, 45.02])
+    const resPoly = await mgr.evaluateScalarFieldGrid({
+      bounds,
+      width: 6,
+      height: 6,
+      heightAboveGroundM: 150.0,
+      mode: RENDER_MODE.WEIGHTED_SUM,
+      customField: hook,
+      excludeSensorIds: ["emitter-b"],
+      polygon: [
+        [6.01, 45.01],
+        [6.02, 45.01],
+        [6.02, 45.02],
+        [6.01, 45.02],
+      ],
+    });
+    // Bottom-left cell (row 5, col 0) is outside the NE polygon -> masked to 0
+    expect(resPoly.values[5 * 6 + 0]).toBe(0.0);
+    expect(resPoly.coveredCount).toBeLessThan(resExcl.coveredCount);
+
+    // Spatial culling: evaluating far away bounds returns 0 immediately
+    const farRes = await mgr.evaluateScalarFieldGrid({
+      bounds: { west: 15.0, south: 15.0, east: 15.02, north: 15.02 },
+      width: 4,
+      height: 4,
+      heightAboveGroundM: 150.0,
+      mode: RENDER_MODE.WEIGHTED_SUM,
+      customField: hook,
+    });
+    expect(farRes.coveredCount).toBe(0);
+    expect(farRes.outOfRangeCount).toBe(16);
+
     mgr.destroy();
   });
 });

@@ -118,6 +118,8 @@ export interface CommonSensorOptions {
   occludedTransmission?: number;
   angularFalloff?: number;
   mediaAttenuationPerMeter?: number;
+  userData?: number;
+  userData2?: number;
   gainLut?: GainLutDescriptor | null;
   projection?: AtlasProjection;
   show?: boolean;
@@ -431,6 +433,15 @@ export interface SensorManagerOptions {
   falloffScale?: FalloffScale;
   fieldNormalization?: "linear" | "log10";
   fieldOpacity?: number;
+  fieldParams?:
+    | [number, number, number, number]
+    | Float32Array
+    | { x: number; y: number; z: number; w: number };
+  colorRamp?: Array<{
+    stop: number;
+    color: ColorLike | string | [number, number, number, number?];
+  }> | null;
+  colorRampInterpolation?: "linear" | "nearest";
   fieldMin?: number;
   fieldMax?: number;
   fieldThreshold?: number;
@@ -650,6 +661,9 @@ export interface OpenSensorFieldSample {
   occludedTransmission: number;
   angularFalloff: number;
   mediaAttenuationPerMeter: number;
+  userData: number;
+  userData2: number;
+  fieldParams: [number, number, number, number];
   falloffScale: 0 | 1;
   shadowDepthM: number;
   grazingAngleRad: number;
@@ -672,6 +686,9 @@ export interface ScalarFieldGridOptions {
   mode?: "weightedMax" | "weightedSum" | "coverageCount";
   falloffScale?: FalloffScale;
   customField?: CustomFieldHook | null;
+  excludeSensorIds?: Array<string | number> | Set<string | number> | null;
+  polygon?:
+    Array<[number, number]> | { positions: Array<[number, number]> } | null;
   forceBackend?: GpuBackendLevel;
   flushDirty?: boolean;
   time?: unknown;
@@ -742,6 +759,8 @@ export declare class DetailedSensor {
   occludedTransmission: number;
   angularFalloff: number;
   mediaAttenuationPerMeter: number;
+  userData: number;
+  userData2: number;
   gainLut: NormalizedGainLut | null;
   show: boolean;
   showVolume: boolean;
@@ -908,6 +927,12 @@ export declare class SensorManager {
   falloffScale: FalloffScale;
   fieldNormalization: "linear" | "log10";
   fieldOpacity: number;
+  fieldParams: [number, number, number, number];
+  colorRamp: Array<{
+    stop: number;
+    color: ColorLike | string | [number, number, number, number?];
+  }> | null;
+  colorRampInterpolation: "linear" | "nearest";
   fieldMin: number;
   fieldMax: number;
   fieldThreshold: number;

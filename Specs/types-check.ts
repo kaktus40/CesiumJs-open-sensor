@@ -87,6 +87,8 @@ async function verifyPublicApiTypes(): Promise<{
     occludedTransmission: 0.1,
     angularFalloff: 1.5,
     mediaAttenuationPerMeter: 0.02,
+    userData: 3.5e9,
+    userData2: 1.0,
     gainLut: {
       horizontal: [1.0, 0.5, 1.0],
       vertical: [0.2, 1.0, 0.2],
@@ -264,6 +266,12 @@ async function verifyPublicApiTypes(): Promise<{
   void manager.detachAttenuationGrid;
   manager.fieldNormalization = "log10";
   manager.fieldOpacity = 0.5;
+  manager.fieldParams = [1.0, 2.0, 3.0, 4.0];
+  manager.colorRamp = [
+    { stop: 0.0, color: [0.1, 0.1, 0.4, 1.0] },
+    { stop: 1.0, color: "#ff4400" },
+  ];
+  manager.colorRampInterpolation = "nearest";
   void manager.attachClipmapFromSampler;
   void manager.preload3dTilesInBounds;
   void clearLocalClipmapCache;

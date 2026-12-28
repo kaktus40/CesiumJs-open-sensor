@@ -161,6 +161,8 @@ function buildSensorFromSpec(spec, modelMatrix) {
     occludedTransmission: spec.occludedTransmission,
     angularFalloff: spec.angularFalloff,
     mediaAttenuationPerMeter: spec.mediaAttenuationPerMeter,
+    userData: spec.userData,
+    userData2: spec.userData2,
     gainLut: spec.gainLut,
     show: spec.show,
     showVolume: spec.showVolume,
@@ -803,6 +805,8 @@ export class DetailedSensorVisualizer {
         time,
         0.0,
       ),
+      userData: readPropertyValue(graphics.userData, time, 0.0),
+      userData2: readPropertyValue(graphics.userData2, time, 0.0),
       gainLut: readPropertyValue(graphics.gainLut, time, null),
       show:
         entity.isShowing !== false &&
@@ -914,6 +918,16 @@ export class DetailedSensorVisualizer {
       : 0.0;
     if (sensor.mediaAttenuationPerMeter !== mediaAtten) {
       sensor.mediaAttenuationPerMeter = mediaAtten;
+      metadataDirty = true;
+    }
+    const uData = Number.isFinite(spec.userData) ? spec.userData : 0.0;
+    if (sensor.userData !== uData) {
+      sensor.userData = uData;
+      metadataDirty = true;
+    }
+    const uData2 = Number.isFinite(spec.userData2) ? spec.userData2 : 0.0;
+    if (sensor.userData2 !== uData2) {
+      sensor.userData2 = uData2;
       metadataDirty = true;
     }
     if (spec.gainLut !== undefined) {

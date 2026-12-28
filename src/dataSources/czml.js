@@ -61,6 +61,8 @@ const SENSOR_NUMBER_KEYS = new Set([
   "occludedTransmission",
   "angularFalloff",
   "mediaAttenuationPerMeter",
+  "userData",
+  "userData2",
   "intersectionWidth",
 ]);
 const SENSOR_BOOLEAN_KEYS = new Set(["show", "showVolume", "showIntersection"]);

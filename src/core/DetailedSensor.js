@@ -88,6 +88,8 @@ export class DetailedSensor {
    * @param {number} [options.occludedTransmission=0.0] Occluded transmission factor `[0..1]` (or additive log penalty when `falloffScale === "log"`); `0.0` means strict blocking.
    * @param {number} [options.angularFalloff=0.0] Smooth angular lobe roll-off exponent from beam center toward pattern edges (`0.0` = sharp `tex.inPattern` cutoff).
    * @param {number} [options.mediaAttenuationPerMeter=0.0] Optional Beer-Lambert attenuation coefficient (`m^-1`) applied in `DEFAULT_FIELD_EVALUATOR` when an `attenuationGrid` is attached (`0.0` = disabled).
+   * @param {number} [options.userData=0.0] Generic per-emitter `f32` scalar forwarded to `OpenSensorFieldSample.userData` (`0.0` default, ignored by `DEFAULT_FIELD_EVALUATOR`).
+   * @param {number} [options.userData2=0.0] Second generic per-emitter `f32` scalar forwarded to `OpenSensorFieldSample.userData2` (`0.0` default, ignored by `DEFAULT_FIELD_EVALUATOR`).
    * @param {object} [options.gainLut] Optional continuous H/V angular gain LUT (`{horizontal, vertical, mode}`, `360`-sample `R32F` texture, identical across WebGPU, WebGL2, and CPU).
    * @param {"angular"|"octahedral"} [options.projection] Projection de page dans le Méga-Atlas (`"angular"` par défaut, `"octahedral"` pour 360° sans couture).
    */
@@ -179,6 +181,10 @@ export class DetailedSensor {
       options.mediaAttenuationPerMeter,
     )
       ? Math.max(0.0, options.mediaAttenuationPerMeter)
+      : 0.0;
+    this.userData = Number.isFinite(options.userData) ? options.userData : 0.0;
+    this.userData2 = Number.isFinite(options.userData2)
+      ? options.userData2
       : 0.0;
     this.gainLut = normalizeGainLut(options.gainLut);
 

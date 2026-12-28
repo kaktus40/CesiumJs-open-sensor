@@ -64,6 +64,9 @@ uniform vec3 u_rtcCenterLo;
 uniform vec4 u_rtcGeo;        // lon0, lat0, halfLonSpan, halfLatSpan (rad)
 uniform vec4 u_rtcTrig;       // sinLat0, cosLat0, sinLon0, cosLon0
 uniform vec2 u_rtcN0;         // n0Hi, n0Lo (m)
+uniform vec4 u_fieldParams;   // global runtime user parameters
+uniform int u_hasPolyMask;
+uniform sampler2D u_polyMaskTex;
 
 ${OCTAHEDRAL_GLSL}
 ${ATLAS_ENCODING_GLSL}
@@ -212,6 +215,13 @@ vec2 computeShadowGrazing(vec4 t2, vec4 t3, bool isOct, vec3 localDir, float dis
 }
 
 void main() {
+  if (u_hasPolyMask == 1) {
+    ivec2 cellCoord = ivec2(gl_FragCoord.xy);
+    if (texelFetch(u_polyMaskTex, cellCoord, 0).r < 0.002) {
+      out_val = vec4(0.0);
+      return;
+    }
+  }
   float dLon = (v_uv.x * 2.0 - 1.0) * u_rtcGeo.z;
   // Row 0 = north (v_uv.y = 0 in FBO flipY=false -> north-to-south)
   float dLat = (1.0 - v_uv.y * 2.0) * u_rtcGeo.w;
@@ -307,6 +317,9 @@ void main() {
       fs.occludedTransmission = max(0.0, t10.w);
       fs.angularFalloff = max(0.0, t11.x);
       fs.mediaAttenuationPerMeter = max(0.0, t11.y);
+      fs.userData = t11.z;
+      fs.userData2 = t11.w;
+      fs.fieldParams = u_fieldParams;
       fs.falloffScale = u_falloffScale;
       fs.shadowDepthM = visible ? 0.0 : max(0.0, dist - tex.distance);
       fs.grazingAngleRad = 0.0;
@@ -358,13 +371,14 @@ struct GridParams {
   terrainRect: vec4<f32>,    // west, south, east, north (rad)
   dims: vec4<u32>,           // width, height, sensorCount, mode (0=max, 1=sum, 2=cov)
   scalars: vec4<f32>,        // heightAboveGroundM, atlasSize, falloffScale, hasTerrain
-  terrainDims: vec4<u32>,    // tw, th, 0, 0
+  terrainDims: vec4<u32>,    // tw, th, hasPolyMask, 0
   rtcCenterHi: vec4<f32>,    // x, y, z, n0Hi
   rtcCenterLo: vec4<f32>,    // x, y, z, n0Lo
   rtcGeo: vec4<f32>,         // lon0, lat0, halfLonSpan, halfLatSpan
   rtcTrig: vec4<f32>,        // sinLat0, cosLat0, sinLon0, cosLon0
   attenRect: vec4<f32>,      // west, south, east, north (rad)
   attenDims: vec4<u32>,      // aw, ah, hasAtten, attenSteps
+  fieldParams: vec4<f32>,    // global runtime user parameters
 };
 
 @group(0) @binding(0) var<uniform> params: GridParams;
@@ -374,6 +388,7 @@ struct GridParams {
 @group(0) @binding(4) var<storage, read_write> out_cells: array<vec2<f32>>;
 @group(0) @binding(5) var<storage, read> gain_lut: array<f32>;
 @group(0) @binding(6) var<storage, read> attenuation_h: array<f32>;
+@group(0) @binding(7) var<storage, read> poly_mask: array<u32>;
 
 ${contractBlock}
 
@@ -598,6 +613,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let w = params.dims.x;
   let h_dim = params.dims.y;
   if (gid.x >= w || gid.y >= h_dim) { return; }
+  let cellIdx = gid.y * w + gid.x;
+  if (params.terrainDims.z != 0u) {
+    let word = poly_mask[cellIdx >> 5u];
+    if (((word >> (cellIdx & 31u)) & 1u) == 0u) {
+      out_cells[cellIdx] = vec2<f32>(0.0, 0.0);
+      return;
+    }
+  }
 
   let u = (f32(gid.x) + 0.5) / f32(w);
   let v = (f32(gid.y) + 0.5) / f32(h_dim);
@@ -704,6 +727,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       fs.occludedTransmission = max(0.0, t10.w);
       fs.angularFalloff = max(0.0, t11.x);
       fs.mediaAttenuationPerMeter = max(0.0, t11.y);
+      fs.userData = t11.z;
+      fs.userData2 = t11.w;
+      fs.fieldParams = params.fieldParams;
       fs.falloffScale = falloffScale;
       fs.shadowDepthM = select(max(0.0, dist - occDist), 0.0, visible);
       fs.grazingAngleRad = 0.0;

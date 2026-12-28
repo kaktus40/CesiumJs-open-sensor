@@ -36,6 +36,9 @@ struct OpenSensorFieldSample {
   float occludedTransmission;  // Sensor occludedTransmission (Texel 10 .w)
   float angularFalloff;        // Sensor angularFalloff (Texel 11 .x)
   float mediaAttenuationPerMeter; // Beer-Lambert media attenuation (m^-1, Texel 11 .y)
+  float userData;              // Generic per-sensor user scalar 1 (Texel 11 .z)
+  float userData2;             // Generic per-sensor user scalar 2 (Texel 11 .w)
+  vec4 fieldParams;            // Global runtime user parameters (SensorManager.fieldParams)
   int falloffScale;            // 0 = power law, 1 = log10 scale
   float shadowDepthM;          // Penetration depth behind first occluder (m, 0 if visible)
   float grazingAngleRad;       // Angle from target ray up to horizon crest (rad, 0 if visible)
@@ -64,6 +67,9 @@ struct OpenSensorFieldSample {
   occludedTransmission: f32,   // Sensor occludedTransmission (Texel 10 .w)
   angularFalloff: f32,         // Sensor angularFalloff (Texel 11 .x)
   mediaAttenuationPerMeter: f32, // Beer-Lambert media attenuation (m^-1, Texel 11 .y)
+  userData: f32,               // Generic per-sensor user scalar 1 (Texel 11 .z)
+  userData2: f32,              // Generic per-sensor user scalar 2 (Texel 11 .w)
+  fieldParams: vec4<f32>,      // Global runtime user parameters (SensorManager.fieldParams)
   falloffScale: i32,           // 0 = power law, 1 = log10 scale
   shadowDepthM: f32,           // Penetration depth behind first occluder (m, 0 if visible)
   grazingAngleRad: f32,        // Angle from target ray up to horizon crest (rad, 0 if visible)

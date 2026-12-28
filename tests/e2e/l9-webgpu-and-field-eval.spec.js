@@ -573,13 +573,19 @@ test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototy
 
       mgr.destroy();
 
-      // Also test Viewer + SensorDeferredStage with fieldNormalization: "log10" + attenuationGrid
+      // Also test Viewer + SensorDeferredStage with fieldNormalization: "log10" + attenuationGrid + colorRamp + fieldParams
       const vMgr = new OpenSensor.SensorManager(viewer.scene, {
         renderMode: OpenSensor.RENDER_MODE.WEIGHTED_SUM,
         falloffScale: OpenSensor.FALLOFF_SCALE.POWER,
         fieldNormalization: "log10",
         fieldMin: 1e-4,
         fieldMax: 100.0,
+        fieldParams: [1.0, 2.0, 3.0, 4.0],
+        colorRamp: [
+          { stop: 0.0, color: "#440154" },
+          { stop: 0.5, color: "#21918c" },
+          { stop: 1.0, color: "#fde725" },
+        ],
         showVolumes: false,
       });
       await vMgr.initializeGpu();
@@ -641,6 +647,95 @@ test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototy
       }
       const glErr = gl ? gl.getError() : 0;
 
+      const resExclGpu = await (async () => {
+        const em = new OpenSensor.SensorManager(viewer.scene, {
+          ellipsoidOcclusion: false,
+          fieldParams: [3.0, 4.0, 0.0, 0.0],
+        });
+        await em.initializeGpu();
+        const sA = OpenSensor.DetailedSensor.omni({
+          id: "excl-a",
+          modelMatrix: Cesium.Transforms.eastNorthUpToFixedFrame(
+            Cesium.Cartesian3.fromDegrees(6.01, 45.01, 150.0),
+          ),
+          verticalHalfAngle: Math.PI * 0.45,
+          zMax: 15000.0,
+          userData: 10.0,
+          userData2: 20.0,
+        });
+        const sB = OpenSensor.DetailedSensor.omni({
+          id: "excl-b",
+          modelMatrix: Cesium.Transforms.eastNorthUpToFixedFrame(
+            Cesium.Cartesian3.fromDegrees(6.01, 45.01, 150.0),
+          ),
+          verticalHalfAngle: Math.PI * 0.45,
+          zMax: 15000.0,
+          userData: 500.0,
+          userData2: 500.0,
+        });
+        em.add(sA);
+        em.add(sB);
+        await em.updateDirtyPages();
+        if (
+          em._gpuManager &&
+          !em._gpuManager.getWebGpuDevice() &&
+          navigator.gpu
+        ) {
+          const ad = await navigator.gpu.requestAdapter();
+          if (ad) {
+            const dev = await ad.requestDevice();
+            em._gpuManager.getWebGpuDevice = () => dev;
+          }
+        }
+        const uHook = {
+          glsl: `float evaluateCustomField(OpenSensorFieldSample s) {
+            return s.userData + s.userData2 + s.fieldParams.x + s.fieldParams.y;
+          }`,
+          wgsl: `fn evaluateCustomField(s: OpenSensorFieldSample) -> f32 {
+            return s.userData + s.userData2 + s.fieldParams.x + s.fieldParams.y;
+          }`,
+          cpu: (s) =>
+            s.userData + s.userData2 + s.fieldParams[0] + s.fieldParams[1],
+        };
+        const commonExcl = {
+          bounds,
+          width: 4,
+          height: 4,
+          heightAboveGroundM: 200.0,
+          mode: OpenSensor.RENDER_MODE.WEIGHTED_SUM,
+          customField: uHook,
+          excludeSensorIds: ["excl-b"],
+          polygon: [
+            [6.0, 45.0],
+            [6.015, 45.0],
+            [6.015, 45.015],
+            [6.0, 45.015],
+          ],
+          flushDirty: false,
+        };
+        const gRes = await em.evaluateScalarFieldGrid({
+          ...commonExcl,
+          forceBackend: "webgpu",
+        });
+        const lRes = await em.evaluateScalarFieldGrid({
+          ...commonExcl,
+          forceBackend: "webgl2",
+        });
+        const cRes = await em.evaluateScalarFieldGrid({
+          ...commonExcl,
+          forceBackend: "cpu",
+        });
+        em.destroy();
+        return {
+          gpuMax: Math.max(...gRes.values),
+          glMax: Math.max(...lRes.values),
+          cpuMax: Math.max(...cRes.values),
+          gpuMin: Math.min(...gRes.values),
+          glMin: Math.min(...lRes.values),
+          cpuMin: Math.min(...cRes.values),
+        };
+      })();
+
       vMgr.destroy();
       viewer.destroy();
       container.remove();
@@ -658,6 +753,12 @@ test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototy
         gpuShadowSample: resWebGpu.values.find((v) => v > 1000) || 0,
         maxDiffGpuGl2,
         opacityDelta,
+        exclGpuMax: resExclGpu.gpuMax,
+        exclGlMax: resExclGpu.glMax,
+        exclCpuMax: resExclGpu.cpuMax,
+        exclGpuMin: resExclGpu.gpuMin,
+        exclGlMin: resExclGpu.glMin,
+        exclCpuMin: resExclGpu.cpuMin,
         glErr,
       };
     });
@@ -672,6 +773,12 @@ test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototy
     expect(result.gpuShadowSample).toBeGreaterThan(1000);
     expect(result.maxDiffGpuGl2).toBeLessThan(1.0);
     expect(result.opacityDelta).toBeGreaterThan(0);
+    expect(result.exclGpuMax).toBeCloseTo(37.0, 2);
+    expect(result.exclGlMax).toBeCloseTo(37.0, 2);
+    expect(result.exclCpuMax).toBeCloseTo(37.0, 2);
+    expect(result.exclGpuMin).toBe(0);
+    expect(result.exclGlMin).toBe(0);
+    expect(result.exclCpuMin).toBe(0);
     expect(result.glErr).toBe(0);
   });
 });

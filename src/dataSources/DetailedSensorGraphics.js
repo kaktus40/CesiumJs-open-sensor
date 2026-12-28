@@ -59,6 +59,8 @@ export const DETAILED_SENSOR_GRAPHICS_PROPERTIES = Object.freeze([
   "occludedTransmission",
   "angularFalloff",
   "mediaAttenuationPerMeter",
+  "userData",
+  "userData2",
   "gainLut",
   "show",
   "showVolume",

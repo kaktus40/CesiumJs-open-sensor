@@ -47,7 +47,9 @@ import { InstancedSensorVolume } from "../render/InstancedSensorVolume.js";
 import {
   RENDER_MODE,
   SensorDeferredStage,
+  normalizeColorRampInterpolation,
   normalizeFieldOpacity,
+  normalizeFieldParams,
 } from "../render/SensorDeferredStage.js";
 import { OccluderRegistry } from "./OccluderRegistry.js";
 import { cylinderIntersectsSphere } from "./SensorBounds.js";
@@ -111,6 +113,13 @@ export class SensorManager {
     this._fieldNormalization =
       options.fieldNormalization === "log10" ? "log10" : "linear";
     this._fieldOpacity = normalizeFieldOpacity(options.fieldOpacity);
+    this._fieldParams = normalizeFieldParams(options.fieldParams);
+    this._colorRamp = Array.isArray(options.colorRamp)
+      ? options.colorRamp
+      : null;
+    this._colorRampInterpolation = normalizeColorRampInterpolation(
+      options.colorRampInterpolation,
+    );
     this._globeRemover = null;
     this._globeConfig = null;
 
@@ -200,6 +209,9 @@ export class SensorManager {
         falloffScale: options.falloffScale,
         fieldNormalization: this._fieldNormalization,
         fieldOpacity: this._fieldOpacity,
+        fieldParams: this._fieldParams,
+        colorRamp: this._colorRamp,
+        colorRampInterpolation: this._colorRampInterpolation,
         fieldMin: options.fieldMin,
         fieldMax: options.fieldMax,
         fieldThreshold: options.fieldThreshold,
@@ -334,6 +346,76 @@ export class SensorManager {
     this._fieldOpacity = clamped;
     if (this._deferredStage) {
       this._deferredStage.fieldOpacity = clamped;
+    }
+  }
+
+  /**
+   * Global 4-float runtime parameters exposed as `OpenSensorFieldSample.fieldParams`.
+   *
+   * @returns {Array<number>}
+   */
+  get fieldParams() {
+    return this._deferredStage
+      ? this._deferredStage.fieldParams
+      : [...this._fieldParams];
+  }
+
+  /**
+   * Updates `fieldParams` across `SensorDeferredStage` and `evaluateScalarFieldGrid()`.
+   *
+   * @param {Array<number>|Float32Array|{x:number,y:number,z:number,w:number}|null} val
+   */
+  set fieldParams(val) {
+    const fp = normalizeFieldParams(val);
+    this._fieldParams = fp;
+    if (this._deferredStage) {
+      this._deferredStage.fieldParams = fp;
+    }
+  }
+
+  /**
+   * Custom heatmap color ramp stops (`Array<{stop, color}> | null`).
+   *
+   * @returns {Array<{stop: number, color: unknown}>|null}
+   */
+  get colorRamp() {
+    return this._deferredStage
+      ? this._deferredStage.colorRamp
+      : this._colorRamp;
+  }
+
+  /**
+   * Updates the `1x256` `RGBA8` color ramp texture on `SensorDeferredStage`.
+   *
+   * @param {Array<{stop: number, color: unknown}>|null} stops
+   */
+  set colorRamp(stops) {
+    this._colorRamp = Array.isArray(stops) ? stops : null;
+    if (this._deferredStage) {
+      this._deferredStage.colorRamp = this._colorRamp;
+    }
+  }
+
+  /**
+   * Sampling mode for `colorRamp` (`"linear"` default, or `"nearest"` for crisp stepped bands).
+   *
+   * @returns {"linear"|"nearest"}
+   */
+  get colorRampInterpolation() {
+    return this._deferredStage
+      ? this._deferredStage.colorRampInterpolation
+      : this._colorRampInterpolation;
+  }
+
+  /**
+   * Updates `colorRampInterpolation` (`"linear"` | `"nearest"`) on `SensorDeferredStage`.
+   *
+   * @param {"linear"|"nearest"} mode
+   */
+  set colorRampInterpolation(mode) {
+    this._colorRampInterpolation = normalizeColorRampInterpolation(mode);
+    if (this._deferredStage) {
+      this._deferredStage.colorRampInterpolation = this._colorRampInterpolation;
     }
   }
 

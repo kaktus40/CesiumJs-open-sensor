@@ -12,291 +12,31 @@
  */
 
 import { getNativeTextureHandle, getWebGl2Context } from "../cesiumAdapter.js";
-import { ATLAS_PROJECTION } from "../core/DetailedSensor.js";
-import { sampleGainLutCpu } from "../gpu/GainLutTexture.js";
 import { GPU_BACKEND_LEVEL } from "../gpu/GpuDeviceManager.js";
-import { SENSOR_METADATA_FLOATS } from "../gpu/SensorMetadataTexture.js";
 import {
   GRID_VERT_GLSL,
   buildGridComputeWgsl,
   buildGridFragGlsl,
 } from "../gpu/shaders/scalarFieldGrid.shaders.js";
-import { TERRAIN_UNKNOWN_THRESHOLD } from "../gpu/TerrainGpuField.js";
-import {
-  evaluateDefaultFieldCpu,
-  validateCustomFieldHook,
-} from "../render/FieldHookContract.js";
+import { validateCustomFieldHook } from "../render/FieldHookContract.js";
 import { FALLOFF_SCALE, RENDER_MODE } from "../render/SensorDeferredStage.js";
-import { evaluateSensorTargetCpu } from "./GpuVisibilityQuery.js";
+import {
+  buildMaskedMetadataSlice,
+  collectCulledSensorIndices,
+  computeAtlasVersionStamp,
+  computeGridRtcParams,
+  getCachedPolygonMask,
+  normalizeExcludeSet,
+  normalizeModeInt,
+  runGridCpu,
+  tallyGridOutput,
+} from "./ScalarFieldGridCpu.js";
 
 const DEG_TO_RAD = Math.PI / 180.0;
-const TWO_PI = Math.PI * 2.0;
-const WGS84_A = 6378137.0;
-const WGS84_E2 = 0.0066943799901413165;
 const EMPTY_TERRAIN_DATA = new Float32Array([-1e20]);
 const EMPTY_LUT_DATA = new Float32Array(720);
 const EMPTY_DUMMY_TEXEL = new Float32Array([0.0]);
-
-function normalizeModeInt(mode) {
-  if (mode === RENDER_MODE.WEIGHTED_SUM) return 1;
-  if (mode === "coverageCount" || mode === RENDER_MODE.HEATMAP) return 2;
-  return 0;
-}
-
-function geodeticToEcefCpu(lon, lat, h) {
-  const sinLat = Math.sin(lat);
-  const cosLat = Math.cos(lat);
-  const n = WGS84_A / Math.sqrt(1.0 - WGS84_E2 * sinLat * sinLat);
-  return {
-    x: (n + h) * cosLat * Math.cos(lon),
-    y: (n + h) * cosLat * Math.sin(lon),
-    z: (n * (1.0 - WGS84_E2) + h) * sinLat,
-  };
-}
-
-function computeGridRtcParams(boundsRad) {
-  const lon0 = 0.5 * (boundsRad.west + boundsRad.east);
-  const lat0 = 0.5 * (boundsRad.south + boundsRad.north);
-  const halfLonSpan = 0.5 * (boundsRad.east - boundsRad.west);
-  const halfLatSpan = 0.5 * (boundsRad.north - boundsRad.south);
-  const sinLat0 = Math.sin(lat0);
-  const cosLat0 = Math.cos(lat0);
-  const sinLon0 = Math.sin(lon0);
-  const cosLon0 = Math.cos(lon0);
-  const n0 = WGS84_A / Math.sqrt(1.0 - WGS84_E2 * sinLat0 * sinLat0);
-  const n0Hi = Math.fround(n0);
-  const n0Lo = n0 - n0Hi;
-  const center = geodeticToEcefCpu(lon0, lat0, 0.0);
-  const cxHi = Math.fround(center.x);
-  const cyHi = Math.fround(center.y);
-  const czHi = Math.fround(center.z);
-  return {
-    lon0,
-    lat0,
-    halfLonSpan,
-    halfLatSpan,
-    sinLat0,
-    cosLat0,
-    sinLon0,
-    cosLon0,
-    n0Hi,
-    n0Lo,
-    centerHi: [cxHi, cyHi, czHi],
-    centerLo: [center.x - cxHi, center.y - cyHi, center.z - czHi],
-  };
-}
-
-function computeAtlasVersionStamp(atlas) {
-  if (!atlas?._pages) return 0;
-  let sum = atlas.size * 131;
-  for (const page of atlas._pages.values()) {
-    sum = (sum + (page.version || 0) * 31 + (page.x || 0) + (page.y || 0)) | 0;
-  }
-  return sum;
-}
-
-function wrapAngleNearCpu(a, minA, spanA) {
-  let d = (a - minA) % TWO_PI;
-  if (d < 0.0) d += TWO_PI;
-  if (d > spanA && spanA < TWO_PI - 1e-4) {
-    const alt = d - TWO_PI;
-    if (Math.abs(alt) < Math.abs(d - spanA)) return alt;
-  }
-  return d;
-}
-
-const WGS84_B = 6356752.314245179;
-const WGS84_EP2 = 0.006739496742276434;
-
-function ecefToGeodeticApproxCpu(x, y, z) {
-  const rxy = Math.hypot(x, y);
-  const lon = Math.atan2(y, x);
-  const theta = Math.atan2(z * WGS84_A, Math.max(rxy, 1e-6) * WGS84_B);
-  const st = Math.sin(theta);
-  const ct = Math.cos(theta);
-  const lat = Math.atan2(
-    z + WGS84_EP2 * WGS84_B * st * st * st,
-    rxy - WGS84_E2 * WGS84_A * ct * ct * ct,
-  );
-  const sinLat = Math.sin(lat);
-  const cosLat = Math.cos(lat);
-  const h =
-    rxy * cosLat +
-    z * sinLat -
-    WGS84_A * Math.sqrt(1.0 - WGS84_E2 * sinLat * sinLat);
-  return { lon, lat, h };
-}
-
-function sampleFieldHeightGeoCpu(field, lon, lat) {
-  if (!field || field.sampledCount <= 0) return -1e20;
-  const tu = (lon - field.rectangle.west) / Math.max(1e-9, field.lonSpan);
-  const tv = (lat - field.rectangle.south) / Math.max(1e-9, field.latSpan);
-  if (tu < 0.0 || tu > 1.0 || tv < 0.0 || tv > 1.0) return -1e20;
-  return field.sampleHeightUv(tu, tv);
-}
-
-function computeMediaPathLengthCpu(
-  origin,
-  dirX,
-  dirY,
-  dirZ,
-  dist,
-  attenField,
-  terrainField,
-  attenSteps,
-) {
-  if (!attenField || attenField.sampledCount <= 0 || dist <= 1e-3) {
-    return 0.0;
-  }
-  const steps = Math.max(1, Math.min(32, Math.floor(attenSteps || 12)));
-  const stepLen = dist / steps;
-  let totalLen = 0.0;
-  for (let i = 0; i < steps; i++) {
-    const t = (i + 0.5) * stepLen;
-    const geo = ecefToGeodeticApproxCpu(
-      origin.x + dirX * t,
-      origin.y + dirY * t,
-      origin.z + dirZ * t,
-    );
-    const thick = sampleFieldHeightGeoCpu(attenField, geo.lon, geo.lat);
-    if (thick > 0.0) {
-      let groundH = 0.0;
-      if (terrainField && terrainField.sampledCount > 0) {
-        const gh = sampleFieldHeightGeoCpu(terrainField, geo.lon, geo.lat);
-        if (gh > TERRAIN_UNKNOWN_THRESHOLD) groundH = gh;
-      }
-      if (geo.h >= groundH - 0.5 && geo.h <= groundH + thick) {
-        totalLen += stepLen;
-      }
-    }
-  }
-  return totalLen;
-}
-
-function octEncodeCpu(x, y, z) {
-  const sum = Math.abs(x) + Math.abs(y) + Math.abs(z);
-  let ox = x / Math.max(sum, 1e-12);
-  let oy = y / Math.max(sum, 1e-12);
-  if (z < 0.0) {
-    const sx = ox >= 0.0 ? 1.0 : -1.0;
-    const sy = oy >= 0.0 ? 1.0 : -1.0;
-    const nx = (1.0 - Math.abs(oy)) * sx;
-    const ny = (1.0 - Math.abs(ox)) * sy;
-    ox = nx;
-    oy = ny;
-  }
-  return [ox * 0.5 + 0.5, oy * 0.5 + 0.5];
-}
-
-function computeShadowGrazingCpu(
-  sensor,
-  page,
-  ldx,
-  ldy,
-  ldz,
-  dist,
-  terrainField,
-  lbvh,
-  registry,
-  ellipsoid,
-) {
-  const elev0 = Math.asin(Math.max(-1.0, Math.min(1.0, ldz)));
-  const clk = Math.atan2(ldy, ldx);
-  const cosClk = Math.cos(clk);
-  const sinClk = Math.sin(clk);
-  const isOct = sensor.projection === ATLAS_PROJECTION.OCTAHEDRAL;
-  const bias = Math.max(0.75, dist * 0.0025);
-  const maxScan = 0.45;
-  const cpuMirror = page?.cpuMirror;
-  const pageSize = page?.size || 0;
-  const m = !cpuMirror ? sensor.modelMatrix : null;
-
-  for (let k = 1; k <= 16; k++) {
-    const dAng = (k / 16.0) * maxScan;
-    const elev = elev0 + dAng;
-    if (elev >= 1.5707) {
-      return [dAng, dist * Math.tan(Math.min(dAng, 1.4))];
-    }
-    if (
-      !isOct &&
-      elev > sensor.pattern.elevationMin + sensor.pattern.elevationSpan
-    ) {
-      return [dAng, dist * Math.tan(Math.min(dAng, 1.4))];
-    }
-    const ce = Math.cos(elev);
-    const px = ce * cosClk;
-    const py = ce * sinClk;
-    const pz = Math.sin(elev);
-
-    if (cpuMirror && pageSize > 0) {
-      let lUv;
-      if (isOct) {
-        lUv = octEncodeCpu(px, py, pz);
-      } else {
-        const dClk = wrapAngleNearCpu(
-          clk,
-          sensor.pattern.clockMin,
-          sensor.pattern.clockSpan,
-        );
-        lUv = [
-          sensor.pattern.clockSpan > 1e-6
-            ? Math.max(0.0, Math.min(1.0, dClk / sensor.pattern.clockSpan))
-            : 0.5,
-          sensor.pattern.elevationSpan > 1e-6
-            ? Math.max(
-                0.0,
-                Math.min(
-                  1.0,
-                  (elev - sensor.pattern.elevationMin) /
-                    sensor.pattern.elevationSpan,
-                ),
-              )
-            : 0.5,
-        ];
-      }
-      const ix = Math.max(
-        0,
-        Math.min(pageSize - 1, Math.floor(lUv[0] * pageSize)),
-      );
-      const iy = Math.max(
-        0,
-        Math.min(pageSize - 1, Math.floor(lUv[1] * pageSize)),
-      );
-      const off = (iy * pageSize + ix) * 4;
-      const a = cpuMirror[off + 3];
-      if ((a & 0x80) === 0 || (a & 0x40) === 0) {
-        return [dAng, dist * Math.tan(Math.min(dAng, 1.4))];
-      }
-      const qDist =
-        (cpuMirror[off] << 16) | (cpuMirror[off + 1] << 8) | cpuMirror[off + 2];
-      const occDist = (qDist / 16777215.0) * sensor.zMax;
-      if (dist <= occDist + bias) {
-        return [dAng, dist * Math.tan(Math.min(dAng, 1.4))];
-      }
-    } else if (m) {
-      const wx = m[0] * px + m[4] * py + m[8] * pz;
-      const wy = m[1] * px + m[5] * py + m[9] * pz;
-      const wz = m[2] * px + m[6] * py + m[10] * pz;
-      const probeTarget = {
-        x: sensor.origin.x + wx * dist,
-        y: sensor.origin.y + wy * dist,
-        z: sensor.origin.z + wz * dist,
-      };
-      const probeRes = evaluateSensorTargetCpu(sensor, probeTarget, {
-        page,
-        lbvh,
-        terrainField,
-        registry,
-        ellipsoid,
-        includeOccludedVolume: false,
-      });
-      if (!probeRes.occluded) {
-        return [dAng, dist * Math.tan(Math.min(dAng, 1.4))];
-      }
-    }
-  }
-  return [maxScan, dist * Math.tan(maxScan)];
-}
+const EMPTY_POLY_BITS = new Uint32Array([0]);
 
 /**
  * Evaluates a regular geographic grid over `options.bounds` across `sensors`.
@@ -339,6 +79,18 @@ export async function evaluateScalarFieldGridOnManager(manager, options = {}) {
     options.outValues.length === cellCount
       ? options.outValues
       : new Float32Array(cellCount);
+  const cache = ensureGridCache(manager);
+  const excludeIds = normalizeExcludeSet(options.excludeSensorIds);
+  const polyState = getCachedPolygonMask(
+    boundsRad,
+    width,
+    height,
+    options.polygon,
+    toRad,
+    cache,
+  );
+  const polyMask = polyState.mask;
+  const fieldParams = manager.fieldParams || [0.0, 0.0, 0.0, 0.0];
 
   if (options.flushDirty !== false) {
     await manager.updateDirtyPages({
@@ -359,6 +111,28 @@ export async function evaluateScalarFieldGridOnManager(manager, options = {}) {
       ? GPU_BACKEND_LEVEL.WEBGL2
       : GPU_BACKEND_LEVEL.CPU);
 
+  const { culledIndices, activeCount } = collectCulledSensorIndices(
+    sensors,
+    excludeIds,
+    boundsRad,
+    heightAboveGroundM,
+  );
+  if (activeCount === 0) {
+    values.fill(0.0);
+    return {
+      values,
+      width,
+      height,
+      coveredCount: 0,
+      occludedCount: 0,
+      outOfRangeCount: cellCount,
+      bounds: { ...options.bounds },
+      mode: modeStr,
+      backend: requestedBackend,
+      durationMs: performance.now() - tStart,
+    };
+  }
+
   // Path 1: WebGPU Compute
   if (
     requestedBackend === GPU_BACKEND_LEVEL.WEBGPU &&
@@ -377,6 +151,10 @@ export async function evaluateScalarFieldGridOnManager(manager, options = {}) {
       falloffScaleInt,
       customField,
       values,
+      fieldParams,
+      excludeIds,
+      polyState,
+      culledIndices,
     );
     if (res) {
       return {
@@ -416,6 +194,10 @@ export async function evaluateScalarFieldGridOnManager(manager, options = {}) {
       falloffScaleInt,
       customField,
       values,
+      fieldParams,
+      excludeIds,
+      polyState,
+      culledIndices,
     );
     if (res) {
       return {
@@ -441,6 +223,9 @@ export async function evaluateScalarFieldGridOnManager(manager, options = {}) {
     falloffScaleInt,
     customField,
     values,
+    fieldParams,
+    excludeIds,
+    polyMask,
   );
   return {
     ...cpuRes,
@@ -478,6 +263,8 @@ function ensureGridCache(manager) {
       gpuAttenSize: 0,
       gpuAttenRef: null,
       gpuAttenVersion: -1,
+      gpuPolyMaskBuf: null,
+      gpuPolyMaskSize: 0,
       gpuLutBuf: null,
       gpuLutSize: 0,
       gpuOutBuf: null,
@@ -488,6 +275,7 @@ function ensureGridCache(manager) {
         this.gpuAtlasBuf?.destroy?.();
         this.gpuTerrainBuf?.destroy?.();
         this.gpuAttenBuf?.destroy?.();
+        this.gpuPolyMaskBuf?.destroy?.();
         this.gpuLutBuf?.destroy?.();
         this.gpuOutBuf?.destroy?.();
         this.gpuParamsBuf = null;
@@ -504,6 +292,8 @@ function ensureGridCache(manager) {
         this.gpuAttenSize = 0;
         this.gpuAttenRef = null;
         this.gpuAttenVersion = -1;
+        this.gpuPolyMaskBuf = null;
+        this.gpuPolyMaskSize = 0;
         this.gpuLutBuf = null;
         this.gpuLutSize = 0;
         this.gpuOutBuf = null;
@@ -517,6 +307,9 @@ function ensureGridCache(manager) {
           if (this.glFbo) this.gl.deleteFramebuffer(this.glFbo);
           if (this.glOutTex) this.gl.deleteTexture(this.glOutTex);
           if (this.glDummyTex) this.gl.deleteTexture(this.glDummyTex);
+          if (this.glExcludeMetaTex)
+            this.gl.deleteTexture(this.glExcludeMetaTex);
+          if (this.glPolyMaskTex) this.gl.deleteTexture(this.glPolyMaskTex);
         }
         this.destroyGpuBuffers();
         this.glProgs.clear();
@@ -526,6 +319,8 @@ function ensureGridCache(manager) {
         this.glFbo = null;
         this.glOutTex = null;
         this.glDummyTex = null;
+        this.glExcludeMetaTex = null;
+        this.glPolyMaskTex = null;
         this.gpuDevice = null;
       },
     };
@@ -544,7 +339,12 @@ async function runGridWebGpu(
   falloffScaleInt,
   customField,
   values,
+  fieldParams,
+  excludeIds,
+  polyState,
+  culledIndices,
 ) {
+  const polyMask = polyState.mask;
   const cache = ensureGridCache(manager);
   const stamp = computeAtlasVersionStamp(manager._atlas);
   let atlasBytes = manager._atlas.getCpuMirrorBytes?.();
@@ -620,10 +420,10 @@ async function runGridWebGpu(
 
   const rtc = computeGridRtcParams(boundsRad);
   if (!cache.gpuParamsBuf) {
-    cache.gpuParamsBuf = device.createBuffer({ size: 176, usage: UNIFORM });
+    cache.gpuParamsBuf = device.createBuffer({ size: 192, usage: UNIFORM });
   }
   const paramsBuf = cache.gpuParamsBuf;
-  const f32 = new Float32Array(44);
+  const f32 = new Float32Array(48);
   const u32 = new Uint32Array(f32.buffer);
   const tf = manager._terrainField;
   const hasT = tf && tf.sampledCount > 0;
@@ -653,7 +453,7 @@ async function runGridWebGpu(
     [heightAboveGroundM, manager._atlas.size, falloffScaleInt, hasT ? 1 : 0],
     12,
   );
-  u32.set([hasT ? tf.width : 1, hasT ? tf.height : 1, 0, 0], 16);
+  u32.set([hasT ? tf.width : 1, hasT ? tf.height : 1, polyMask ? 1 : 0, 0], 16);
   f32.set([...rtc.centerHi, rtc.n0Hi], 20);
   f32.set([...rtc.centerLo, rtc.n0Lo], 24);
   f32.set([rtc.lon0, rtc.lat0, rtc.halfLonSpan, rtc.halfLatSpan], 28);
@@ -673,11 +473,15 @@ async function runGridWebGpu(
     [hasA ? af.width : 1, hasA ? af.height : 1, hasA ? 1 : 0, attenSteps],
     40,
   );
+  f32.set(fieldParams, 44);
   device.queue.writeBuffer(paramsBuf, 0, f32);
 
-  const metaSlice = manager._metadata
-    .getData()
-    .subarray(0, manager._sensors.length * SENSOR_METADATA_FLOATS);
+  const metaSlice = buildMaskedMetadataSlice(
+    manager,
+    excludeIds,
+    cache,
+    culledIndices,
+  );
   const metaSize = Math.max(16, metaSlice.byteLength);
   if (!cache.gpuMetaBuf || cache.gpuMetaSize < metaSize) {
     cache.gpuMetaBuf?.destroy?.();
@@ -765,6 +569,23 @@ async function runGridWebGpu(
     cache.gpuAttenVersion = aVer;
   }
 
+  const polyBits = polyMask ? polyState.bits : EMPTY_POLY_BITS;
+  const polyBufSize = Math.max(4, polyBits.byteLength);
+  let polyUploaded = false;
+  if (!cache.gpuPolyMaskBuf || cache.gpuPolyMaskSize < polyBufSize) {
+    cache.gpuPolyMaskBuf?.destroy?.();
+    cache.gpuPolyMaskBuf = device.createBuffer({
+      size: polyBufSize,
+      usage: STORAGE,
+    });
+    cache.gpuPolyMaskSize = polyBufSize;
+    polyUploaded = true;
+  }
+  const polyBuf = cache.gpuPolyMaskBuf;
+  if (polyMask && (polyState.changed || polyUploaded)) {
+    device.queue.writeBuffer(polyBuf, 0, polyBits);
+  }
+
   const bg = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
     entries: [
@@ -775,6 +596,7 @@ async function runGridWebGpu(
       { binding: 4, resource: { buffer: outBuf } },
       { binding: 5, resource: { buffer: lutBuf } },
       { binding: 6, resource: { buffer: attenBuf } },
+      { binding: 7, resource: { buffer: polyBuf } },
     ],
   });
 
@@ -797,23 +619,12 @@ async function runGridWebGpu(
     raw.byteOffset,
     width * height * 2,
   );
-  let coveredCount = 0;
-  let occludedCount = 0;
-  let outOfRangeCount = 0;
-  for (let i = 0; i < width * height; i++) {
-    values[i] = outF32[i * 2];
-    const flag = outF32[i * 2 + 1];
-    if (flag === 1) coveredCount++;
-    else if (flag === 2) occludedCount++;
-    else outOfRangeCount++;
-  }
+  const counts = tallyGridOutput(values, outF32, 2, polyMask);
   return {
     values,
     width,
     height,
-    coveredCount,
-    occludedCount,
-    outOfRangeCount,
+    ...counts,
   };
 }
 
@@ -830,7 +641,12 @@ async function runGridWebGl2(
   falloffScaleInt,
   customField,
   values,
+  fieldParams,
+  excludeIds,
+  polyState,
+  culledIndices,
 ) {
+  const polyMask = polyState.mask;
   const cap = Math.max(64, manager._sensors.length);
   const cache = ensureGridCache(manager);
   if (cache.gl !== gl) {
@@ -838,6 +654,7 @@ async function runGridWebGl2(
     cache.glFbo = null;
     cache.glOutTex = null;
     cache.glDummyTex = null;
+    cache.glExcludeMetaTex = null;
     cache.glWidth = 0;
     cache.glHeight = 0;
     cache.gl = gl;
@@ -986,14 +803,67 @@ async function runGridWebGl2(
       u_rtcGeo: gl.getUniformLocation(prog, "u_rtcGeo"),
       u_rtcTrig: gl.getUniformLocation(prog, "u_rtcTrig"),
       u_rtcN0: gl.getUniformLocation(prog, "u_rtcN0"),
+      u_fieldParams: gl.getUniformLocation(prog, "u_fieldParams"),
+      u_hasPolyMask: gl.getUniformLocation(prog, "u_hasPolyMask"),
+      u_polyMaskTex: gl.getUniformLocation(prog, "u_polyMaskTex"),
     };
     cache.glUniforms.set(prog, uLocs);
+  }
+  let boundMetaTex = metaTex;
+  if (
+    (excludeIds && excludeIds.size > 0) ||
+    (culledIndices && culledIndices.size > 0)
+  ) {
+    const maskedMeta = buildMaskedMetadataSlice(
+      manager,
+      excludeIds,
+      cache,
+      culledIndices,
+    );
+    const rows = manager._sensors.length;
+    const needAlloc =
+      !cache.glExcludeMetaTex || cache.glExcludeMetaRows !== rows;
+    if (!cache.glExcludeMetaTex) {
+      cache.glExcludeMetaTex = gl.createTexture();
+    }
+    boundMetaTex = cache.glExcludeMetaTex;
+    gl.bindTexture(gl.TEXTURE_2D, boundMetaTex);
+    if (needAlloc) {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA32F,
+        12,
+        rows,
+        0,
+        gl.RGBA,
+        gl.FLOAT,
+        maskedMeta,
+      );
+      cache.glExcludeMetaRows = rows;
+    } else {
+      gl.texSubImage2D(
+        gl.TEXTURE_2D,
+        0,
+        0,
+        0,
+        12,
+        rows,
+        gl.RGBA,
+        gl.FLOAT,
+        maskedMeta,
+      );
+    }
   }
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, atlasTex);
   gl.uniform1i(uLocs.u_atlasTex, 0);
   gl.activeTexture(gl.TEXTURE1);
-  gl.bindTexture(gl.TEXTURE_2D, metaTex);
+  gl.bindTexture(gl.TEXTURE_2D, boundMetaTex);
   gl.uniform1i(uLocs.u_metadataTex, 1);
   gl.activeTexture(gl.TEXTURE2);
   gl.bindTexture(gl.TEXTURE_2D, tTex);
@@ -1004,6 +874,60 @@ async function runGridWebGl2(
   gl.activeTexture(gl.TEXTURE4);
   gl.bindTexture(gl.TEXTURE_2D, aTex);
   gl.uniform1i(uLocs.u_attenuationTex, 4);
+
+  let boundPolyTex = cache.glDummyTex;
+  if (polyMask) {
+    const needAlloc =
+      !cache.glPolyMaskTex ||
+      cache.glPolyMaskW !== width ||
+      cache.glPolyMaskH !== height;
+    if (!cache.glPolyMaskTex) {
+      cache.glPolyMaskTex = gl.createTexture();
+    }
+    boundPolyTex = cache.glPolyMaskTex;
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D, boundPolyTex);
+    if (needAlloc) {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.R8,
+        width,
+        height,
+        0,
+        gl.RED,
+        gl.UNSIGNED_BYTE,
+        polyMask,
+      );
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      cache.glPolyMaskW = width;
+      cache.glPolyMaskH = height;
+    } else if (polyState.changed) {
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texSubImage2D(
+        gl.TEXTURE_2D,
+        0,
+        0,
+        0,
+        width,
+        height,
+        gl.RED,
+        gl.UNSIGNED_BYTE,
+        polyMask,
+      );
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    }
+  } else {
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D, boundPolyTex);
+  }
+  gl.uniform1i(uLocs.u_polyMaskTex, 5);
+  gl.uniform1i(uLocs.u_hasPolyMask, polyMask ? 1 : 0);
 
   gl.uniform1i(uLocs.u_hasTerrain, hasT ? 1 : 0);
   if (hasT) {
@@ -1066,6 +990,13 @@ async function runGridWebGl2(
     rtc.cosLon0,
   );
   gl.uniform2f(uLocs.u_rtcN0, rtc.n0Hi, rtc.n0Lo);
+  gl.uniform4f(
+    uLocs.u_fieldParams,
+    fieldParams[0],
+    fieldParams[1],
+    fieldParams[2],
+    fieldParams[3],
+  );
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
   const expectedLen = width * height * 4;
@@ -1099,272 +1030,11 @@ async function runGridWebGl2(
   if (prevStencil) gl.enable(gl.STENCIL_TEST);
   if (prevBlend) gl.enable(gl.BLEND);
 
-  let coveredCount = 0;
-  let occludedCount = 0;
-  let outOfRangeCount = 0;
-  for (let i = 0; i < width * height; i++) {
-    values[i] = rgbaF32[i * 4];
-    const flag = rgbaF32[i * 4 + 1];
-    if (flag === 1) coveredCount++;
-    else if (flag === 2) occludedCount++;
-    else outOfRangeCount++;
-  }
+  const counts = tallyGridOutput(values, rgbaF32, 4, polyMask);
   return {
     values,
     width,
     height,
-    coveredCount,
-    occludedCount,
-    outOfRangeCount,
-  };
-}
-
-function runGridCpu(
-  manager,
-  sensors,
-  terrainField,
-  boundsRad,
-  width,
-  height,
-  heightAboveGroundM,
-  modeInt,
-  falloffScaleInt,
-  customField,
-  values,
-) {
-  const lonSpan = boundsRad.east - boundsRad.west;
-  const latSpan = boundsRad.north - boundsRad.south;
-  const evalFn = customField?.cpu || evaluateDefaultFieldCpu;
-
-  let coveredCount = 0;
-  let occludedCount = 0;
-  let outOfRangeCount = 0;
-
-  for (let y = 0; y < height; y++) {
-    // Row 0 = north
-    const v = (y + 0.5) / height;
-    const lat = boundsRad.north - v * latSpan;
-    for (let x = 0; x < width; x++) {
-      const u = (x + 0.5) / width;
-      const lon = boundsRad.west + u * lonSpan;
-
-      let groundH = 0.0;
-      if (terrainField && terrainField.sampledCount > 0) {
-        const tu =
-          (lon - terrainField.rectangle.west) /
-          Math.max(1e-9, terrainField.lonSpan);
-        const tv =
-          (lat - terrainField.rectangle.south) /
-          Math.max(1e-9, terrainField.latSpan);
-        if (tu >= 0.0 && tu <= 1.0 && tv >= 0.0 && tv <= 1.0) {
-          const th = terrainField.sampleHeightUv(tu, tv);
-          if (th > TERRAIN_UNKNOWN_THRESHOLD) {
-            groundH = th;
-          }
-        }
-      }
-      const targetWorld = geodeticToEcefCpu(
-        lon,
-        lat,
-        groundH + heightAboveGroundM,
-      );
-
-      let anyWeighted = false;
-      let anyOccluded = false;
-      let acc = modeInt === 0 ? -Infinity : 0.0;
-      let covCount = 0;
-
-      for (let sIdx = 0; sIdx < sensors.length; sIdx++) {
-        const sensor = sensors[sIdx];
-        if (!sensor || !sensor.show) continue;
-        const page = manager._atlas.getPage(sensor);
-        const evalRes = evaluateSensorTargetCpu(sensor, targetWorld, {
-          page,
-          lbvh: manager._lbvh,
-          terrainField,
-          registry: manager._registry,
-          ellipsoid: manager._ellipsoidOcclusion,
-          includeOccludedVolume: false,
-        });
-        if (!evalRes.inVolume && !evalRes.occluded) continue;
-
-        const visible = !evalRes.occluded;
-        if (visible) covCount++;
-        else anyOccluded = true;
-        if (modeInt === 2) continue;
-
-        const occTrans = Number.isFinite(sensor.occludedTransmission)
-          ? Math.max(0.0, sensor.occludedTransmission)
-          : 0.0;
-        if (!visible && occTrans <= 0.0) continue;
-
-        const dx = targetWorld.x - sensor.origin.x;
-        const dy = targetWorld.y - sensor.origin.y;
-        const dz = targetWorld.z - sensor.origin.z;
-        const inv = sensor.inverseModelMatrix;
-        const lx = inv[0] * dx + inv[4] * dy + inv[8] * dz;
-        const ly = inv[1] * dx + inv[5] * dy + inv[9] * dz;
-        const lz = inv[2] * dx + inv[6] * dy + inv[10] * dz;
-        const dist = Math.hypot(lx, ly, lz);
-        if (dist < 1e-3) continue;
-        const invD = 1.0 / dist;
-        const ldx = lx * invD;
-        const ldy = ly * invD;
-        const ldz = lz * invD;
-        const isOct = sensor.projection === ATLAS_PROJECTION.OCTAHEDRAL;
-        let localUv;
-        if (isOct) {
-          localUv = [
-            0.5 +
-              0.5 * (Math.acos(Math.max(-1.0, Math.min(1.0, ldz))) / Math.PI),
-            0.5,
-          ];
-        } else {
-          const elev = Math.asin(Math.max(-1.0, Math.min(1.0, ldz)));
-          const clk = Math.atan2(ldy, ldx);
-          const dClk = wrapAngleNearCpu(
-            clk,
-            sensor.pattern.clockMin,
-            sensor.pattern.clockSpan,
-          );
-          localUv = [
-            sensor.pattern.clockSpan > 1e-6
-              ? Math.max(0.0, Math.min(1.0, dClk / sensor.pattern.clockSpan))
-              : 0.5,
-            sensor.pattern.elevationSpan > 1e-6
-              ? Math.max(
-                  0.0,
-                  Math.min(
-                    1.0,
-                    (elev - sensor.pattern.elevationMin) /
-                      sensor.pattern.elevationSpan,
-                  ),
-                )
-              : 0.5,
-          ];
-        }
-
-        const occluderDist = Number.isFinite(evalRes.hitDistance)
-          ? evalRes.hitDistance
-          : sensor.zMax;
-        const shadowDepthM = visible ? 0.0 : Math.max(0.0, dist - occluderDist);
-        const mediaAttenPerMeter = Number.isFinite(
-          sensor.mediaAttenuationPerMeter,
-        )
-          ? Math.max(0.0, sensor.mediaAttenuationPerMeter)
-          : 0.0;
-        let grazingAngleRad = 0.0;
-        let shadowClearanceM = 0.0;
-        if (customField && !visible) {
-          const gz = computeShadowGrazingCpu(
-            sensor,
-            page,
-            ldx,
-            ldy,
-            ldz,
-            dist,
-            terrainField,
-            manager._lbvh,
-            manager._registry,
-            manager._ellipsoidOcclusion,
-          );
-          grazingAngleRad = gz[0];
-          shadowClearanceM = gz[1];
-        }
-        const mediaPathLength =
-          customField || mediaAttenPerMeter > 0.0
-            ? computeMediaPathLengthCpu(
-                sensor.origin,
-                dx * invD,
-                dy * invD,
-                dz * invD,
-                dist,
-                manager._attenuationField,
-                terrainField,
-                manager._attenuationSteps,
-              )
-            : 0.0;
-
-        let c = evalFn({
-          dist,
-          maxDist: sensor.zMax,
-          localDir: [ldx, ldy, ldz],
-          localUv,
-          azimuthRad: Math.atan2(ldy, ldx),
-          elevationRad: Math.asin(Math.max(-1.0, Math.min(1.0, ldz))),
-          visible,
-          occludedKind: evalRes.occludedKind,
-          occluderDist,
-          weight: Number.isFinite(sensor.weight) ? sensor.weight : 1.0,
-          falloffExponent: Number.isFinite(sensor.falloffExponent)
-            ? Math.max(0.0, sensor.falloffExponent)
-            : 2.0,
-          falloffRefDist:
-            Number.isFinite(sensor.falloffRefDist) &&
-            sensor.falloffRefDist > 0.0
-              ? sensor.falloffRefDist
-              : 1.0,
-          occludedTransmission: occTrans,
-          angularFalloff: Number.isFinite(sensor.angularFalloff)
-            ? Math.max(0.0, sensor.angularFalloff)
-            : 0.0,
-          mediaAttenuationPerMeter: Number.isFinite(
-            sensor.mediaAttenuationPerMeter,
-          )
-            ? Math.max(0.0, sensor.mediaAttenuationPerMeter)
-            : 0.0,
-          falloffScale: falloffScaleInt,
-          shadowDepthM,
-          grazingAngleRad,
-          shadowClearanceM,
-          mediaPathLength,
-        });
-        if (sensor.gainLut) {
-          const azRad = Math.atan2(ldy, ldx);
-          const elRad = Math.asin(Math.max(-1.0, Math.min(1.0, ldz)));
-          const {
-            hGain,
-            vGain,
-            mode: lutMode,
-          } = sampleGainLutCpu(sensor.gainLut, azRad, elRad);
-          if (lutMode === "db") {
-            const dbSum = hGain + vGain;
-            c =
-              falloffScaleInt === 1
-                ? c + dbSum
-                : c * Math.pow(10.0, dbSum * 0.1);
-          } else {
-            const linProd = Math.max(0.0, hGain * vGain);
-            c =
-              falloffScaleInt === 1
-                ? c + 10.0 * Math.log10(Math.max(linProd, 1e-6))
-                : c * linProd;
-          }
-        }
-        acc = modeInt === 0 ? (anyWeighted ? Math.max(acc, c) : c) : acc + c;
-        anyWeighted = true;
-      }
-
-      const idx = y * width + x;
-      values[idx] = modeInt === 2 ? covCount : anyWeighted ? acc : 0.0;
-      if (modeInt === 2) {
-        if (covCount > 0) coveredCount++;
-        else if (anyOccluded) occludedCount++;
-        else outOfRangeCount++;
-      } else {
-        if (anyWeighted) coveredCount++;
-        else if (anyOccluded) occludedCount++;
-        else outOfRangeCount++;
-      }
-    }
-  }
-
-  return {
-    values,
-    width,
-    height,
-    coveredCount,
-    occludedCount,
-    outOfRangeCount,
+    ...counts,
   };
 }

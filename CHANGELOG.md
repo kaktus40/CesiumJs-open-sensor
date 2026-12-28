@@ -2,6 +2,18 @@
 
 All notable changes to **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) are documented here.
 
+## [2.8.3] — 2026-12-28
+
+### Added
+
+- **Generic Field Extensibility & Grid Masking (`OpenSensorFieldSample` + `SensorDeferredStage` + `ScalarFieldGrid`)**:
+  - Added `userData` and `userData2` (`f32`, default `0.0`) on `DetailedSensor`, `DetailedSensorGraphics`, `DetailedSensorVisualizer`, and CZML `openSensor_sensor`, packed in Texel 11 `.z`/`.w` of `SensorMetadataTexture` and forwarded to `OpenSensorFieldSample` (GLSL, WGSL, CPU) with zero overhead on `DEFAULT_FIELD_EVALUATOR`.
+  - Added `fieldParams` (`[number, number, number, number]`, default `[0, 0, 0, 0]`) on `SensorManager` and `SensorDeferredStage`, exposed as `OpenSensorFieldSample.fieldParams` (`vec4` / `vec4<f32>`) for zero-recompile live shader tuning.
+  - Added `colorRamp` (`Array<{ stop, color }> | null`, default `null`) and `colorRampInterpolation` (`"linear" | "nearest"`) on `SensorManager` and `SensorDeferredStage`, baked into a `256×1` `RGBA8` LUT texture (`bakeColorRampBytes`) for `RENDER_MODE.HEATMAP`, `WEIGHTED_MAX`, and `WEIGHTED_SUM`, plus a `Color Ramp` selector in `prototype/pylones.html`.
+  - Added `excludeSensorIds` (with reusable staging buffer) and `polygon` masking (with memoized mask caching, GPU early-out bitset on WebGPU, `R8` mask texture with `texSubImage2D` reuse on WebGL2, and spatial bounding-sphere sensor culling) to `SensorManager.evaluateScalarFieldGrid()` with full parity across WebGPU, WebGL2, and CPU.
+  - Added early-out in `SensorDeferredStage` when `u_fieldOpacity <= 0.0` in `HEATMAP`, `WEIGHTED_MAX`, and `WEIGHTED_SUM` modes.
+  - Refactored `SensorDeferredStage.js` (`FieldRampUtils.js`, `sensorDeferredStage.shaders.js`) and `ScalarFieldGrid.js` (`ScalarFieldGridCpu.js`) into focused, cohesive modules.
+
 ## [2.8.2] — 2026-12-27
 
 ### Added

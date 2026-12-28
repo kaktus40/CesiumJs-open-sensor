@@ -280,3 +280,18 @@ flowchart TD
     G --> I["fieldNormalization: linear | log10 -> Heatmap / Float32Array"]
     H --> I
 ```
+
+5. **Why `userData`/`userData2`, `fieldParams`, `colorRamp`, `excludeSensorIds`, and `polygon` exist**:
+   - **Per-sensor custom scalars (`userData`, `userData2`)**: Physical `customField` laws often need emitter-specific constants (such as carrier frequency in MHz, acoustic octave band, or optical wavelength) without abusing `weight` or `falloffExponent`. Packing `userData` and `userData2` into the already-allocated Texel 11 `.z`/`.w` slots of [`SensorMetadataTexture.js`](../src/gpu/SensorMetadataTexture.js) costs **zero extra VRAM** (**Video Random-Access Memory**) and **zero overhead** when `DEFAULT_FIELD_EVALUATOR` runs.
+   - **Zero-recompile global parameters (`fieldParams`)**: Recompiling a **GLSL** (**OpenGL Shading Language**) or **WGSL** (**WebGPU Shading Language**) shader every time a user drags a UI slider causes frame stutters. Exposing a 4-component uniform vector (`u_fieldParams` / `GridParams.fieldParams`) lets `customField` hooks react at 60 FPS with zero shader rebuilds.
+   - **Custom color ramps (`colorRamp`, `colorRampInterpolation`)**: [`FieldRampUtils.js`](../src/render/FieldRampUtils.js) bakes user-provided `{ stop, color }` arrays on the CPU via `bakeColorRampBytes()` into a `256×1` **RGBA8** (**Red-Green-Blue-Alpha 8-bit per channel**) **LUT** (**Lookup Table**) texture (`CLAMP_TO_EDGE` wrapping, `"linear"` filtering by default or `"nearest"` for crisp stepped thresholds) uploaded by [`SensorDeferredStage.js`](../src/render/SensorDeferredStage.js). Setting `colorRamp = null` falls back to the built-in 5-stop ramp with zero extra texture reads.
+   - **Non-destructive grid queries (`excludeSensorIds`, `polygon`)**: What-if interference/coverage queries (`evaluateScalarFieldGrid()`) often need to disable specific emitters ("leave-one-out" analysis) or clip statistics to a municipal/regional boundary polygon without mutating the live 3D scene. [`ScalarFieldGridCpu.js`](../src/queries/ScalarFieldGridCpu.js) and [`ScalarFieldGrid.js`](../src/queries/ScalarFieldGrid.js) cull out-of-reach sensors against the grid bounding sphere (`collectCulledSensorIndices`), mask excluded/culled sensors in a reused staging metadata slice (with `texSubImage2D` reuse on WebGL2), and memoize the `polygon` into a GPU early-out mask (1-bit-per-cell `u32` bitset on WebGPU, `R8` texture on WebGL2) so exterior cells return immediately before looping over sensors.
+
+```mermaid
+flowchart LR
+    A["DetailedSensor (userData, userData2)"] --> B["SensorMetadataTexture (Texel 11 .z/.w)"]
+    C["SensorManager (fieldParams vec4, colorRamp)"] --> D["SensorDeferredStage (256x1 RGBA8 LUT + u_fieldParams)"]
+    B --> D
+    B --> E["ScalarFieldGrid (excludeSensorIds + polygon mask)"]
+    C --> E
+```

@@ -80,6 +80,7 @@ if (!Cesium) {
   const canopyAttenToggle = document.getElementById("canopy-atten-toggle");
   const fieldOpacitySlider = document.getElementById("field-opacity-slider");
   const fieldOpacityVal = document.getElementById("field-opacity-val");
+  const colorRampSelect = document.getElementById("color-ramp-select");
   const evalGridBtn = document.getElementById("btn-eval-grid");
 
   // Sample H/V gain LUT for conic beams (+Z boresight = +90 deg elevation):
@@ -743,6 +744,35 @@ if (!Cesium) {
       if (fieldOpacityVal) {
         fieldOpacityVal.textContent = `${pct}%`;
       }
+      viewer.scene.requestRender();
+    });
+  }
+  if (colorRampSelect) {
+    const COLOR_RAMPS = {
+      default: null,
+      viridis: [
+        { stop: 0.0, color: "#440154" },
+        { stop: 0.25, color: "#3b528b" },
+        { stop: 0.5, color: "#21918c" },
+        { stop: 0.75, color: "#5ec962" },
+        { stop: 1.0, color: "#fde725" },
+      ],
+      "rf-steps": [
+        { stop: 0.0, color: "#1e3a8a" },
+        { stop: 0.329, color: "#1e3a8a" },
+        { stop: 0.33, color: "#059669" },
+        { stop: 0.659, color: "#059669" },
+        { stop: 0.66, color: "#d97706" },
+        { stop: 0.849, color: "#d97706" },
+        { stop: 0.85, color: "#dc2626" },
+        { stop: 1.0, color: "#dc2626" },
+      ],
+    };
+    colorRampSelect.addEventListener("change", () => {
+      const val = colorRampSelect.value;
+      manager.colorRampInterpolation =
+        val === "rf-steps" ? "nearest" : "linear";
+      manager.colorRamp = COLOR_RAMPS[val] ?? null;
       viewer.scene.requestRender();
     });
   }

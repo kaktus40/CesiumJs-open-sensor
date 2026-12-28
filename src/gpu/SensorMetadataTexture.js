@@ -205,15 +205,15 @@ export class SensorMetadataTexture {
       ? Math.max(0.0, sensor.occludedTransmission)
       : 0.0;
 
-    // Texel 11 : angular lobe roll-off + Beer-Lambert media attenuation + reserved slots
+    // Texel 11 : angular lobe roll-off + Beer-Lambert media attenuation + per-sensor user scalars
     d[base + 44] = Number.isFinite(sensor.angularFalloff)
       ? Math.max(0.0, sensor.angularFalloff)
       : 0.0;
     d[base + 45] = Number.isFinite(sensor.mediaAttenuationPerMeter)
       ? Math.max(0.0, sensor.mediaAttenuationPerMeter)
       : 0.0;
-    d[base + 46] = 0.0;
-    d[base + 47] = 0.0;
+    d[base + 46] = Number.isFinite(sensor.userData) ? sensor.userData : 0.0;
+    d[base + 47] = Number.isFinite(sensor.userData2) ? sensor.userData2 : 0.0;
 
     this._dirty = true;
   }
