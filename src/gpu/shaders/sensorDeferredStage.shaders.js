@@ -75,6 +75,9 @@ uniform float u_heatmapMax;
 uniform float u_atlasTexelSize;
 uniform int u_pcfEnabled;
 uniform float u_pcfRadius;
+uniform int u_pcfTaps;
+uniform int u_pcssEnabled;
+uniform float u_pcssScale;
 uniform vec4 u_viewshedVisibleColor;
 uniform vec4 u_viewshedOccludedColor;
 uniform vec4 u_viewshedOutOfRangeColor;
@@ -242,15 +245,126 @@ float samplePcfTap(
   float maxDist,
   float dist,
   float bias,
+  float tapWeight,
   inout float weightSum
 ) {
   vec2 uv = clamp(centerUv + offsetUv, pageMin, pageMax);
   AtlasTexel t = decode_atlas_rgba8(texture(u_atlasTex, uv), maxDist);
   if (t.valid && t.inPattern) {
-    weightSum += 1.0;
-    return (dist <= t.distance + bias) ? 1.0 : 0.0;
+    weightSum += tapWeight;
+    return (dist <= t.distance + bias) ? tapWeight : 0.0;
   }
   return 0.0;
+}
+
+float interleavedGradientNoise(vec2 fragCoord) {
+  vec3 magic = vec3(0.06711056, 0.00583715, 52.9829189);
+  return fract(magic.z * fract(dot(fragCoord, magic.xy)));
+}
+
+float estimatePcssBlockerDist(
+  vec2 centerUv,
+  vec2 pageMin,
+  vec2 pageMax,
+  float maxDist,
+  float centerOccDist,
+  float searchRadiusPx
+) {
+  float minOcc = centerOccDist;
+  vec2 stepUv = vec2(u_atlasTexelSize * searchRadiusPx);
+  vec2 offsets[4];
+  offsets[0] = vec2(-stepUv.x, 0.0);
+  offsets[1] = vec2(stepUv.x, 0.0);
+  offsets[2] = vec2(0.0, -stepUv.y);
+  offsets[3] = vec2(0.0, stepUv.y);
+  for (int i = 0; i < 4; i++) {
+    vec2 uv = clamp(centerUv + offsets[i], pageMin, pageMax);
+    AtlasTexel t = decode_atlas_rgba8(texture(u_atlasTex, uv), maxDist);
+    if (t.valid && t.inPattern && t.distance < minOcc) {
+      minOcc = t.distance;
+    }
+  }
+  return minOcc;
+}
+
+float computePcfVisibility(
+  vec2 atlasUv,
+  vec2 pageMin,
+  vec2 pageMax,
+  vec2 pageSpanUv,
+  float maxDist,
+  float dist,
+  float bias,
+  float centerVis,
+  float centerOccDist
+) {
+  float baseRadius = max(0.5, u_pcfRadius);
+  float effectiveRadius = baseRadius;
+  if (u_pcssEnabled == 1) {
+    float minPageTexels = min(pageSpanUv.x, pageSpanUv.y) / max(u_atlasTexelSize, 1e-6);
+    float maxSafeRadius = min(6.0, max(1.0, 0.25 * minPageTexels));
+    float searchPx = min(maxSafeRadius, baseRadius * 2.0);
+    float blockerDist = estimatePcssBlockerDist(
+      atlasUv,
+      pageMin,
+      pageMax,
+      maxDist,
+      centerOccDist,
+      searchPx
+    );
+    float penumbraRatio = clamp((dist - blockerDist) / max(1.0, blockerDist), 0.0, 1.0);
+    effectiveRadius = min(baseRadius * (1.0 + max(0.0, u_pcssScale) * penumbraRatio), maxSafeRadius);
+  }
+
+  vec2 pcfStep = vec2(u_atlasTexelSize * effectiveRadius);
+  if (u_pcfTaps == 9) {
+    float visSum = centerVis * 4.0;
+    float weightSum = 4.0;
+    visSum += samplePcfTap(atlasUv, vec2(-pcfStep.x, 0.0), pageMin, pageMax, maxDist, dist, bias, 2.0, weightSum);
+    visSum += samplePcfTap(atlasUv, vec2(pcfStep.x, 0.0), pageMin, pageMax, maxDist, dist, bias, 2.0, weightSum);
+    visSum += samplePcfTap(atlasUv, vec2(0.0, -pcfStep.y), pageMin, pageMax, maxDist, dist, bias, 2.0, weightSum);
+    visSum += samplePcfTap(atlasUv, vec2(0.0, pcfStep.y), pageMin, pageMax, maxDist, dist, bias, 2.0, weightSum);
+    visSum += samplePcfTap(atlasUv, vec2(-pcfStep.x, -pcfStep.y), pageMin, pageMax, maxDist, dist, bias, 1.0, weightSum);
+    visSum += samplePcfTap(atlasUv, vec2(pcfStep.x, -pcfStep.y), pageMin, pageMax, maxDist, dist, bias, 1.0, weightSum);
+    visSum += samplePcfTap(atlasUv, vec2(-pcfStep.x, pcfStep.y), pageMin, pageMax, maxDist, dist, bias, 1.0, weightSum);
+    visSum += samplePcfTap(atlasUv, vec2(pcfStep.x, pcfStep.y), pageMin, pageMax, maxDist, dist, bias, 1.0, weightSum);
+    return visSum / weightSum;
+  }
+
+  if (u_pcfTaps == 12) {
+    float angle = interleavedGradientNoise(gl_FragCoord.xy) * 6.283185307179586;
+    float ca = cos(angle);
+    float sa = sin(angle);
+    vec2 poisson[12];
+    poisson[0] = vec2(-0.326212, -0.405810);
+    poisson[1] = vec2(-0.840144, -0.073580);
+    poisson[2] = vec2(-0.695914, 0.457137);
+    poisson[3] = vec2(-0.203345, 0.620716);
+    poisson[4] = vec2(0.962340, -0.194983);
+    poisson[5] = vec2(0.473434, -0.480026);
+    poisson[6] = vec2(0.519456, 0.767022);
+    poisson[7] = vec2(0.185461, -0.893124);
+    poisson[8] = vec2(0.507431, 0.064425);
+    poisson[9] = vec2(0.896420, 0.412458);
+    poisson[10] = vec2(-0.321940, -0.932615);
+    poisson[11] = vec2(-0.791559, -0.597710);
+    float visSum = centerVis;
+    float weightSum = 1.0;
+    for (int i = 0; i < 12; i++) {
+      vec2 p = poisson[i];
+      vec2 rot = vec2(p.x * ca - p.y * sa, p.x * sa + p.y * ca);
+      visSum += samplePcfTap(atlasUv, rot * pcfStep, pageMin, pageMax, maxDist, dist, bias, 1.0, weightSum);
+    }
+    return visSum / weightSum;
+  }
+
+  float visSum = centerVis;
+  float weightSum = 1.0;
+  visSum += samplePcfTap(atlasUv, vec2(-pcfStep.x, -pcfStep.y), pageMin, pageMax, maxDist, dist, bias, 1.0, weightSum);
+  visSum += samplePcfTap(atlasUv, vec2(pcfStep.x, -pcfStep.y), pageMin, pageMax, maxDist, dist, bias, 1.0, weightSum);
+  visSum += samplePcfTap(atlasUv, vec2(-pcfStep.x, pcfStep.y), pageMin, pageMax, maxDist, dist, bias, 1.0, weightSum);
+  visSum += samplePcfTap(atlasUv, vec2(pcfStep.x, pcfStep.y), pageMin, pageMax, maxDist, dist, bias, 1.0, weightSum);
+  return visSum / weightSum;
 }
 
 vec3 heatmapRamp(float t) {
@@ -455,14 +569,17 @@ void main() {
     bool visible = dist <= tex.distance + bias;
     float visFactor = visible ? 1.0 : 0.0;
     if (u_pcfEnabled == 1) {
-      float visSum = visFactor;
-      float weightSum = 1.0;
-      vec2 pcfStep = vec2(u_atlasTexelSize * max(0.5, u_pcfRadius));
-      visSum += samplePcfTap(atlasUv, vec2(-pcfStep.x, -pcfStep.y), pageMin, pageMax, maxDist, dist, bias, weightSum);
-      visSum += samplePcfTap(atlasUv, vec2(pcfStep.x, -pcfStep.y), pageMin, pageMax, maxDist, dist, bias, weightSum);
-      visSum += samplePcfTap(atlasUv, vec2(-pcfStep.x, pcfStep.y), pageMin, pageMax, maxDist, dist, bias, weightSum);
-      visSum += samplePcfTap(atlasUv, vec2(pcfStep.x, pcfStep.y), pageMin, pageMax, maxDist, dist, bias, weightSum);
-      visFactor = visSum / weightSum;
+      visFactor = computePcfVisibility(
+        atlasUv,
+        pageMin,
+        pageMax,
+        t2.zw,
+        maxDist,
+        dist,
+        bias,
+        visFactor,
+        tex.distance
+      );
     }
 
     if (visFactor > 0.001) {

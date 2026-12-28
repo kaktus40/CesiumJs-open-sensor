@@ -203,6 +203,9 @@ export class SensorManager {
         enabled: this._show && this._showFootprints,
         pcfEnabled: options.pcfEnabled,
         pcfRadius: options.pcfRadius,
+        pcfTaps: options.pcfTaps,
+        pcssEnabled: options.pcssEnabled,
+        pcssScale: options.pcssScale,
         viewshedVisibleColor: options.viewshedVisibleColor,
         viewshedOccludedColor: options.viewshedOccludedColor,
         viewshedOutOfRangeColor: options.viewshedOutOfRangeColor,
@@ -259,6 +262,66 @@ export class SensorManager {
   set pcfRadius(val) {
     if (this._deferredStage) {
       this._deferredStage.pcfRadius = val;
+    }
+  }
+
+  /**
+   * PCF kernel size (`4`, `9`, or `12`).
+   *
+   * @returns {4|9|12}
+   */
+  get pcfTaps() {
+    return this._deferredStage ? this._deferredStage.pcfTaps : 4;
+  }
+
+  /**
+   * Updates `pcfTaps` (`4 | 9 | 12`) on `SensorDeferredStage`.
+   *
+   * @param {number} val
+   */
+  set pcfTaps(val) {
+    if (this._deferredStage) {
+      this._deferredStage.pcfTaps = val;
+    }
+  }
+
+  /**
+   * Whether distance-adaptive PCSS shadow softening is enabled.
+   *
+   * @returns {boolean}
+   */
+  get pcssEnabled() {
+    return this._deferredStage ? this._deferredStage.pcssEnabled : false;
+  }
+
+  /**
+   * Toggles distance-adaptive PCSS shadow softening on `SensorDeferredStage`.
+   *
+   * @param {boolean} val
+   */
+  set pcssEnabled(val) {
+    if (this._deferredStage) {
+      this._deferredStage.pcssEnabled = val;
+    }
+  }
+
+  /**
+   * PCSS penumbra expansion scale (`3.0` default).
+   *
+   * @returns {number}
+   */
+  get pcssScale() {
+    return this._deferredStage ? this._deferredStage.pcssScale : 3.0;
+  }
+
+  /**
+   * Updates `pcssScale` on `SensorDeferredStage`.
+   *
+   * @param {number} val
+   */
+  set pcssScale(val) {
+    if (this._deferredStage) {
+      this._deferredStage.pcssScale = val;
     }
   }
 

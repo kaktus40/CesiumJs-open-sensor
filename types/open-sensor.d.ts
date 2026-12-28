@@ -433,6 +433,11 @@ export interface SensorManagerOptions {
   falloffScale?: FalloffScale;
   fieldNormalization?: "linear" | "log10";
   fieldOpacity?: number;
+  pcfEnabled?: boolean;
+  pcfRadius?: number;
+  pcfTaps?: 4 | 9 | 12;
+  pcssEnabled?: boolean;
+  pcssScale?: number;
   fieldParams?:
     | [number, number, number, number]
     | Float32Array
@@ -1064,6 +1069,9 @@ export declare class SensorManager {
   setRenderMode(mode: RenderMode): void;
   pcfEnabled: boolean;
   pcfRadius: number;
+  pcfTaps: 4 | 9 | 12;
+  pcssEnabled: boolean;
+  pcssScale: number;
   setViewshedColors(options?: {
     visibleColor?: ViewshedColorInput;
     occludedColor?: ViewshedColorInput;
@@ -1176,6 +1184,9 @@ export interface OpenViewshedOptions {
   opacity?: number;
   pcfEnabled?: boolean;
   pcfRadius?: number;
+  pcfTaps?: 4 | 9 | 12;
+  pcssEnabled?: boolean;
+  pcssScale?: number;
   enabled?: boolean;
   lod?: 0 | 1 | 2;
   backend?: GpuBackendRequest;

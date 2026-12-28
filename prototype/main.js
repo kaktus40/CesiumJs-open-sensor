@@ -81,6 +81,8 @@ if (!Cesium) {
   const fieldOpacitySlider = document.getElementById("field-opacity-slider");
   const fieldOpacityVal = document.getElementById("field-opacity-val");
   const colorRampSelect = document.getElementById("color-ramp-select");
+  const pcfTapsSelect = document.getElementById("pcf-taps-select");
+  const pcssToggle = document.getElementById("pcss-toggle");
   const evalGridBtn = document.getElementById("btn-eval-grid");
 
   // Sample H/V gain LUT for conic beams (+Z boresight = +90 deg elevation):
@@ -698,6 +700,21 @@ if (!Cesium) {
     pcfToggle.addEventListener("change", () => {
       manager.pcfEnabled = pcfToggle.checked;
       statusEl.textContent = `${manager.count} senseurs · backend ${manager.getBackend().toUpperCase()} · mode ${manager.renderMode} · PCF ${manager.pcfEnabled ? "ON" : "OFF"}`;
+      viewer.scene.requestRender();
+    });
+  }
+  if (pcfTapsSelect) {
+    manager.pcfTaps = Number(pcfTapsSelect.value) || 9;
+    pcfTapsSelect.addEventListener("change", () => {
+      manager.pcfTaps = Number(pcfTapsSelect.value) || 4;
+      viewer.scene.requestRender();
+    });
+  }
+  if (pcssToggle) {
+    manager.pcssEnabled = pcssToggle.checked;
+    manager.pcssScale = 3.5;
+    pcssToggle.addEventListener("change", () => {
+      manager.pcssEnabled = pcssToggle.checked;
       viewer.scene.requestRender();
     });
   }

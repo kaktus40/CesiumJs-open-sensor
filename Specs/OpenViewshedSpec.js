@@ -4,6 +4,10 @@ import {
   buildViewshedModelMatrix,
 } from "../src/render/OpenViewshed.js";
 import {
+  normalizePcfTaps,
+  normalizePcssScale,
+} from "../src/render/FieldRampUtils.js";
+import {
   RENDER_MODE,
   SENSOR_DEFERRED_FRAG_GLSL,
 } from "../src/render/SensorDeferredStage.js";
@@ -94,5 +98,21 @@ describe("OpenViewshed & PCF Viewshed Stage", () => {
     expect(SENSOR_DEFERRED_FRAG_GLSL.includes("lobeGain * visFactor")).toBe(
       true,
     );
+    expect(SENSOR_DEFERRED_FRAG_GLSL.includes("u_pcfTaps")).toBe(true);
+    expect(SENSOR_DEFERRED_FRAG_GLSL.includes("u_pcssEnabled")).toBe(true);
+    expect(SENSOR_DEFERRED_FRAG_GLSL.includes("u_pcssScale")).toBe(true);
+    expect(SENSOR_DEFERRED_FRAG_GLSL.includes("computePcfVisibility")).toBe(
+      true,
+    );
+    expect(SENSOR_DEFERRED_FRAG_GLSL.includes("estimatePcssBlockerDist")).toBe(
+      true,
+    );
+    expect(normalizePcfTaps(undefined)).toBe(4);
+    expect(normalizePcfTaps(9)).toBe(9);
+    expect(normalizePcfTaps(12)).toBe(12);
+    expect(normalizePcfTaps(7)).toBe(4);
+    expect(normalizePcssScale(undefined)).toBe(3.0);
+    expect(normalizePcssScale(-2)).toBe(0.0);
+    expect(normalizePcssScale(50)).toBe(20.0);
   });
 });

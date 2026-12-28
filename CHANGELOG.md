@@ -2,6 +2,13 @@
 
 All notable changes to **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) are documented here.
 
+## [2.8.5] — 2026-12-28
+
+### Added
+
+- **Enriched PCF Kernels (`pcfTaps: 4 | 9 | 12`) & Distance-Adaptive PCSS (`pcssEnabled`, `pcssScale`)**:
+  - Added `pcfTaps` (`4` 2×2 corners, `9` 3×3 Gaussian, `12` rotated Poisson disk via Interleaved Gradient Noise) and `pcssEnabled` / `pcssScale` (with symmetric 4-tap blocker search and LOD-safe radius cap) on `SensorDeferredStage`, `SensorManager`, `OpenViewshed`, and `prototype/pylones.html`.
+
 ## [2.8.4] — 2026-12-28
 
 ### Added

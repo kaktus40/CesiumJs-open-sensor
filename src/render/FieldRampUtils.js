@@ -53,6 +53,32 @@ export function normalizeColorRampInterpolation(value) {
   return value === "nearest" ? "nearest" : "linear";
 }
 
+/**
+ * Normalizes `pcfTaps` (`4`, `9`, or `12`, default `4`).
+ *
+ * @param {number|null|undefined} value Requested PCF tap count.
+ * @returns {4|9|12} Normalized PCF kernel size.
+ */
+export function normalizePcfTaps(value) {
+  if (value === 9 || value === 12) return value;
+  const n = Number(value);
+  if (n === 9) return 9;
+  if (n === 12) return 12;
+  return 4;
+}
+
+/**
+ * Normalizes `pcssScale` (default `3.0`, clamped `[0.0, 20.0]`).
+ *
+ * @param {number|null|undefined} value Penumbra expansion factor.
+ * @returns {number} Clamped PCSS scale.
+ */
+export function normalizePcssScale(value) {
+  return Number.isFinite(value)
+    ? Math.max(0.0, Math.min(20.0, Number(value)))
+    : 3.0;
+}
+
 function parseRampColorRgba(color) {
   const { Color } = getCesium();
   if (Array.isArray(color) || ArrayBuffer.isView(color)) {

@@ -272,6 +272,9 @@ async function verifyPublicApiTypes(): Promise<{
     { stop: 1.0, color: "#ff4400" },
   ];
   manager.colorRampInterpolation = "nearest";
+  manager.pcfTaps = 12;
+  manager.pcssEnabled = true;
+  manager.pcssScale = 3.5;
   void manager.attachClipmapFromSampler;
   void manager.preload3dTilesInBounds;
   void clearLocalClipmapCache;

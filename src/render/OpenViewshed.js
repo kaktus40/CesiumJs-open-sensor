@@ -13,6 +13,7 @@
 import { getCesium } from "../cesium.js";
 import { DetailedSensor } from "../core/DetailedSensor.js";
 import { SensorManager } from "../core/SensorManager.js";
+import { normalizePcfTaps, normalizePcssScale } from "./FieldRampUtils.js";
 import { RENDER_MODE } from "./SensorDeferredStage.js";
 
 const DEG_TO_RAD = Math.PI / 180.0;
@@ -135,8 +136,11 @@ export class OpenViewshed {
    * @param {object|number[]} [options.occludedColor] Occluded zone tint (`Cesium.Color` or `[r, g, b, a]`).
    * @param {object|number[]} [options.outOfRangeColor] Out-of-range zone tint (defaults to transparent).
    * @param {number} [options.opacity=0.45] Default overlay opacity in `[0, 1]`.
-   * @param {boolean} [options.pcfEnabled=true] Enables 3x3 Percentage-Closer Filtering (PCF) edge smoothing.
+   * @param {boolean} [options.pcfEnabled=true] Enables Percentage-Closer Filtering (PCF) edge smoothing.
    * @param {number} [options.pcfRadius=1.25] PCF sampling radius in atlas texels (`>= 0.5`).
+   * @param {4|9|12} [options.pcfTaps=4] PCF kernel tap count (`4`, `9` 3x3 Gaussian, or `12` Poisson disk).
+   * @param {boolean} [options.pcssEnabled=false] Enables distance-adaptive PCSS penumbra expansion.
+   * @param {number} [options.pcssScale=3.0] PCSS penumbra expansion factor (`[0, 20]`).
    * @param {boolean} [options.enabled=true] Initial visibility state.
    * @param {number} [options.lod=0] Atlas LOD tier (`0`=256px, `1`=128px, `2`=64px).
    * @param {"auto"|"webgpu"|"webgl2"|"webgl"|"cpu"} [options.backend="auto"] GPGPU backend override when creating an internal manager.
@@ -175,6 +179,9 @@ export class OpenViewshed {
       pcfRadius: Number.isFinite(options.pcfRadius)
         ? Math.max(0.5, Number(options.pcfRadius))
         : 1.25,
+      pcfTaps: normalizePcfTaps(options.pcfTaps),
+      pcssEnabled: Boolean(options.pcssEnabled),
+      pcssScale: normalizePcssScale(options.pcssScale),
       lod: Number.isInteger(options.lod) ? options.lod : 0,
     };
 
@@ -205,6 +212,9 @@ export class OpenViewshed {
       this._manager.renderMode = RENDER_MODE.VIEWSHED;
       this._manager.pcfEnabled = this._params.pcfEnabled;
       this._manager.pcfRadius = this._params.pcfRadius;
+      this._manager.pcfTaps = this._params.pcfTaps;
+      this._manager.pcssEnabled = this._params.pcssEnabled;
+      this._manager.pcssScale = this._params.pcssScale;
       this._manager.setViewshedColors({
         visibleColor: visibleRgba,
         occludedColor: occludedRgba,
@@ -218,6 +228,9 @@ export class OpenViewshed {
         backend: options.backend || "auto",
         pcfEnabled: this._params.pcfEnabled,
         pcfRadius: this._params.pcfRadius,
+        pcfTaps: this._params.pcfTaps,
+        pcssEnabled: this._params.pcssEnabled,
+        pcssScale: this._params.pcssScale,
         viewshedVisibleColor: visibleRgba,
         viewshedOccludedColor: occludedRgba,
         viewshedOutOfRangeColor: outOfRangeRgba,
@@ -374,6 +387,18 @@ export class OpenViewshed {
         params.pcfRadius !== undefined
           ? Math.max(0.5, Number(params.pcfRadius))
           : prev.pcfRadius,
+      pcfTaps:
+        params.pcfTaps !== undefined
+          ? normalizePcfTaps(params.pcfTaps)
+          : prev.pcfTaps,
+      pcssEnabled:
+        params.pcssEnabled !== undefined
+          ? Boolean(params.pcssEnabled)
+          : prev.pcssEnabled,
+      pcssScale:
+        params.pcssScale !== undefined
+          ? normalizePcssScale(params.pcssScale)
+          : prev.pcssScale,
     };
 
     this._validateParams(next);
@@ -413,6 +438,15 @@ export class OpenViewshed {
     }
     if (params.pcfRadius !== undefined) {
       this._manager.pcfRadius = next.pcfRadius;
+    }
+    if (params.pcfTaps !== undefined) {
+      this._manager.pcfTaps = next.pcfTaps;
+    }
+    if (params.pcssEnabled !== undefined) {
+      this._manager.pcssEnabled = next.pcssEnabled;
+    }
+    if (params.pcssScale !== undefined) {
+      this._manager.pcssScale = next.pcssScale;
     }
 
     if (

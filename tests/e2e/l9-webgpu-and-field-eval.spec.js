@@ -679,14 +679,19 @@ test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototy
       await vMgr.updateDirtyPages();
       vMgr.pcfEnabled = true;
       vMgr.pcfRadius = 1.5;
-      for (const mode of [
-        OpenSensor.RENDER_MODE.WEIGHTED_SUM,
-        OpenSensor.RENDER_MODE.WEIGHTED_MAX,
-        OpenSensor.RENDER_MODE.HEATMAP,
-        OpenSensor.RENDER_MODE.FOOTPRINT,
-      ]) {
-        vMgr.renderMode = mode;
-        viewer.scene.render();
+      for (const taps of [4, 9, 12]) {
+        vMgr.pcfTaps = taps;
+        vMgr.pcssEnabled = taps === 12;
+        vMgr.pcssScale = 3.5;
+        for (const mode of [
+          OpenSensor.RENDER_MODE.WEIGHTED_SUM,
+          OpenSensor.RENDER_MODE.WEIGHTED_MAX,
+          OpenSensor.RENDER_MODE.HEATMAP,
+          OpenSensor.RENDER_MODE.FOOTPRINT,
+        ]) {
+          vMgr.renderMode = mode;
+          viewer.scene.render();
+        }
       }
       vMgr.falloffScale = OpenSensor.FALLOFF_SCALE.LOG;
       vMgr.renderMode = OpenSensor.RENDER_MODE.WEIGHTED_SUM;

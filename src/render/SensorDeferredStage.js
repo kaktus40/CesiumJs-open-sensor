@@ -31,6 +31,8 @@ import {
   normalizeColorRampInterpolation,
   normalizeFieldOpacity,
   normalizeFieldParams,
+  normalizePcfTaps,
+  normalizePcssScale,
 } from "./FieldRampUtils.js";
 import { ScreenTileClusterer } from "./ScreenTileClusterer.js";
 
@@ -96,6 +98,9 @@ export class SensorDeferredStage {
     this._pcfRadius = Number.isFinite(options.pcfRadius)
       ? Math.max(0.5, Number(options.pcfRadius))
       : 1.25;
+    this._pcfTaps = normalizePcfTaps(options.pcfTaps);
+    this._pcssEnabled = Boolean(options.pcssEnabled);
+    this._pcssScale = normalizePcssScale(options.pcssScale);
     this._Vec4Ctor =
       Cartesian4 ||
       function Vec4(x, y, z, w) {
@@ -268,6 +273,9 @@ export class SensorDeferredStage {
         u_atlasTexelSize: () => 1.0 / Math.max(1, this._atlas.size),
         u_pcfEnabled: () => (this._pcfEnabled ? 1 : 0),
         u_pcfRadius: () => this._pcfRadius,
+        u_pcfTaps: () => this._pcfTaps,
+        u_pcssEnabled: () => (this._pcssEnabled ? 1 : 0),
+        u_pcssScale: () => this._pcssScale,
         u_viewshedVisibleColor: () => this._viewshedVisibleColor,
         u_viewshedOccludedColor: () => this._viewshedOccludedColor,
         u_viewshedOutOfRangeColor: () => this._viewshedOutOfRangeColor,
@@ -500,6 +508,63 @@ export class SensorDeferredStage {
       this._pcfRadius = Math.max(0.5, Number(val));
       this._scene?.requestRender?.();
     }
+  }
+
+  /**
+   * PCF kernel size (`4`, `9` 3x3 Gaussian, or `12` rotated Poisson disk).
+   *
+   * @returns {4|9|12}
+   */
+  get pcfTaps() {
+    return this._pcfTaps;
+  }
+
+  /**
+   * Updates `pcfTaps` (`4 | 9 | 12`) with zero shader recompilation.
+   *
+   * @param {number} val
+   */
+  set pcfTaps(val) {
+    this._pcfTaps = normalizePcfTaps(val);
+    this._scene?.requestRender?.();
+  }
+
+  /**
+   * Enables distance-adaptive Percentage-Closer Soft Shadows (`PCSS`).
+   *
+   * @returns {boolean}
+   */
+  get pcssEnabled() {
+    return this._pcssEnabled;
+  }
+
+  /**
+   * Toggles `PCSS` distance-adaptive penumbra expansion.
+   *
+   * @param {boolean} val
+   */
+  set pcssEnabled(val) {
+    this._pcssEnabled = Boolean(val);
+    this._scene?.requestRender?.();
+  }
+
+  /**
+   * Penumbra expansion scale for `PCSS` (`3.0` default, clamped `[0.0, 20.0]`).
+   *
+   * @returns {number}
+   */
+  get pcssScale() {
+    return this._pcssScale;
+  }
+
+  /**
+   * Updates `pcssScale` (`[0.0, 20.0]`).
+   *
+   * @param {number} val
+   */
+  set pcssScale(val) {
+    this._pcssScale = normalizePcssScale(val);
+    this._scene?.requestRender?.();
   }
 
   get viewshedVisibleColor() {

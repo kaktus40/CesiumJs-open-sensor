@@ -87,6 +87,18 @@
         <label for="pcf-toggle">PCF Shadow Smoothing</label>
         <input id="pcf-toggle" type="checkbox" checked />
       </div>
+      <div class="control-group">
+        <label for="pcf-taps-select">PCF Kernel</label>
+        <select id="pcf-taps-select">
+          <option value="4">4-tap (2x2)</option>
+          <option value="9" selected>9-tap (3x3 Gauss)</option>
+          <option value="12">12-tap (Poisson)</option>
+        </select>
+      </div>
+      <div class="button-row">
+        <label for="pcss-toggle">PCSS Soft Shadows</label>
+        <input id="pcss-toggle" type="checkbox" />
+      </div>
       <div class="button-row">
         <label for="angular-falloff-toggle">Angular Falloff (lobe)</label>
         <input id="angular-falloff-toggle" type="checkbox" />
