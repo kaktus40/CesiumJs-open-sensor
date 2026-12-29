@@ -4,6 +4,8 @@ import {
   buildViewshedModelMatrix,
 } from "../src/render/OpenViewshed.js";
 import {
+  normalizeObserverHeightOffsetM,
+  normalizeObserverHeightReference,
   normalizePcfTaps,
   normalizePcssScale,
 } from "../src/render/FieldRampUtils.js";
@@ -114,5 +116,17 @@ describe("OpenViewshed & PCF Viewshed Stage", () => {
     expect(normalizePcssScale(undefined)).toBe(3.0);
     expect(normalizePcssScale(-2)).toBe(0.0);
     expect(normalizePcssScale(50)).toBe(20.0);
+    expect(SENSOR_DEFERRED_FRAG_GLSL.includes("u_observerHeightOffsetM")).toBe(
+      true,
+    );
+    expect(
+      SENSOR_DEFERRED_FRAG_GLSL.includes("u_observerHeightReference"),
+    ).toBe(true);
+    expect(normalizeObserverHeightOffsetM(undefined)).toBe(0.0);
+    expect(normalizeObserverHeightOffsetM(-5)).toBe(0.0);
+    expect(normalizeObserverHeightOffsetM(30)).toBe(30.0);
+    expect(normalizeObserverHeightReference(undefined)).toBe("surface");
+    expect(normalizeObserverHeightReference("terrain")).toBe("terrain");
+    expect(normalizeObserverHeightReference("invalid")).toBe("surface");
   });
 });

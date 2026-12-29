@@ -78,6 +78,8 @@ uniform float u_pcfRadius;
 uniform int u_pcfTaps;
 uniform int u_pcssEnabled;
 uniform float u_pcssScale;
+uniform float u_observerHeightOffsetM;
+uniform int u_observerHeightReference;
 uniform vec4 u_viewshedVisibleColor;
 uniform vec4 u_viewshedOccludedColor;
 uniform vec4 u_viewshedOutOfRangeColor;
@@ -456,6 +458,18 @@ void main() {
   }
   vec3 eyeXYZ = posEC.xyz / posEC.w;
   vec3 offsetWC = czm_inverseViewRotation * eyeXYZ;
+  if (u_observerHeightReference == 1 && u_hasTerrain == 1) {
+    vec3 surfWC = (u_cameraHi + offsetWC) + u_cameraLo;
+    vec3 geo = ecefToGeodeticApprox(surfWC);
+    float gh = sampleFieldGridBilinear(u_terrainTex, u_terrainRect, geo.x, geo.y);
+    float dh = (gh > -1e15) ? ((gh - geo.z) + max(0.0, u_observerHeightOffsetM)) : max(0.0, u_observerHeightOffsetM);
+    if (abs(dh) > 1e-4) {
+      offsetWC += normalize(surfWC) * dh;
+    }
+  } else if (u_observerHeightOffsetM > 0.0) {
+    vec3 upWC = normalize((u_cameraHi + offsetWC) + u_cameraLo);
+    offsetWC += upWC * u_observerHeightOffsetM;
+  }
 
   ivec2 tileCoord = clamp(
     ivec2(floor((v_textureCoordinates * u_viewportSize) / max(u_tileSize, 1.0))),

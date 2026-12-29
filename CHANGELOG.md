@@ -2,6 +2,13 @@
 
 All notable changes to **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) are documented here.
 
+## [2.8.6] — 2026-12-29
+
+### Added
+
+- **Elevated Deferred Receiver Evaluation (`observerHeightOffsetM`, `observerHeightReference`)**:
+  - Added `observerHeightOffsetM` (`>= 0` m, default `0.0`) and `observerHeightReference` (`"surface" | "terrain"`, default `"surface"`) on `SensorDeferredStage`, `SensorManager`, `OpenViewshed`, and `prototype/pylones.html` (`Observer Height` 0–250 m slider + `Height Reference` selector) to evaluate 3D coverage/viewshed/scalar fields at `h` meters above ground or roofs with zero atlas rebuild.
+
 ## [2.8.5] — 2026-12-28
 
 ### Added

@@ -13,7 +13,12 @@
 import { getCesium } from "../cesium.js";
 import { DetailedSensor } from "../core/DetailedSensor.js";
 import { SensorManager } from "../core/SensorManager.js";
-import { normalizePcfTaps, normalizePcssScale } from "./FieldRampUtils.js";
+import {
+  normalizeObserverHeightOffsetM,
+  normalizeObserverHeightReference,
+  normalizePcfTaps,
+  normalizePcssScale,
+} from "./FieldRampUtils.js";
 import { RENDER_MODE } from "./SensorDeferredStage.js";
 
 const DEG_TO_RAD = Math.PI / 180.0;
@@ -141,6 +146,8 @@ export class OpenViewshed {
    * @param {4|9|12} [options.pcfTaps=4] PCF kernel tap count (`4`, `9` 3x3 Gaussian, or `12` Poisson disk).
    * @param {boolean} [options.pcssEnabled=false] Enables distance-adaptive PCSS penumbra expansion.
    * @param {number} [options.pcssScale=3.0] PCSS penumbra expansion factor (`[0, 20]`).
+   * @param {number} [options.observerHeightOffsetM=0] Observer height offset above surface/terrain in meters (`>= 0`).
+   * @param {"surface"|"terrain"} [options.observerHeightReference="surface"] Reference surface for `observerHeightOffsetM`.
    * @param {boolean} [options.enabled=true] Initial visibility state.
    * @param {number} [options.lod=0] Atlas LOD tier (`0`=256px, `1`=128px, `2`=64px).
    * @param {"auto"|"webgpu"|"webgl2"|"webgl"|"cpu"} [options.backend="auto"] GPGPU backend override when creating an internal manager.
@@ -182,6 +189,12 @@ export class OpenViewshed {
       pcfTaps: normalizePcfTaps(options.pcfTaps),
       pcssEnabled: Boolean(options.pcssEnabled),
       pcssScale: normalizePcssScale(options.pcssScale),
+      observerHeightOffsetM: normalizeObserverHeightOffsetM(
+        options.observerHeightOffsetM,
+      ),
+      observerHeightReference: normalizeObserverHeightReference(
+        options.observerHeightReference,
+      ),
       lod: Number.isInteger(options.lod) ? options.lod : 0,
     };
 
@@ -215,6 +228,9 @@ export class OpenViewshed {
       this._manager.pcfTaps = this._params.pcfTaps;
       this._manager.pcssEnabled = this._params.pcssEnabled;
       this._manager.pcssScale = this._params.pcssScale;
+      this._manager.observerHeightOffsetM = this._params.observerHeightOffsetM;
+      this._manager.observerHeightReference =
+        this._params.observerHeightReference;
       this._manager.setViewshedColors({
         visibleColor: visibleRgba,
         occludedColor: occludedRgba,
@@ -231,6 +247,8 @@ export class OpenViewshed {
         pcfTaps: this._params.pcfTaps,
         pcssEnabled: this._params.pcssEnabled,
         pcssScale: this._params.pcssScale,
+        observerHeightOffsetM: this._params.observerHeightOffsetM,
+        observerHeightReference: this._params.observerHeightReference,
         viewshedVisibleColor: visibleRgba,
         viewshedOccludedColor: occludedRgba,
         viewshedOutOfRangeColor: outOfRangeRgba,
@@ -399,6 +417,14 @@ export class OpenViewshed {
         params.pcssScale !== undefined
           ? normalizePcssScale(params.pcssScale)
           : prev.pcssScale,
+      observerHeightOffsetM:
+        params.observerHeightOffsetM !== undefined
+          ? normalizeObserverHeightOffsetM(params.observerHeightOffsetM)
+          : prev.observerHeightOffsetM,
+      observerHeightReference:
+        params.observerHeightReference !== undefined
+          ? normalizeObserverHeightReference(params.observerHeightReference)
+          : prev.observerHeightReference,
     };
 
     this._validateParams(next);
@@ -447,6 +473,12 @@ export class OpenViewshed {
     }
     if (params.pcssScale !== undefined) {
       this._manager.pcssScale = next.pcssScale;
+    }
+    if (params.observerHeightOffsetM !== undefined) {
+      this._manager.observerHeightOffsetM = next.observerHeightOffsetM;
+    }
+    if (params.observerHeightReference !== undefined) {
+      this._manager.observerHeightReference = next.observerHeightReference;
     }
 
     if (

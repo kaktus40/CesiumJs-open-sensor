@@ -438,6 +438,8 @@ export interface SensorManagerOptions {
   pcfTaps?: 4 | 9 | 12;
   pcssEnabled?: boolean;
   pcssScale?: number;
+  observerHeightOffsetM?: number;
+  observerHeightReference?: "surface" | "terrain";
   fieldParams?:
     | [number, number, number, number]
     | Float32Array
@@ -1072,6 +1074,8 @@ export declare class SensorManager {
   pcfTaps: 4 | 9 | 12;
   pcssEnabled: boolean;
   pcssScale: number;
+  observerHeightOffsetM: number;
+  observerHeightReference: "surface" | "terrain";
   setViewshedColors(options?: {
     visibleColor?: ViewshedColorInput;
     occludedColor?: ViewshedColorInput;
@@ -1187,6 +1191,8 @@ export interface OpenViewshedOptions {
   pcfTaps?: 4 | 9 | 12;
   pcssEnabled?: boolean;
   pcssScale?: number;
+  observerHeightOffsetM?: number;
+  observerHeightReference?: "surface" | "terrain";
   enabled?: boolean;
   lod?: 0 | 1 | 2;
   backend?: GpuBackendRequest;

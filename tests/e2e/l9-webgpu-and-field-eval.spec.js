@@ -696,6 +696,53 @@ test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototy
       vMgr.falloffScale = OpenSensor.FALLOFF_SCALE.LOG;
       vMgr.renderMode = OpenSensor.RENDER_MODE.WEIGHTED_SUM;
       viewer.scene.render();
+
+      // Verify observerHeightOffsetM = 0 (shadowed behind 15m wall) vs 30 (lit above 15m wall)
+      vMgr.destroy();
+      const obsOrigin = Cesium.Cartesian3.fromDegrees(6.05, 45.05, 5.0);
+      const wallPos = Cesium.Cartesian3.fromDegrees(6.0508, 45.05, 7.5);
+      const wallEntity = viewer.entities.add({
+        position: wallPos,
+        box: {
+          dimensions: new Cesium.Cartesian3(20, 400, 15),
+          material: Cesium.Color.GRAY,
+        },
+      });
+      const obsMgr = new OpenSensor.SensorManager(viewer.scene, {
+        renderMode: OpenSensor.RENDER_MODE.VIEWSHED,
+        ellipsoidOcclusion: false,
+        showVolumes: false,
+        observerHeightOffsetM: 0.0,
+      });
+      await obsMgr.initializeGpu();
+      obsMgr.addOccluder(wallEntity);
+      obsMgr.add(
+        OpenSensor.DetailedSensor.omni({
+          id: "obs-height-test",
+          modelMatrix: Cesium.Transforms.eastNorthUpToFixedFrame(obsOrigin),
+          verticalHalfAngle: 1.4,
+          zMax: 3000.0,
+        }),
+      );
+      viewer.camera.lookAt(
+        Cesium.Cartesian3.fromDegrees(6.0518, 45.05, 0.0),
+        new Cesium.HeadingPitchRange(0, -0.8, 350.0),
+      );
+      viewer.dataSourceDisplay.update(viewer.clock.currentTime);
+      await obsMgr.updateDirtyPages();
+      viewer.scene.render();
+      const pxObs0 = readCanvasSum();
+      obsMgr.observerHeightOffsetM = 30.0;
+      viewer.scene.render();
+      const pxObs30 = readCanvasSum();
+      let observerHeightDelta = 0;
+      for (let i = 0; i < pxObs0.length; i += 4) {
+        observerHeightDelta +=
+          Math.abs(pxObs30[i] - pxObs0[i]) +
+          Math.abs(pxObs30[i + 1] - pxObs0[i + 1]) +
+          Math.abs(pxObs30[i + 2] - pxObs0[i + 2]);
+      }
+      obsMgr.destroy();
       const glErr = gl ? gl.getError() : 0;
 
       const resExclGpu = await (async () => {
@@ -804,6 +851,7 @@ test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototy
         gpuShadowSample: resWebGpu.values.find((v) => v > 1000) || 0,
         maxDiffGpuGl2,
         opacityDelta,
+        observerHeightDelta,
         exclGpuMax: resExclGpu.gpuMax,
         exclGlMax: resExclGpu.glMax,
         exclCpuMax: resExclGpu.cpuMax,
@@ -824,6 +872,7 @@ test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototy
     expect(result.gpuShadowSample).toBeGreaterThan(1000);
     expect(result.maxDiffGpuGl2).toBeLessThan(1.0);
     expect(result.opacityDelta).toBeGreaterThan(0);
+    expect(result.observerHeightDelta).toBeGreaterThan(0);
     expect(result.exclGpuMax).toBeCloseTo(37.0, 2);
     expect(result.exclGlMax).toBeCloseTo(37.0, 2);
     expect(result.exclCpuMax).toBeCloseTo(37.0, 2);

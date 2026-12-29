@@ -80,6 +80,11 @@ if (!Cesium) {
   const canopyAttenToggle = document.getElementById("canopy-atten-toggle");
   const fieldOpacitySlider = document.getElementById("field-opacity-slider");
   const fieldOpacityVal = document.getElementById("field-opacity-val");
+  const observerHeightSlider = document.getElementById(
+    "observer-height-slider",
+  );
+  const observerHeightVal = document.getElementById("observer-height-val");
+  const observerRefSelect = document.getElementById("observer-ref-select");
   const colorRampSelect = document.getElementById("color-ramp-select");
   const pcfTapsSelect = document.getElementById("pcf-taps-select");
   const pcssToggle = document.getElementById("pcss-toggle");
@@ -761,6 +766,22 @@ if (!Cesium) {
       if (fieldOpacityVal) {
         fieldOpacityVal.textContent = `${pct}%`;
       }
+      viewer.scene.requestRender();
+    });
+  }
+  if (observerHeightSlider) {
+    observerHeightSlider.addEventListener("input", () => {
+      const h = Number(observerHeightSlider.value);
+      manager.observerHeightOffsetM = h;
+      if (observerHeightVal) {
+        observerHeightVal.textContent = `${h}`;
+      }
+      viewer.scene.requestRender();
+    });
+  }
+  if (observerRefSelect) {
+    observerRefSelect.addEventListener("change", () => {
+      manager.observerHeightReference = observerRefSelect.value;
       viewer.scene.requestRender();
     });
   }

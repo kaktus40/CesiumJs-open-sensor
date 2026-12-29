@@ -79,6 +79,26 @@ export function normalizePcssScale(value) {
     : 3.0;
 }
 
+/**
+ * Normalizes `observerHeightOffsetM` in meters (`>= 0`, default `0.0`).
+ *
+ * @param {number|null|undefined} value Height offset above surface/terrain in meters.
+ * @returns {number} Clamped non-negative offset in meters.
+ */
+export function normalizeObserverHeightOffsetM(value) {
+  return Number.isFinite(value) ? Math.max(0.0, Number(value)) : 0.0;
+}
+
+/**
+ * Normalizes `observerHeightReference` (`"surface"` default, or `"terrain"`).
+ *
+ * @param {string|null|undefined} value Reference frame for `observerHeightOffsetM`.
+ * @returns {"surface"|"terrain"} Normalized height reference.
+ */
+export function normalizeObserverHeightReference(value) {
+  return value === "terrain" ? "terrain" : "surface";
+}
+
 function parseRampColorRgba(color) {
   const { Color } = getCesium();
   if (Array.isArray(color) || ArrayBuffer.isView(color)) {

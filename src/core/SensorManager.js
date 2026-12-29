@@ -206,6 +206,8 @@ export class SensorManager {
         pcfTaps: options.pcfTaps,
         pcssEnabled: options.pcssEnabled,
         pcssScale: options.pcssScale,
+        observerHeightOffsetM: options.observerHeightOffsetM,
+        observerHeightReference: options.observerHeightReference,
         viewshedVisibleColor: options.viewshedVisibleColor,
         viewshedOccludedColor: options.viewshedOccludedColor,
         viewshedOutOfRangeColor: options.viewshedOutOfRangeColor,
@@ -322,6 +324,51 @@ export class SensorManager {
   set pcssScale(val) {
     if (this._deferredStage) {
       this._deferredStage.pcssScale = val;
+    }
+  }
+
+  /**
+   * Vertical height offset in meters (`>= 0`, default `0`) added along the local up vector
+   * when evaluating deferred coverage/visibility above the surface.
+   *
+   * @returns {number}
+   */
+  get observerHeightOffsetM() {
+    return this._deferredStage
+      ? this._deferredStage.observerHeightOffsetM
+      : 0.0;
+  }
+
+  /**
+   * Updates `observerHeightOffsetM` (`>= 0` m) on `SensorDeferredStage` with zero atlas rebuild.
+   *
+   * @param {number} val
+   */
+  set observerHeightOffsetM(val) {
+    if (this._deferredStage) {
+      this._deferredStage.observerHeightOffsetM = val;
+    }
+  }
+
+  /**
+   * Reference frame for `observerHeightOffsetM` (`"surface"` default, or `"terrain"`).
+   *
+   * @returns {"surface"|"terrain"}
+   */
+  get observerHeightReference() {
+    return this._deferredStage
+      ? this._deferredStage.observerHeightReference
+      : "surface";
+  }
+
+  /**
+   * Updates `observerHeightReference` (`"surface"` | `"terrain"`) on `SensorDeferredStage`.
+   *
+   * @param {"surface"|"terrain"} val
+   */
+  set observerHeightReference(val) {
+    if (this._deferredStage) {
+      this._deferredStage.observerHeightReference = val;
     }
   }
 

@@ -303,6 +303,17 @@ flowchart LR
     H --> I
 ```
 
+- **Elevated receiver evaluation (`observerHeightOffsetM`, `observerHeightReference`)**: By default, `SensorDeferredStage` evaluates the pixel position reconstructed from CesiumJS's `depthTexture` (ground or 3D building roofs). Setting `observerHeightOffsetM > 0` shifts `offsetWC` in **RTC** space along the local vertical (`normalize((u_cameraHi + offsetWC) + u_cameraLo)`) before computing `relWC`, `dist`, `localUv`, `computeMediaPathLength()`, and `evaluateCustomField()`—preserving sub-millimeter precision with **zero** atlas rebuild or shader recompilation. With `observerHeightReference: "surface"` (default), the offset is added to the depth buffer surface (**DTM** (**Digital Terrain Model**) + roofs + `h`, ideal for roof-mounted masts); with `observerHeightReference: "terrain"` (when `TerrainGpuField` is attached), the shader snaps the pixel height to the terrain grid first (`DTM + h`, ideal for constant-**AGL** (**Above Ground Level**) drone/aircraft coverage slices across cities).
+
+```mermaid
+flowchart LR
+    A["depthTexture -> offsetWC (RTC)"] --> B{"observerHeightReference"}
+    B -->|"surface (default)"| C["offsetWC += upWC * observerHeightOffsetM"]
+    B -->|"terrain (with TerrainGpuField)"| D["Snap height to DTM + observerHeightOffsetM"]
+    C --> E["relWC -> dist, localUv, Occlusion, Attenuation, customField"]
+    D --> E
+```
+
 ```mermaid
 flowchart LR
     A["DetailedSensor (userData, userData2)"] --> B["SensorMetadataTexture (Texel 11 .z/.w)"]

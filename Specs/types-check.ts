@@ -275,6 +275,8 @@ async function verifyPublicApiTypes(): Promise<{
   manager.pcfTaps = 12;
   manager.pcssEnabled = true;
   manager.pcssScale = 3.5;
+  manager.observerHeightOffsetM = 30.0;
+  manager.observerHeightReference = "terrain";
   void manager.attachClipmapFromSampler;
   void manager.preload3dTilesInBounds;
   void clearLocalClipmapCache;

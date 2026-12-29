@@ -129,6 +129,26 @@
         />
       </div>
       <div class="button-row">
+        <label for="observer-height-slider"
+          >Observer Height (<span id="observer-height-val">0</span> m)</label
+        >
+        <input
+          id="observer-height-slider"
+          type="range"
+          min="0"
+          max="250"
+          step="5"
+          value="0"
+        />
+      </div>
+      <div class="button-row">
+        <label for="observer-ref-select">Height Reference</label>
+        <select id="observer-ref-select">
+          <option value="surface" selected>Surface (MNT + roofs)</option>
+          <option value="terrain">Terrain (MNT only)</option>
+        </select>
+      </div>
+      <div class="button-row">
         <label for="color-ramp-select">Color Ramp</label>
         <select id="color-ramp-select">
           <option value="default" selected>Default 5-Stop</option>

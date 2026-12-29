@@ -31,6 +31,8 @@ import {
   normalizeColorRampInterpolation,
   normalizeFieldOpacity,
   normalizeFieldParams,
+  normalizeObserverHeightOffsetM,
+  normalizeObserverHeightReference,
   normalizePcfTaps,
   normalizePcssScale,
 } from "./FieldRampUtils.js";
@@ -101,6 +103,12 @@ export class SensorDeferredStage {
     this._pcfTaps = normalizePcfTaps(options.pcfTaps);
     this._pcssEnabled = Boolean(options.pcssEnabled);
     this._pcssScale = normalizePcssScale(options.pcssScale);
+    this._observerHeightOffsetM = normalizeObserverHeightOffsetM(
+      options.observerHeightOffsetM,
+    );
+    this._observerHeightReference = normalizeObserverHeightReference(
+      options.observerHeightReference,
+    );
     this._Vec4Ctor =
       Cartesian4 ||
       function Vec4(x, y, z, w) {
@@ -276,6 +284,9 @@ export class SensorDeferredStage {
         u_pcfTaps: () => this._pcfTaps,
         u_pcssEnabled: () => (this._pcssEnabled ? 1 : 0),
         u_pcssScale: () => this._pcssScale,
+        u_observerHeightOffsetM: () => this._observerHeightOffsetM,
+        u_observerHeightReference: () =>
+          this._observerHeightReference === "terrain" ? 1 : 0,
         u_viewshedVisibleColor: () => this._viewshedVisibleColor,
         u_viewshedOccludedColor: () => this._viewshedOccludedColor,
         u_viewshedOutOfRangeColor: () => this._viewshedOutOfRangeColor,
@@ -564,6 +575,45 @@ export class SensorDeferredStage {
    */
   set pcssScale(val) {
     this._pcssScale = normalizePcssScale(val);
+    this._scene?.requestRender?.();
+  }
+
+  /**
+   * Vertical height offset in meters (`>= 0`, default `0`) added along the local up vector
+   * when evaluating deferred coverage/visibility above the surface.
+   *
+   * @returns {number}
+   */
+  get observerHeightOffsetM() {
+    return this._observerHeightOffsetM;
+  }
+
+  /**
+   * Updates `observerHeightOffsetM` (`>= 0` m) with zero atlas rebuild or shader recompilation.
+   *
+   * @param {number} val
+   */
+  set observerHeightOffsetM(val) {
+    this._observerHeightOffsetM = normalizeObserverHeightOffsetM(val);
+    this._scene?.requestRender?.();
+  }
+
+  /**
+   * Reference frame for `observerHeightOffsetM` (`"surface"` default, or `"terrain"`).
+   *
+   * @returns {"surface"|"terrain"}
+   */
+  get observerHeightReference() {
+    return this._observerHeightReference;
+  }
+
+  /**
+   * Updates `observerHeightReference` (`"surface"` | `"terrain"`).
+   *
+   * @param {"surface"|"terrain"} val
+   */
+  set observerHeightReference(val) {
+    this._observerHeightReference = normalizeObserverHeightReference(val);
     this._scene?.requestRender?.();
   }
 
