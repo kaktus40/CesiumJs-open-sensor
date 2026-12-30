@@ -314,6 +314,17 @@ flowchart LR
     D --> E
 ```
 
+- **Headless on-demand mode, render suspension & time-sliced baking (`renderStage`, `setRenderSuspended`, `maxBudgetMs`)**: On dense **3D Tiles** scenes, keeping `SensorDeferredStage` active during camera drags wastes **GPU** (**Graphics Processing Unit**) fill-rate. Setting `renderStage: false` skips creating `SensorDeferredStage` and `InstancedSensorVolume` altogether while keeping the **Mega-Atlas** and `SensorMetadataTexture` active for `queryVisibilityBatch()` and `evaluateScalarFieldGrid()` (and `setRenderStage(true)` creates them lazily if needed). Calling `setRenderSuspended(true)` (or enabling `autoSuspendOnCameraMove: true`) temporarily disables the stage and volumes without touching `showFootprints`/`showVolumes` or recompiling **GLSL** shaders. Finally, `updateDirtyPages({ budget, maxBudgetMs })` pops dirty pages one-by-one (`takeDirtyBatch(1)`) until `maxBudgetMs` elapses, preventing main-thread stalls without ever dropping remaining dirty pages.
+
+```mermaid
+flowchart LR
+    A["SensorManager(scene, options)"] -->|"renderStage = false"| B["Headless Mega-Atlas + Queries Only"]
+    A -->|"renderStage = true"| C["SensorDeferredStage + InstancedSensorVolume"]
+    C -->|"setRenderSuspended(true)"| D["Paused (0 full-screen GPU cost, atlas preserved)"]
+    D -->|"setRenderSuspended(false)"| C
+    B -->|"setRenderStage(true)"| C
+```
+
 ```mermaid
 flowchart LR
     A["DetailedSensor (userData, userData2)"] --> B["SensorMetadataTexture (Texel 11 .z/.w)"]

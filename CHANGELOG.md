@@ -2,6 +2,15 @@
 
 All notable changes to **`cesiumjs-open-sensor`** (`CesiumJs-open-sensor`) are documented here.
 
+## [2.8.7] — 2026-12-30
+
+### Added
+
+- **Headless On-Demand GPU Mode, Render Suspension & Time-Sliced Baking (`SensorManager`)**:
+  - Added `renderStage` (`true` default; `false` skips creating `SensorDeferredStage` / `InstancedSensorVolume`, with lazy `setRenderStage(true/false)`), `autoUpdateAtlas`, and `autoSuspendOnCameraMove`.
+  - Added `setRenderSuspended(suspended)` / `isRenderSuspended()` (`renderSuspended` property) to pause full-screen rendering during camera drags without altering `showFootprints`/`showVolumes`, invalidating the Mega-Atlas, or recompiling shaders (plus a `Suspend Render (Pause)` toggle in `prototype/pylones.html`).
+  - Added `maxBudgetMs` time-slicing to `updateDirtyPages({ budget, maxBudgetMs })` and `maxPageBudgetMs` on `SensorManagerOptions`, dequeuing dirty pages one-by-one so remaining pages are preserved for subsequent frames.
+
 ## [2.8.6] — 2026-12-29
 
 ### Added

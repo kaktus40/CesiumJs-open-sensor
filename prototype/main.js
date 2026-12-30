@@ -88,6 +88,7 @@ if (!Cesium) {
   const colorRampSelect = document.getElementById("color-ramp-select");
   const pcfTapsSelect = document.getElementById("pcf-taps-select");
   const pcssToggle = document.getElementById("pcss-toggle");
+  const suspendRenderToggle = document.getElementById("suspend-render-toggle");
   const evalGridBtn = document.getElementById("btn-eval-grid");
 
   // Sample H/V gain LUT for conic beams (+Z boresight = +90 deg elevation):
@@ -721,6 +722,11 @@ if (!Cesium) {
     pcssToggle.addEventListener("change", () => {
       manager.pcssEnabled = pcssToggle.checked;
       viewer.scene.requestRender();
+    });
+  }
+  if (suspendRenderToggle) {
+    suspendRenderToggle.addEventListener("change", () => {
+      manager.setRenderSuspended(suspendRenderToggle.checked);
     });
   }
   if (angularFalloffToggle) {

@@ -743,6 +743,43 @@ test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototy
           Math.abs(pxObs30[i + 2] - pxObs0[i + 2]);
       }
       obsMgr.destroy();
+
+      // Verify headless renderStage=false (zero PostProcessStage added), setRenderSuspended & maxBudgetMs
+      const stageCountBefore = viewer.scene.postProcessStages.length;
+      const hdMgr = new OpenSensor.SensorManager(viewer.scene, {
+        renderStage: false,
+        autoUpdateAtlas: false,
+        ellipsoidOcclusion: false,
+      });
+      const hdStageCount = viewer.scene.postProcessStages.length;
+      hdMgr.add(
+        OpenSensor.DetailedSensor.omni({
+          id: "hd-omni",
+          modelMatrix: Cesium.Transforms.eastNorthUpToFixedFrame(
+            Cesium.Cartesian3.fromDegrees(6.01, 45.01, 150.0),
+          ),
+          verticalHalfAngle: Math.PI * 0.45,
+          zMax: 10000.0,
+        }),
+      );
+      const hdPages = await hdMgr.updateDirtyPages({
+        budget: 4,
+        maxBudgetMs: 50,
+      });
+      const hdGrid = await hdMgr.evaluateScalarFieldGrid({
+        bounds,
+        width: 4,
+        height: 4,
+        heightAboveGroundM: 200.0,
+        mode: OpenSensor.RENDER_MODE.WEIGHTED_MAX,
+        flushDirty: false,
+      });
+      hdMgr.setRenderStage(true);
+      const hdStageCountAfter = viewer.scene.postProcessStages.length;
+      hdMgr.setRenderSuspended(true);
+      const hdSuspended = hdMgr.isRenderSuspended();
+      hdMgr.setRenderSuspended(false);
+      hdMgr.destroy();
       const glErr = gl ? gl.getError() : 0;
 
       const resExclGpu = await (async () => {
@@ -852,6 +889,11 @@ test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototy
         maxDiffGpuGl2,
         opacityDelta,
         observerHeightDelta,
+        headlessStageDelta: hdStageCount - stageCountBefore,
+        headlessStageAfterEnable: hdStageCountAfter - stageCountBefore,
+        headlessPages: hdPages,
+        headlessGridMax: Math.max(...hdGrid.values),
+        hdSuspended,
         exclGpuMax: resExclGpu.gpuMax,
         exclGlMax: resExclGpu.glMax,
         exclCpuMax: resExclGpu.cpuMax,
@@ -873,6 +915,11 @@ test.describe("Lot L9 — WebGPU + WebGL2 Parity, ScalarFieldGrid & Full Prototy
     expect(result.maxDiffGpuGl2).toBeLessThan(1.0);
     expect(result.opacityDelta).toBeGreaterThan(0);
     expect(result.observerHeightDelta).toBeGreaterThan(0);
+    expect(result.headlessStageDelta).toBe(0);
+    expect(result.headlessStageAfterEnable).toBeGreaterThan(0);
+    expect(result.headlessPages).toBe(1);
+    expect(result.headlessGridMax).toBeGreaterThan(0);
+    expect(result.hdSuspended).toBe(true);
     expect(result.exclGpuMax).toBeCloseTo(37.0, 2);
     expect(result.exclGlMax).toBeCloseTo(37.0, 2);
     expect(result.exclCpuMax).toBeCloseTo(37.0, 2);

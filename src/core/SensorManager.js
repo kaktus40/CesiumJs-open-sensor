@@ -125,6 +125,14 @@ export class SensorManager {
 
     this._ellipsoidOcclusion = options.ellipsoidOcclusion !== false;
     this._maxPagesPerFrame = Math.max(1, options.maxPagesPerFrame || 16);
+    this._maxPageBudgetMs =
+      Number.isFinite(options.maxPageBudgetMs) && options.maxPageBudgetMs > 0
+        ? Number(options.maxPageBudgetMs)
+        : Infinity;
+    this._autoUpdateAtlas = options.autoUpdateAtlas !== false;
+    this._autoSuspendOnCameraMove = Boolean(options.autoSuspendOnCameraMove);
+    this._renderStageEnabled = options.renderStage !== false;
+    this._renderSuspended = false;
     this._show = options.show !== false;
     this._showVolumes = options.showVolumes !== false;
     this._showFootprints = options.showFootprints !== false;
@@ -187,59 +195,117 @@ export class SensorManager {
     this._deferredStage = null;
     this._instancedVolume = null;
     this._removePreRender = null;
+    this._removeCameraMoveStart = null;
+    this._removeCameraMoveEnd = null;
     this._flushing = false;
     this._updateChain = Promise.resolve();
     this._destroyed = false;
     this._customField = validateCustomFieldHook(options.customField);
+    this._stageOptions = { ...options };
 
     if (this._scene) {
-      this._deferredStage = new SensorDeferredStage({
-        scene: this._scene,
-        atlas: this._atlas,
-        metadata: this._metadata,
-        getSensors: () => this._sensors,
-        renderMode: options.renderMode || RENDER_MODE.FOOTPRINT,
-        heatmapMax: options.heatmapMax || 5,
-        enabled: this._show && this._showFootprints,
-        pcfEnabled: options.pcfEnabled,
-        pcfRadius: options.pcfRadius,
-        pcfTaps: options.pcfTaps,
-        pcssEnabled: options.pcssEnabled,
-        pcssScale: options.pcssScale,
-        observerHeightOffsetM: options.observerHeightOffsetM,
-        observerHeightReference: options.observerHeightReference,
-        viewshedVisibleColor: options.viewshedVisibleColor,
-        viewshedOccludedColor: options.viewshedOccludedColor,
-        viewshedOutOfRangeColor: options.viewshedOutOfRangeColor,
-        falloffScale: options.falloffScale,
-        fieldNormalization: this._fieldNormalization,
-        fieldOpacity: this._fieldOpacity,
-        fieldParams: this._fieldParams,
-        colorRamp: this._colorRamp,
-        colorRampInterpolation: this._colorRampInterpolation,
-        fieldMin: options.fieldMin,
-        fieldMax: options.fieldMax,
-        fieldThreshold: options.fieldThreshold,
-        belowThresholdColor: options.belowThresholdColor,
-        maxSensorsPerTile: options.maxSensorsPerTile,
-        customField: this._customField,
-        gainLut: this._gainLut,
-        getTerrainField: () => this._terrainField,
-        getAttenuationField: () => this._attenuationField,
-        getAttenuationSteps: () => this._attenuationSteps,
-      });
-      this._instancedVolume = new InstancedSensorVolume({
-        atlas: this._atlas,
-        metadata: this._metadata,
-        gainLut: this._gainLut,
-        getSensors: () => this._sensors,
-        show: this._show && this._showVolumes,
-      });
-      this._scene.primitives.add(this._instancedVolume);
-
+      if (this._renderStageEnabled) {
+        this._createRenderStage();
+      }
       this._removePreRender = this._scene.preRender.addEventListener(() => {
         this._onPreRender();
       });
+      if (this._autoSuspendOnCameraMove && this._scene.camera) {
+        this._attachCameraMoveSuspend();
+      }
+    }
+  }
+
+  _createRenderStage() {
+    if (!this._scene || this._deferredStage || this._destroyed) {
+      return;
+    }
+    const options = this._stageOptions;
+    this._deferredStage = new SensorDeferredStage({
+      scene: this._scene,
+      atlas: this._atlas,
+      metadata: this._metadata,
+      getSensors: () => this._sensors,
+      renderMode: options.renderMode || RENDER_MODE.FOOTPRINT,
+      heatmapMax: options.heatmapMax || 5,
+      enabled: this._show && this._showFootprints && !this._renderSuspended,
+      pcfEnabled: options.pcfEnabled,
+      pcfRadius: options.pcfRadius,
+      pcfTaps: options.pcfTaps,
+      pcssEnabled: options.pcssEnabled,
+      pcssScale: options.pcssScale,
+      observerHeightOffsetM: options.observerHeightOffsetM,
+      observerHeightReference: options.observerHeightReference,
+      viewshedVisibleColor: options.viewshedVisibleColor,
+      viewshedOccludedColor: options.viewshedOccludedColor,
+      viewshedOutOfRangeColor: options.viewshedOutOfRangeColor,
+      falloffScale: options.falloffScale,
+      fieldNormalization: this._fieldNormalization,
+      fieldOpacity: this._fieldOpacity,
+      fieldParams: this._fieldParams,
+      colorRamp: this._colorRamp,
+      colorRampInterpolation: this._colorRampInterpolation,
+      fieldMin: options.fieldMin,
+      fieldMax: options.fieldMax,
+      fieldThreshold: options.fieldThreshold,
+      belowThresholdColor: options.belowThresholdColor,
+      maxSensorsPerTile: options.maxSensorsPerTile,
+      customField: this._customField,
+      gainLut: this._gainLut,
+      getTerrainField: () => this._terrainField,
+      getAttenuationField: () => this._attenuationField,
+      getAttenuationSteps: () => this._attenuationSteps,
+    });
+    this._instancedVolume = new InstancedSensorVolume({
+      atlas: this._atlas,
+      metadata: this._metadata,
+      gainLut: this._gainLut,
+      getSensors: () => this._sensors,
+      show: this._show && this._showVolumes && !this._renderSuspended,
+    });
+    this._scene.primitives.add(this._instancedVolume);
+  }
+
+  _destroyRenderStage() {
+    if (this._deferredStage) {
+      this._deferredStage.destroy();
+      this._deferredStage = null;
+    }
+    if (this._instancedVolume) {
+      if (this._scene?.primitives) {
+        try {
+          this._scene.primitives.remove(this._instancedVolume);
+        } catch {
+          this._instancedVolume.destroy();
+        }
+      } else {
+        this._instancedVolume.destroy();
+      }
+      this._instancedVolume = null;
+    }
+  }
+
+  _attachCameraMoveSuspend() {
+    const cam = this._scene?.camera;
+    if (!cam || this._removeCameraMoveStart) {
+      return;
+    }
+    if (cam.moveStart?.addEventListener) {
+      this._removeCameraMoveStart = cam.moveStart.addEventListener(() => {
+        this.setRenderSuspended(true);
+      });
+    }
+    if (cam.moveEnd?.addEventListener) {
+      this._removeCameraMoveEnd = cam.moveEnd.addEventListener(() => {
+        this.setRenderSuspended(false);
+      });
+    }
+  }
+
+  _setStageProp(key, val) {
+    this._stageOptions[key] = val;
+    if (this._deferredStage) {
+      this._deferredStage[key] = val;
     }
   }
 
@@ -248,23 +314,23 @@ export class SensorManager {
   }
 
   get pcfEnabled() {
-    return this._deferredStage ? this._deferredStage.pcfEnabled : false;
+    return this._deferredStage
+      ? this._deferredStage.pcfEnabled
+      : Boolean(this._stageOptions.pcfEnabled);
   }
 
   set pcfEnabled(val) {
-    if (this._deferredStage) {
-      this._deferredStage.pcfEnabled = val;
-    }
+    this._setStageProp("pcfEnabled", val);
   }
 
   get pcfRadius() {
-    return this._deferredStage ? this._deferredStage.pcfRadius : 1.25;
+    return this._deferredStage
+      ? this._deferredStage.pcfRadius
+      : (this._stageOptions.pcfRadius ?? 1.25);
   }
 
   set pcfRadius(val) {
-    if (this._deferredStage) {
-      this._deferredStage.pcfRadius = val;
-    }
+    this._setStageProp("pcfRadius", val);
   }
 
   /**
@@ -273,7 +339,9 @@ export class SensorManager {
    * @returns {4|9|12}
    */
   get pcfTaps() {
-    return this._deferredStage ? this._deferredStage.pcfTaps : 4;
+    return this._deferredStage
+      ? this._deferredStage.pcfTaps
+      : (this._stageOptions.pcfTaps ?? 4);
   }
 
   /**
@@ -282,9 +350,7 @@ export class SensorManager {
    * @param {number} val
    */
   set pcfTaps(val) {
-    if (this._deferredStage) {
-      this._deferredStage.pcfTaps = val;
-    }
+    this._setStageProp("pcfTaps", val);
   }
 
   /**
@@ -293,7 +359,9 @@ export class SensorManager {
    * @returns {boolean}
    */
   get pcssEnabled() {
-    return this._deferredStage ? this._deferredStage.pcssEnabled : false;
+    return this._deferredStage
+      ? this._deferredStage.pcssEnabled
+      : Boolean(this._stageOptions.pcssEnabled);
   }
 
   /**
@@ -302,9 +370,7 @@ export class SensorManager {
    * @param {boolean} val
    */
   set pcssEnabled(val) {
-    if (this._deferredStage) {
-      this._deferredStage.pcssEnabled = val;
-    }
+    this._setStageProp("pcssEnabled", val);
   }
 
   /**
@@ -313,7 +379,9 @@ export class SensorManager {
    * @returns {number}
    */
   get pcssScale() {
-    return this._deferredStage ? this._deferredStage.pcssScale : 3.0;
+    return this._deferredStage
+      ? this._deferredStage.pcssScale
+      : (this._stageOptions.pcssScale ?? 3.0);
   }
 
   /**
@@ -322,9 +390,7 @@ export class SensorManager {
    * @param {number} val
    */
   set pcssScale(val) {
-    if (this._deferredStage) {
-      this._deferredStage.pcssScale = val;
-    }
+    this._setStageProp("pcssScale", val);
   }
 
   /**
@@ -545,18 +611,94 @@ export class SensorManager {
     }
   }
 
+  _syncRenderVisibility() {
+    const active = this._show && !this._renderSuspended;
+    if (this._deferredStage) {
+      this._deferredStage.enabled = active && this._showFootprints;
+    }
+    if (this._instancedVolume) {
+      this._instancedVolume.show = active && this._showVolumes;
+    }
+  }
+
+  /**
+   * Temporarily suspends or resumes screen-space deferred rendering and instanced volumes
+   * without altering `showFootprints`/`showVolumes`, rebuilding the Mega-Atlas, or recompiling shaders.
+   *
+   * @param {boolean} suspended
+   */
+  setRenderSuspended(suspended) {
+    const next = Boolean(suspended);
+    if (next === this._renderSuspended) {
+      return;
+    }
+    this._renderSuspended = next;
+    this._syncRenderVisibility();
+    this._scene?.requestRender?.();
+  }
+
+  /**
+   * Returns whether screen-space rendering is currently suspended.
+   *
+   * @returns {boolean}
+   */
+  isRenderSuspended() {
+    return this._renderSuspended;
+  }
+
+  get renderSuspended() {
+    return this._renderSuspended;
+  }
+
+  set renderSuspended(val) {
+    this.setRenderSuspended(val);
+  }
+
+  /**
+   * Whether the 3D `PostProcessStage` and instanced volumes are active (`false` = headless GPU query mode).
+   *
+   * @returns {boolean}
+   */
+  get renderStage() {
+    return this._renderStageEnabled;
+  }
+
+  /**
+   * Enables or disables the 3D `PostProcessStage` and instanced volumes at runtime.
+   *
+   * @param {boolean} enabled
+   */
+  set renderStage(enabled) {
+    this.setRenderStage(enabled);
+  }
+
+  /**
+   * Enables or disables the 3D `PostProcessStage` and instanced volumes at runtime.
+   *
+   * @param {boolean} enabled
+   */
+  setRenderStage(enabled) {
+    const next = Boolean(enabled);
+    if (next === this._renderStageEnabled) {
+      return;
+    }
+    this._renderStageEnabled = next;
+    if (next) {
+      this._createRenderStage();
+      this._syncRenderVisibility();
+    } else {
+      this._destroyRenderStage();
+    }
+    this._scene?.requestRender?.();
+  }
+
   get show() {
     return this._show;
   }
 
   set show(val) {
     this._show = Boolean(val);
-    if (this._deferredStage) {
-      this._deferredStage.enabled = this._show && this._showFootprints;
-    }
-    if (this._instancedVolume) {
-      this._instancedVolume.show = this._show && this._showVolumes;
-    }
+    this._syncRenderVisibility();
     this._scene?.requestRender?.();
   }
 
@@ -566,9 +708,7 @@ export class SensorManager {
 
   set showVolumes(val) {
     this._showVolumes = Boolean(val);
-    if (this._instancedVolume) {
-      this._instancedVolume.show = this._show && this._showVolumes;
-    }
+    this._syncRenderVisibility();
     this._scene?.requestRender?.();
   }
 
@@ -578,9 +718,7 @@ export class SensorManager {
 
   set showFootprints(val) {
     this._showFootprints = Boolean(val);
-    if (this._deferredStage) {
-      this._deferredStage.enabled = this._show && this._showFootprints;
-    }
+    this._syncRenderVisibility();
     this._scene?.requestRender?.();
   }
 
@@ -1412,43 +1550,79 @@ export class SensorManager {
       this._tiles3d.syncAllVisibility();
       this._detectMovedSensors();
       const budget = options.budget !== undefined ? options.budget : Infinity;
-      const batch = this._atlas.takeDirtyBatch(budget);
-      if (batch.length === 0) {
-        return 0;
-      }
+      const maxBudgetMs =
+        Number.isFinite(options.maxBudgetMs) && options.maxBudgetMs > 0
+          ? Number(options.maxBudgetMs)
+          : Infinity;
+      const tStart = Number.isFinite(maxBudgetMs) ? performance.now() : 0;
 
-      this._ensureLbvh(options.time);
+      let processed = 0;
+      let lbvhPrepared = false;
       const hasTerrain =
         Boolean(this._terrainField) && this._terrainField.sampledCount > 0;
 
-      for (let i = 0; i < batch.length; i++) {
-        const sensor = batch[i]?.key ?? batch[i];
-        if (!this._sensorSet.has(sensor)) {
-          continue;
+      if (Number.isFinite(maxBudgetMs)) {
+        while (processed < budget) {
+          if (processed > 0 && performance.now() - tStart >= maxBudgetMs) {
+            break;
+          }
+          const one = this._atlas.takeDirtyBatch(1);
+          if (one.length === 0) {
+            break;
+          }
+          const sensor = one[0]?.key ?? one[0];
+          if (!this._sensorSet.has(sensor)) {
+            continue;
+          }
+          if (!lbvhPrepared) {
+            this._ensureLbvh(options.time);
+            lbvhPrepared = true;
+          }
+          await this._bakeSingleSensorPage(sensor, hasTerrain, options);
+          processed++;
         }
-        const excludedTags = this._resolveExcludedTags(sensor);
-        const entityRes = await this._entityRunner.computeSensorPage(sensor, {
-          ellipsoid: this._ellipsoidOcclusion,
-          excludedTags,
-          forceBackend: options.forceBackend,
-        });
-        if (hasTerrain && this._sensorSet.has(sensor) && !this._destroyed) {
-          await this._terrainRunner.computeSensorPage(sensor, {
-            mergeExisting: true,
-            existingBytes: entityRes?.rgbaBytes || null,
-            forceBackend: options.forceBackend,
-          });
+      } else {
+        const batch = this._atlas.takeDirtyBatch(budget);
+        if (batch.length === 0) {
+          return 0;
+        }
+        this._ensureLbvh(options.time);
+        for (let i = 0; i < batch.length; i++) {
+          const sensor = batch[i]?.key ?? batch[i];
+          if (!this._sensorSet.has(sensor)) {
+            continue;
+          }
+          await this._bakeSingleSensorPage(sensor, hasTerrain, options);
+          processed++;
         }
       }
 
-      this._syncMetadata();
-      this._scene?.requestRender?.();
-      return batch.length;
+      if (processed > 0) {
+        this._syncMetadata();
+        this._scene?.requestRender?.();
+      }
+      return processed;
     };
 
     const next = this._updateChain.then(run, run);
     this._updateChain = next.catch(() => {});
     return next;
+  }
+
+  async _bakeSingleSensorPage(sensor, hasTerrain, options) {
+    const excludedTags = this._resolveExcludedTags(sensor);
+    const entityRes = await this._entityRunner.computeSensorPage(sensor, {
+      ellipsoid: this._ellipsoidOcclusion,
+      excludedTags,
+      forceBackend: options.forceBackend,
+    });
+    if (hasTerrain && this._sensorSet.has(sensor) && !this._destroyed) {
+      await this._terrainRunner.computeSensorPage(sensor, {
+        mergeExisting: true,
+        existingBytes: entityRes?.rgbaBytes || null,
+        forceBackend: options.forceBackend,
+      });
+    }
   }
 
   _resolveExcludedTags(sensor) {
@@ -1494,9 +1668,15 @@ export class SensorManager {
     if (moved) {
       this._syncMetadata();
     }
+    if (!this._autoUpdateAtlas || this._renderSuspended) {
+      return;
+    }
     if (!this._flushing && this._atlas.dirtyCount > 0) {
       this._flushing = true;
-      this.updateDirtyPages({ budget: this._maxPagesPerFrame }).finally(() => {
+      this.updateDirtyPages({
+        budget: this._maxPagesPerFrame,
+        maxBudgetMs: this._maxPageBudgetMs,
+      }).finally(() => {
         this._flushing = false;
       });
     }
@@ -1726,6 +1906,8 @@ export class SensorManager {
     }
     this._destroyed = true;
     this._removePreRender?.();
+    this._removeCameraMoveStart?.();
+    this._removeCameraMoveEnd?.();
     this._removeRegistryListener?.();
     this._removeTiles3dListener?.();
     this.detachGlobe();
@@ -1739,16 +1921,7 @@ export class SensorManager {
     this._sensorSet.clear();
     this._sensorVersions.clear();
 
-    this._deferredStage?.destroy();
-    if (this._instancedVolume && this._scene?.primitives) {
-      try {
-        this._scene.primitives.remove(this._instancedVolume);
-      } catch {
-        this._instancedVolume.destroy();
-      }
-    } else {
-      this._instancedVolume?.destroy();
-    }
+    this._destroyRenderStage();
 
     this._queryEngine.destroy();
     this._entityRunner.destroy();

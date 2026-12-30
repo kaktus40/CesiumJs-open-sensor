@@ -651,4 +651,45 @@ describe("ScalarFieldGrid & Symmetric GLSL/WGSL Custom Field Contract", function
 
     mgr.destroy();
   });
+
+  it("supports headless renderStage=false, setRenderSuspended, and maxBudgetMs time-slicing", async () => {
+    const { Cartesian3, Transforms } = getCesium();
+    const mgr = new SensorManager(null, {
+      ellipsoidOcclusion: false,
+      renderStage: false,
+      autoUpdateAtlas: false,
+    });
+    expect(mgr.renderStage).toBe(false);
+    expect(mgr.isRenderSuspended()).toBe(false);
+    mgr.setRenderSuspended(true);
+    expect(mgr.isRenderSuspended()).toBe(true);
+    mgr.setRenderSuspended(false);
+    expect(mgr.isRenderSuspended()).toBe(false);
+
+    for (let i = 0; i < 4; i++) {
+      mgr.add(
+        DetailedSensor.omni({
+          id: `headless-${i}`,
+          modelMatrix: Transforms.eastNorthUpToFixedFrame(
+            Cartesian3.fromDegrees(6.01 + i * 0.001, 45.01, 150.0),
+          ),
+          verticalHalfAngle: Math.PI * 0.45,
+          zMax: 10000.0,
+        }),
+      );
+    }
+
+    // Time-sliced updateDirtyPages processes at least 1 page without losing remaining dirty pages
+    const first = await mgr.updateDirtyPages({ budget: 4, maxBudgetMs: 1e-6 });
+    expect(first).toBeGreaterThan(0);
+    let total = first;
+    while (true) {
+      const n = await mgr.updateDirtyPages({ budget: 4, maxBudgetMs: 1000 });
+      if (n === 0) break;
+      total += n;
+    }
+    expect(total).toBe(4);
+
+    mgr.destroy();
+  });
 });

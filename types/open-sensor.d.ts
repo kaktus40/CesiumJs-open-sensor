@@ -456,6 +456,10 @@ export interface SensorManagerOptions {
   maxSensorsPerTile?: number;
   customField?: CustomFieldHook | null;
   maxPagesPerFrame?: number;
+  maxPageBudgetMs?: number;
+  renderStage?: boolean;
+  autoUpdateAtlas?: boolean;
+  autoSuspendOnCameraMove?: boolean;
   show?: boolean;
   showVolumes?: boolean;
   showFootprints?: boolean;
@@ -481,6 +485,7 @@ export interface SensorManagerStats {
 
 export interface UpdateDirtyPagesOptions {
   budget?: number;
+  maxBudgetMs?: number;
   time?: unknown;
   forceBackend?: GpuBackendLevel;
 }
@@ -944,8 +949,14 @@ export declare class SensorManager {
   fieldMax: number;
   fieldThreshold: number;
   belowThresholdColor: unknown;
+  renderStage: boolean;
+  renderSuspended: boolean;
 
   constructor(scene?: unknown, options?: SensorManagerOptions);
+
+  setRenderSuspended(suspended: boolean): void;
+  isRenderSuspended(): boolean;
+  setRenderStage(enabled: boolean): void;
 
   isDestroyed(): boolean;
   initializeGpu(): Promise<GpuBackendLevel>;

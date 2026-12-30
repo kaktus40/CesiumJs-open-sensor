@@ -1,6 +1,6 @@
-# Documentation `cesiumjs-open-sensor` v2.8.6 (`CesiumJs-open-sensor`)
+# Documentation `cesiumjs-open-sensor` v2.8.7 (`CesiumJs-open-sensor`)
 
-Ce dépôt implémente **`cesiumjs-open-sensor` v2.8.6** en architecture
+Ce dépôt implémente **`cesiumjs-open-sensor` v2.8.7** en architecture
 **GPGPU-First**, compatible avec **CesiumJS `1.147.0`** (WebGL2) en scène 3D
 uniquement.
 

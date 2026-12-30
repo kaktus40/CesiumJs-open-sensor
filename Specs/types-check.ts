@@ -277,6 +277,12 @@ async function verifyPublicApiTypes(): Promise<{
   manager.pcssScale = 3.5;
   manager.observerHeightOffsetM = 30.0;
   manager.observerHeightReference = "terrain";
+  manager.setRenderSuspended(true);
+  manager.setRenderSuspended(false);
+  void manager.isRenderSuspended();
+  manager.setRenderStage(false);
+  manager.setRenderStage(true);
+  void manager.updateDirtyPages({ budget: 8, maxBudgetMs: 4 });
   void manager.attachClipmapFromSampler;
   void manager.preload3dTilesInBounds;
   void clearLocalClipmapCache;
